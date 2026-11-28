@@ -540,11 +540,9 @@ html #planningHeader .header-toolbar>#addQuick{order:4!important}
 html #planningHeader .header-toolbar>#themeButton{order:6!important}
 html #planningHeader .header-toolbar>.menu-wrap{order:5!important}
 html #planningHeader .header-toolbar>#logoutQuick{order:7!important}
-html #planningHeader .header-toolbar :is(#scopeButton,#personalToggle){width:auto!important;min-width:49px!important;padding:2px 4px!important;align-content:center;gap:2px}
-#planningHeader :is(#scopeButton,#personalToggle) .tl-icon{width:16px;height:16px;margin:auto}
 #planningHeader .tl-control-label{font-size:10px;line-height:1.15;white-space:nowrap}
 html #planningMain .calendar-nav #periodButton .period{font-size:clamp(13px,3.7vw,16px)!important;font-weight:650;letter-spacing:.01em}
-@media(max-width:350px){html #planningHeader .header-toolbar :is(#scopeButton,#personalToggle){min-width:43px!important;padding-inline:2px!important}#planningHeader .tl-control-label{font-size:9px}}
+@media(max-width:350px){#planningHeader .tl-control-label{font-size:9px}}
 
 html #planningHeader .header-toolbar{gap:clamp(4px,1.2vw,10px)!important}
 @media(max-width:350px){html #planningHeader .header-toolbar{gap:3px!important}}
@@ -559,8 +557,6 @@ html #planningHeader .header-toolbar{gap:clamp(4px,1.2vw,10px)!important}
 #overlay .add-choice-grid button:is(:hover,:focus-visible){outline:2px solid #6ca9ff;outline-offset:-3px}
 
 /* États et largeur de la barre sur petits écrans. */
-html #planningHeader .header-toolbar :is(#personalToggle,#scopeButton)[aria-pressed="true"]{background:transparent!important;color:#edf5ff!important;box-shadow:none!important}
-html #planningHeader .header-toolbar :is(#personalToggle,#scopeButton)[aria-pressed="false"]{background:#ffffff24!important;color:#bfe3ff!important;border-radius:8px}
 html #planningHeader .header-toolbar>#profileButton{flex:0 0 auto;max-width:none}
 #planningHeader #profileName{white-space:nowrap;overflow:visible;text-overflow:clip}
 @media(max-width:480px){
@@ -568,8 +564,7 @@ html #planningHeader .header-toolbar>#profileButton{flex:0 0 auto;max-width:none
  html #planningHeader .header-toolbar>#profileButton{gap:4px;padding-inline:2px}
  #planningHeader #profileAvatar{width:20px;height:20px}
  #planningHeader #profileName{font-size:11px}
- html #planningHeader .header-toolbar :is(#attButton,#addQuick,#menuButton,#themeButton,#logoutQuick){width:clamp(26px,7.8vw,33px)!important;padding-inline:0!important}
- html #planningHeader .header-toolbar :is(#scopeButton,#personalToggle){min-width:43px!important;padding-inline:2px!important}
+ html #planningHeader .header-toolbar :is(#attButton,#scopeButton,#addQuick,#menuButton,#themeButton,#logoutQuick){width:clamp(26px,7.8vw,33px)!important;padding-inline:0!important}
 }
 
 .att-dialog .att-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
