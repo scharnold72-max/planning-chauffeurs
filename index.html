@@ -1280,7 +1280,7 @@ function showsWork(driver){
  return driver===(planningMode==='agent'?selectedAgent:personalDriver);
 }
 function planningChoices(){
- const choices=[['grillos','Planning des Grillos'],['personal','Planning personnel'],['individual','Planning individuel TL'],['individualPersonal','Individuel + personnel'],['grillosPersonal','Grillos + personnel']];
+ const choices=[['grillos','Planning des Grillos'],['personal','Planning personnel'],['individual','Planning individuel tl'],['individualPersonal','Individuel + personnel'],['grillosPersonal','Grillos + personnel']];
  if(accountAccess==='admin')return choices.concat([['all','Tous les agents'],['agent','Par agent']]);
  if(personalDriver==='Youri')return choices.slice(1,3);
  return accountAccess==='group'&&grillos.includes(personalDriver)?choices:choices.slice(1,3);
