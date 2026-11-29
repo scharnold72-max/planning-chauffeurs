@@ -1085,11 +1085,9 @@ function extendAgendaOnScroll(){
   render();
  }
 }
-function render(){
- $('menu').querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-current',String(button.dataset.view===view)));
- var ds=dates();
+
+function renderCalendarGrid(){
  $('period').textContent=current.toLocaleDateString('fr-CH',{month:'long',year:'numeric'});
- $('viewDateLabel').textContent=view==='day'?fmt(current):view==='week'?'Semaine du '+european(key(ds[0]))+' au '+european(key(ds[6])):'';
  document.querySelector('.weekdays').innerHTML=(view==='day'?[current.toLocaleDateString('fr-CH',{weekday:'long'})]:view==='week'?ds.map(function(d){return d.toLocaleDateString('fr-CH',{weekday:'short'})}):['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']).map(function(w){return '<span>'+esc(w)+'</span>'}).join('');
  $('calendar').style.gridTemplateColumns=view==='day'?'1fr':view==='week'?'repeat(7,minmax(0,1fr))':'repeat(7,minmax(0,1fr))';
  document.querySelector('.weekdays').style.gridTemplateColumns=view==='day'?'1fr':'repeat(7,minmax(0,1fr))';
@@ -1103,6 +1101,12 @@ function render(){
   return '<div class="day '+tone.cls+' '+(other?'other ':'')+(k===key(new Date())?'today ':'')+(k===selected?'selected':'')+'" data-date="'+k+'"'+tip+'><div class="daynum">'+d.getDate()+'</div><div class="dots">'+dots+'</div></div>';
  }).join('');
  $('calendar').querySelectorAll('[data-date]').forEach(function(el){el.onclick=function(){selected=el.dataset.date;var d=fromKey(selected);if(view==='month'&&(d.getMonth()!==current.getMonth()||d.getFullYear()!==current.getFullYear()))current=d;if(view==='day'||view==='week')current=d;render();bringSelectedDayIntoView()}});
+}
+function render(){
+ $('menu').querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-current',String(button.dataset.view===view)));
+ var ds=dates();
+ $('viewDateLabel').textContent=view==='day'?fmt(current):view==='week'?'Semaine du '+european(key(ds[0]))+' au '+european(key(ds[6])):'';
+ renderCalendarGrid();
  // Agenda continue : la grille mensuelle reste inchangée, seules les journées défilent.
  var days;
  if(view==='month'){
@@ -1165,6 +1169,11 @@ function markAgendaDate(){
  for(var card of agenda.querySelectorAll('[data-agenda-date]')){
   if(card.getBoundingClientRect().top>edge)break;
   date=card.dataset.agendaDate;
+ }
+ var visible=fromKey(date);
+ if(view==='month'&&(visible.getMonth()!==current.getMonth()||visible.getFullYear()!==current.getFullYear())){
+  current=new Date(visible.getFullYear(),visible.getMonth(),1,12);
+  renderCalendarGrid();
  }
  $('calendar').querySelectorAll('[data-date]').forEach(function(day){
   day.classList.toggle('selected',day.dataset.date===date);
