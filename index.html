@@ -1087,6 +1087,7 @@ function extendAgendaOnScroll(){
 }
 
 function renderCalendarGrid(){
+ var ds=dates();
  $('period').textContent=current.toLocaleDateString('fr-CH',{month:'long',year:'numeric'});
  document.querySelector('.weekdays').innerHTML=(view==='day'?[current.toLocaleDateString('fr-CH',{weekday:'long'})]:view==='week'?ds.map(function(d){return d.toLocaleDateString('fr-CH',{weekday:'short'})}):['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']).map(function(w){return '<span>'+esc(w)+'</span>'}).join('');
  $('calendar').style.gridTemplateColumns=view==='day'?'1fr':view==='week'?'repeat(7,minmax(0,1fr))':'repeat(7,minmax(0,1fr))';
