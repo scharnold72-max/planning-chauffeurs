@@ -737,6 +737,25 @@ html.as-mail-mode #scopeButton{display:none!important}
 <div id="overlay" class="overlay hidden"><div class="dialog"><div class="dialoghead"><strong id="dialogTitle"></strong><button id="closeButton">✕</button></div><div id="dialogBody" class="dialogbody"></div></div></div>
 <div id="birthdayPopup" class="birthday-popup hidden" role="dialog" aria-label="Feliz cumpleaños"><div class="birthday-popup-card"><div class="birthday-emoji">🎉🎂🎈</div><strong id="birthdayPopupText"></strong></div></div>
 <script>
+/* Protection indépendante : ne jamais recharger silencieusement la page de connexion. */
+(function(){
+ var form=document.getElementById('demoLoginForm');
+ var error=document.getElementById('demoLoginError');
+ if(!form||!error)return;
+ form.addEventListener('submit',function(event){
+  event.preventDefault();
+  if(typeof form.onsubmit!=='function'){
+   error.textContent='Connexion indisponible : le calendrier ne s’est pas initialisé. Rechargez la page.';
+  }
+ },true);
+ window.addEventListener('error',function(event){
+  if(!document.getElementById('demoLogin').classList.contains('hidden')){
+   error.textContent='Erreur de chargement du calendrier. Veuillez recharger la page.';
+  }
+ });
+})();
+</script>
+<script>
 (function(){
 'use strict';
 // Compatibilité pour navigateurs anciens (notamment tablettes Android 9).
@@ -1388,7 +1407,7 @@ function setPlanningMode(mode,agent){
 async function paintAccounts(){ /* Aucun nom de conducteur affiché avant connexion. */ }
 
 function showLogin(){setASMode(false);sessionToken='';personalDriver='';personalItems=[];records=[];loaded=false;localStorage.removeItem(SESSION_TOKEN);localStorage.removeItem(SESSION_DRIVER);localStorage.removeItem(CACHE_KEY);choixEvents=[];personalVisible=false;$('planningHeader').classList.add('hidden');$('planningMain').classList.add('hidden');$('demoLogin').classList.remove('hidden');paintAccounts();$('demoLoginForm').reset()}
-async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;const profile=await call('getAccess');displayAgents=profile.displayAgents||{};birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(profile.people);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));try{personalItems=await call('listPersonalAppointments')}catch(e){personalItems=[];console.warn('Rendez-vous personnels indisponibles',e)}localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
+async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;const profile=await call('getAccess');displayAgents=profile.displayAgents||{};birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));try{personalItems=await call('listPersonalAppointments')}catch(e){personalItems=[];console.warn('Rendez-vous personnels indisponibles',e)}localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
 
 function showASMailFolder(folder){
  var titles={inbox:'Boîte de réception',sent:'Envoyés',drafts:'Brouillons',favorites:'Favoris',archives:'Archives',spam:'Indésirables',trash:'Corbeille',settings:'Paramètres Mail'};
