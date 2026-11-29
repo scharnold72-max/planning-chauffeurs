@@ -1252,62 +1252,7 @@ function exportPDF(driver,a,b){
  function locationEnd(r){var ss=serviceTranches(r);return (ss.length&&ss[ss.length-1].to)||r.destination||''}
  function tranchesHTML(r){var ss=serviceTranches(r);if(!ss.length)return '';
   return '<div class="tranches">'+ss.map(function(s,i){return '<div class="tranche"><b>Tranche '+(i+1)+(s.vehicle||s.line?' · '+esc(s.vehicle||s.line):'')+'</b> : '+esc(trancheText(s))+'</div>'}).join('')+'</div>'}
- var html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Planning '+esc(driver)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#172b45;font-size:9pt}h1{font-size:18pt;margin:0 0 6px}h2{font-size:10pt;color:#52657c;margin:0 0 15px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid #d8dfe9;padding:6px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f9}.tranches{margin-top:6px;font-size:8pt;color:#324b69}.tranche{padding:2px 0}.note{font-size:8pt;color:#52657c;margin-top:6px;white-space:pre-wrap}button{margin:10px 0;padding:10px}tr{break-inside:avoid;page-break-inside:avoid}@media print{button{display:none}}</style><style>.admin-users{width:100%;border-collapse:collapse;margin-bottom:1rem}.admin-users th,.admin-users td{padding:5px 3px;text-align:left;border-bottom:1px solid #7793ae55}.admin-users select{max-width:100%}#userAdmin form:not([hidden]){display:grid;gap:8px;margin-top:10px}#userAdmin output{font-family:monospace;overflow-wrap:anywhere}</style></head><body><button onclick="window.print()">Imprimer / Enregistrer en PDF</button><h1>Planning des Grillos</h1><h2>'+esc(driver)+' · Agent '+agentNumber(driver)+' · Du '+european(a)+' au '+european(b)+'</h2><table><thead><tr><th style="width:10%">Date</th><th style="width:32%">JT / Service et tranches</th><th style="width:15%">Début</th><th style="width:15%">Fin</th><th style="width:10%">Travail</th><th style="width:9%">Bonif.</th><th style="width:9%">CHS</th></tr></thead><tbody>'+rs.map(function(r){var note=realNote(r);return '<tr><td>'+european(r.date)+'</td><td>'+esc((r.job?'JT '+r.job+' · ':'')+(r.service||r.status||'Note'))+tranchesHTML(r)+(note?'<div class="note">Notes : '+esc(note)+'</div>':'')+'</td><td>'+esc([locationStart(r),r.start].filter(Boolean).join(' '))+'</td><td>'+esc([locationEnd(r),r.end].filter(Boolean).join(' '))+'</td><td>'+esc(r.work)+'</td><td>'+esc(r.rr)+'</td><td>'+esc(r.pay)+'</td></tr>'}).join('')+'</tbody></table><style id="as-festive-style">
-#asFestiveBanner{position:relative;overflow:hidden;margin:0 0 10px;padding:9px 14px;text-align:center;border-radius:12px;background:linear-gradient(115deg,#14243b,#314a66,#14243b);color:#fff;font-weight:800;letter-spacing:.03em;border:1px solid #b9cbe3;box-shadow:0 3px 14px #0002}
-#asFestiveBanner.christmas{background:linear-gradient(110deg,#123b2d,#176348,#123b2d);border-color:#d8b76c}
-#asFestiveBanner.newyear{background:linear-gradient(110deg,#111b42,#39306b,#111b42);border-color:#d6b65a}
-#asFestiveBanner.goodfriday{background:linear-gradient(110deg,#302b39,#514656,#302b39);border-color:#9b8caa}
-#asFestiveBanner .as-festive-spark{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 12% 20%,#fff9 0 2px,transparent 4px),radial-gradient(circle at 83% 67%,#fff8 0 2px,transparent 4px),radial-gradient(circle at 62% 15%,#ffdb85 0 2px,transparent 5px);animation:asFestiveTwinkle 3s ease-in-out infinite}
-#asFestiveBanner .as-festive-label{position:relative;z-index:1;text-shadow:0 0 8px #fff8}
-@keyframes asFestiveTwinkle{0%,100%{opacity:.15}50%{opacity:1}}
-#asFestiveSplash{position:fixed;inset:0;z-index:250;background:radial-gradient(circle at center,#263c60 0%,#080e1d 78%);display:flex;align-items:center;justify-content:center;text-align:center;color:white;padding:24px;cursor:pointer}
-#asFestiveSplash.christmas{background:radial-gradient(circle,#15583f,#061c19 80%)}
-#asFestiveSplash.newyear{background:radial-gradient(circle,#36317a,#090b26 80%)}
-#asFestiveSplash.goodfriday{background:radial-gradient(circle,#4c4051,#16131d 80%)}
-#asFestiveSplash .as-festive-center{font-size:clamp(24px,6vw,52px);font-weight:900;animation:asFestiveReveal 2s ease-in-out infinite alternate;text-shadow:0 0 24px #ffd98b}
-#asFestiveSplash .as-festive-art{font-size:clamp(42px,11vw,92px);margin-bottom:20px;animation:asFestiveReveal 2s ease-in-out infinite alternate}
-@keyframes asFestiveReveal{from{opacity:.45;transform:scale(.96)}to{opacity:1;transform:scale(1.04)}}
-@media(prefers-reduced-motion:reduce){#asFestiveBanner .as-festive-spark,#asFestiveSplash .as-festive-center,#asFestiveSplash .as-festive-art{animation:none}}
-</style>
-<script id="as-festive-script">
-(function(){
-'use strict';
-var lastDay='',shownSessionDay='';
-function details(d){
- var month=d.getMonth()+1,day=d.getDate(),iso=d.getFullYear()+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
- if(month===12&&day===24)return {kind:'christmas',art:'🎄 ❄️ ✨',label:'Joyeux réveillon de Noël !'};
- if(month===12&&day===25)return {kind:'christmas',art:'🎄 🎁 ❄️',label:'Joyeux Noël à tous !'};
- if(month===12&&day===31)return {kind:'newyear',art:'🎆 ✨ 🥂',label:'Bon réveillon de la Saint-Sylvestre !'};
- if(month===1&&day===1)return {kind:'newyear',art:'🎆 🎉 ✨',label:'Bonne année à tous !'};
- var h='';try{if(typeof attHoliday==='function')h=String(attHoliday(iso)||'')}catch(e){}
- if(!h)return null;
- var lower=h.toLowerCase(),good=lower.includes('vendredi saint'),national=month===8&&day===1;
- return {kind:good?'goodfriday':national?'newyear':'holiday',art:good?'🕯️ ✝️ 🕯️':national?'🇨🇭 🎆 🇨🇭':'✨ 🎉 ✨',label:good?'Vendredi saint':national?'Bonne fête nationale suisse !':h};
-}
-function update(){
- var main=document.getElementById('planningMain');
- if(!main||main.classList.contains('hidden')||getComputedStyle(main).display==='none')return;
- var d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),item=details(d);
- var banner=document.getElementById('asFestiveBanner');
- if(!item){if(banner)banner.remove();lastDay=today;return}
- if(!banner){banner=document.createElement('section');banner.id='asFestiveBanner';banner.setAttribute('aria-label','Fête du jour');main.insertBefore(banner,main.firstChild)}
- banner.className=item.kind;
- banner.replaceChildren();
- var spark=document.createElement('span');spark.className='as-festive-spark';spark.setAttribute('aria-hidden','true');
- var label=document.createElement('span');label.className='as-festive-label';label.textContent=item.art+'  '+item.label;
- banner.append(spark,label);
- if(shownSessionDay===today)return;
- var storageKey='as_festive_seen_'+today;
- try{if(localStorage.getItem(storageKey)==='1'){shownSessionDay=today;return}localStorage.setItem(storageKey,'1')}catch(e){}
- shownSessionDay=today;
- var splash=document.createElement('div');splash.id='asFestiveSplash';splash.className=item.kind;splash.setAttribute('role','dialog');splash.setAttribute('aria-label',item.label);
- var inner=document.createElement('div'),art=document.createElement('div'),message=document.createElement('div');art.className='as-festive-art';art.textContent=item.art;message.className='as-festive-center';message.textContent=item.label;inner.append(art,message);splash.append(inner);document.body.append(splash);
- var timeout=setTimeout(close,5000);function close(){clearTimeout(timeout);splash.remove()}splash.addEventListener('click',close,{once:true});
- lastDay=today;
-}
-setInterval(update,1200);window.addEventListener('focus',update);document.addEventListener('visibilitychange',function(){if(!document.hidden)update()});
-})();
-</script></body></html>';
+ var html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Planning '+esc(driver)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#172b45;font-size:9pt}h1{font-size:18pt;margin:0 0 6px}h2{font-size:10pt;color:#52657c;margin:0 0 15px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid #d8dfe9;padding:6px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f9}.tranches{margin-top:6px;font-size:8pt;color:#324b69}.tranche{padding:2px 0}.note{font-size:8pt;color:#52657c;margin-top:6px;white-space:pre-wrap}button{margin:10px 0;padding:10px}tr{break-inside:avoid;page-break-inside:avoid}@media print{button{display:none}}</style><style>.admin-users{width:100%;border-collapse:collapse;margin-bottom:1rem}.admin-users th,.admin-users td{padding:5px 3px;text-align:left;border-bottom:1px solid #7793ae55}.admin-users select{max-width:100%}#userAdmin form:not([hidden]){display:grid;gap:8px;margin-top:10px}#userAdmin output{font-family:monospace;overflow-wrap:anywhere}</style></head><body><button onclick="window.print()">Imprimer / Enregistrer en PDF</button><h1>Planning des Grillos</h1><h2>'+esc(driver)+' · Agent '+agentNumber(driver)+' · Du '+european(a)+' au '+european(b)+'</h2><table><thead><tr><th style="width:10%">Date</th><th style="width:32%">JT / Service et tranches</th><th style="width:15%">Début</th><th style="width:15%">Fin</th><th style="width:10%">Travail</th><th style="width:9%">Bonif.</th><th style="width:9%">CHS</th></tr></thead><tbody>'+rs.map(function(r){var note=realNote(r);return '<tr><td>'+european(r.date)+'</td><td>'+esc((r.job?'JT '+r.job+' · ':'')+(r.service||r.status||'Note'))+tranchesHTML(r)+(note?'<div class="note">Notes : '+esc(note)+'</div>':'')+'</td><td>'+esc([locationStart(r),r.start].filter(Boolean).join(' '))+'</td><td>'+esc([locationEnd(r),r.end].filter(Boolean).join(' '))+'</td><td>'+esc(r.work)+'</td><td>'+esc(r.rr)+'</td><td>'+esc(r.pay)+'</td></tr>'}).join('')+'</tbody></table></body></html>';
  w.document.open();w.document.write(html);w.document.close();w.focus();
 }
 function parseICS(text,driver){
@@ -1781,5 +1726,60 @@ setInterval(function(){if(!document.hidden){checkCurrentDay();updateBirthdays();
 setInterval(function(){if(!document.hidden){updateShiftCountdown();updateBreakCountdown();synchronizeTimerPanel();updatePersonalReminder();choixBannerUpdate()}},1000);
 (async function(){try{var d=localStorage.getItem(SESSION_DRIVER),t=localStorage.getItem(SESSION_TOKEN);if(d&&t)await enterAccount(d,t);else showLogin()}catch(e){if(!sessionToken){showLogin();$('demoLoginError').textContent='La session a expiré. Reconnectez-vous.'}else{console.warn('Reprise de session',e)}}})();
 $('demoLoginForm').onsubmit=async function(e){e.preventDefault();var b=e.target.querySelector('[type=submit]');b.disabled=true;try{var typed=$('demoUser').value.trim();var known=['Arnold','Patricio','Dini','Pablo','Gonzalo'];var driver=known.find(n=>n.toLocaleLowerCase('fr-CH')===typed.toLocaleLowerCase('fr-CH'))||typed;var a=await call('signIn',driver,$('demoCode').value);await enterAccount(a.driver,a.session)}catch(err){$('demoLoginError').textContent='Connexion impossible : '+(err&&err.message?err.message:String(err));console.error('Connexion',err)}finally{b.disabled=false}};
+})();
+</script><style id="as-festive-style">
+#asFestiveBanner{position:relative;overflow:hidden;margin:0 0 10px;padding:9px 14px;text-align:center;border-radius:12px;background:linear-gradient(115deg,#14243b,#314a66,#14243b);color:#fff;font-weight:800;letter-spacing:.03em;border:1px solid #b9cbe3;box-shadow:0 3px 14px #0002}
+#asFestiveBanner.christmas{background:linear-gradient(110deg,#123b2d,#176348,#123b2d);border-color:#d8b76c}
+#asFestiveBanner.newyear{background:linear-gradient(110deg,#111b42,#39306b,#111b42);border-color:#d6b65a}
+#asFestiveBanner.goodfriday{background:linear-gradient(110deg,#302b39,#514656,#302b39);border-color:#9b8caa}
+#asFestiveBanner .as-festive-spark{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 12% 20%,#fff9 0 2px,transparent 4px),radial-gradient(circle at 83% 67%,#fff8 0 2px,transparent 4px),radial-gradient(circle at 62% 15%,#ffdb85 0 2px,transparent 5px);animation:asFestiveTwinkle 3s ease-in-out infinite}
+#asFestiveBanner .as-festive-label{position:relative;z-index:1;text-shadow:0 0 8px #fff8}
+@keyframes asFestiveTwinkle{0%,100%{opacity:.15}50%{opacity:1}}
+#asFestiveSplash{position:fixed;inset:0;z-index:250;background:radial-gradient(circle at center,#263c60 0%,#080e1d 78%);display:flex;align-items:center;justify-content:center;text-align:center;color:white;padding:24px;cursor:pointer}
+#asFestiveSplash.christmas{background:radial-gradient(circle,#15583f,#061c19 80%)}
+#asFestiveSplash.newyear{background:radial-gradient(circle,#36317a,#090b26 80%)}
+#asFestiveSplash.goodfriday{background:radial-gradient(circle,#4c4051,#16131d 80%)}
+#asFestiveSplash .as-festive-center{font-size:clamp(24px,6vw,52px);font-weight:900;animation:asFestiveReveal 2s ease-in-out infinite alternate;text-shadow:0 0 24px #ffd98b}
+#asFestiveSplash .as-festive-art{font-size:clamp(42px,11vw,92px);margin-bottom:20px;animation:asFestiveReveal 2s ease-in-out infinite alternate}
+@keyframes asFestiveReveal{from{opacity:.45;transform:scale(.96)}to{opacity:1;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){#asFestiveBanner .as-festive-spark,#asFestiveSplash .as-festive-center,#asFestiveSplash .as-festive-art{animation:none}}
+</style>
+<script id="as-festive-script">
+(function(){
+'use strict';
+var lastDay='',shownSessionDay='';
+function details(d){
+ var month=d.getMonth()+1,day=d.getDate(),iso=d.getFullYear()+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+ if(month===12&&day===24)return {kind:'christmas',art:'🎄 ❄️ ✨',label:'Joyeux réveillon de Noël !'};
+ if(month===12&&day===25)return {kind:'christmas',art:'🎄 🎁 ❄️',label:'Joyeux Noël à tous !'};
+ if(month===12&&day===31)return {kind:'newyear',art:'🎆 ✨ 🥂',label:'Bon réveillon de la Saint-Sylvestre !'};
+ if(month===1&&day===1)return {kind:'newyear',art:'🎆 🎉 ✨',label:'Bonne année à tous !'};
+ var h='';try{if(typeof attHoliday==='function')h=String(attHoliday(iso)||'')}catch(e){}
+ if(!h)return null;
+ var lower=h.toLowerCase(),good=lower.includes('vendredi saint'),national=month===8&&day===1;
+ return {kind:good?'goodfriday':national?'newyear':'holiday',art:good?'🕯️ ✝️ 🕯️':national?'🇨🇭 🎆 🇨🇭':'✨ 🎉 ✨',label:good?'Vendredi saint':national?'Bonne fête nationale suisse !':h};
+}
+function update(){
+ var main=document.getElementById('planningMain');
+ if(!main||main.classList.contains('hidden')||getComputedStyle(main).display==='none')return;
+ var d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),item=details(d);
+ var banner=document.getElementById('asFestiveBanner');
+ if(!item){if(banner)banner.remove();lastDay=today;return}
+ if(!banner){banner=document.createElement('section');banner.id='asFestiveBanner';banner.setAttribute('aria-label','Fête du jour');main.insertBefore(banner,main.firstChild)}
+ banner.className=item.kind;
+ banner.replaceChildren();
+ var spark=document.createElement('span');spark.className='as-festive-spark';spark.setAttribute('aria-hidden','true');
+ var label=document.createElement('span');label.className='as-festive-label';label.textContent=item.art+'  '+item.label;
+ banner.append(spark,label);
+ if(shownSessionDay===today)return;
+ var storageKey='as_festive_seen_'+today;
+ try{if(localStorage.getItem(storageKey)==='1'){shownSessionDay=today;return}localStorage.setItem(storageKey,'1')}catch(e){}
+ shownSessionDay=today;
+ var splash=document.createElement('div');splash.id='asFestiveSplash';splash.className=item.kind;splash.setAttribute('role','dialog');splash.setAttribute('aria-label',item.label);
+ var inner=document.createElement('div'),art=document.createElement('div'),message=document.createElement('div');art.className='as-festive-art';art.textContent=item.art;message.className='as-festive-center';message.textContent=item.label;inner.append(art,message);splash.append(inner);document.body.append(splash);
+ var timeout=setTimeout(close,5000);function close(){clearTimeout(timeout);splash.remove()}splash.addEventListener('click',close,{once:true});
+ lastDay=today;
+}
+setInterval(update,1200);window.addEventListener('focus',update);document.addEventListener('visibilitychange',function(){if(!document.hidden)update()});
 })();
 </script></body></html>
