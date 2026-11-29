@@ -1812,15 +1812,15 @@ setInterval(update,1200);window.addEventListener('focus',update);document.addEve
 @keyframes asAbsBlueLed{0%,100%{border-color:#1b65bb;box-shadow:0 0 3px #1374dd55,inset 0 0 5px #1687ff22}50%{border-color:#6bc5ff;box-shadow:0 0 14px #1e91ff,0 0 27px #1687ff88,inset 0 0 16px #2699ff99}}
 @media(prefers-reduced-motion:reduce){.dialog.service-detail-dialog .absence-card .absence-icon{animation:none!important}}
 </style><style id="as-detail-date-wall-style">
-/* Date sans remplissage, contour néon bleu reflétant le cycle LED de la fenêtre. */
-#overlay.as-detail-backdrop{isolation:isolate;--backdrop-led:35,220,105}
-#overlay.as-detail-backdrop:has(.dialog.led-today){--backdrop-led:244,65,65}
-#overlay #asBackdropWall{display:none}
-#overlay.as-detail-backdrop #asBackdropWall{display:flex;position:fixed;z-index:0;top:0;left:50%;transform:translateX(-50%);width:min(96vw,680px);height:clamp(60px,11vh,105px);align-items:flex-start;justify-content:center;padding-top:6px;pointer-events:none}
-#overlay.as-detail-backdrop #asBackdropWall::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 100%,rgba(var(--backdrop-led),.30),transparent 78%);animation:asBackdropPulse 2.8s ease-in-out infinite}
-#overlay.as-detail-backdrop #asBackdropDate{position:relative;font-size:clamp(21px,5.5vw,42px);font-weight:900;text-align:center;text-transform:capitalize;letter-spacing:.02em;color:transparent;-webkit-text-fill-color:transparent;-webkit-text-stroke:1.2px #15548a;text-shadow:none;filter:drop-shadow(0 0 1px #1167a755);animation:asBackdropNeon 2.8s ease-in-out infinite}
-@keyframes asBackdropPulse{0%,100%{opacity:.03}50%{opacity:1}}
-@keyframes asBackdropNeon{0%,100%{-webkit-text-stroke-color:#15548a;filter:drop-shadow(0 0 1px #1167a755)}50%{-webkit-text-stroke-color:#58baff;filter:drop-shadow(0 0 5px #278bff) drop-shadow(0 0 9px rgba(var(--backdrop-led),.9))}}
-#overlay.as-detail-backdrop>.dialog{position:relative;z-index:1}
-@media(prefers-reduced-motion:reduce){#overlay.as-detail-backdrop #asBackdropWall::before,#overlay.as-detail-backdrop #asBackdropDate{animation:none!important}}
+/* Conservar el contorno de la ventana, sin fecha ni luz adicional en el fondo. */
+#overlay #asBackdropWall{display:none!important}
+.dialog.service-detail-dialog .absence-card .absence-icon{
+  border:2px solid #14529a!important;
+  animation:asAbsBlueLedStrong 3s ease-in-out infinite!important;
+}
+@keyframes asAbsBlueLedStrong{
+  0%,100%{border-color:#12487f;box-shadow:0 0 1px #1461a633,inset 0 0 2px #1461a622}
+  50%{border-color:#75d1ff;box-shadow:0 0 17px 4px #178cff,0 0 32px 7px #1687ff99,inset 0 0 14px #49baffbb}
+}
+@media(prefers-reduced-motion:reduce){.dialog.service-detail-dialog .absence-card .absence-icon{animation:none!important}}
 </style></body></html>
