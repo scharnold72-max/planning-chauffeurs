@@ -1076,6 +1076,15 @@ function dayTone(k){
  if(wd===6)return {cls:'sat-tone',holiday:'',school:school};
  return {cls:'',holiday:'',school:school};
 }
+var agendaMonthsAhead=3;
+function extendAgendaOnScroll(){
+ if(view!=='month'||!$('agenda')||!$('agenda').getClientRects().length)return;
+ var bottom=document.documentElement.scrollHeight-(window.scrollY+window.innerHeight);
+ if(bottom<Math.max(700,window.innerHeight)&&agendaMonthsAhead<60){
+  agendaMonthsAhead+=3;
+  render();
+ }
+}
 function render(){
  $('menu').querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-current',String(button.dataset.view===view)));
  var ds=dates();
@@ -1094,7 +1103,18 @@ function render(){
   return '<div class="day '+tone.cls+' '+(other?'other ':'')+(k===key(new Date())?'today ':'')+(k===selected?'selected':'')+'" data-date="'+k+'"'+tip+'><div class="daynum">'+d.getDate()+'</div><div class="dots">'+dots+'</div></div>';
  }).join('');
  $('calendar').querySelectorAll('[data-date]').forEach(function(el){el.onclick=function(){selected=el.dataset.date;var d=fromKey(selected);if(view==='month'&&(d.getMonth()!==current.getMonth()||d.getFullYear()!==current.getFullYear()))current=d;if(view==='day'||view==='week')current=d;render();bringSelectedDayIntoView()}});
- var days=ds.filter(function(d){return view!=='month'||(d.getMonth()===current.getMonth()&&d.getFullYear()===current.getFullYear())}).filter(function(d){return key(d)>=selected});
+ // Agenda continue : la grille mensuelle reste inchangée, seules les journées défilent.
+ var days;
+ if(view==='month'){
+  var start=fromKey(selected);
+  var today=fromKey(key(new Date()));
+  if(start<today)start=today;
+  var horizon=new Date(start.getFullYear(),start.getMonth()+agendaMonthsAhead+1,0,12);
+  days=[];
+  for(var ad=start;ad<=horizon;ad=plus(ad,1))days.push(ad);
+ }else{
+  days=ds.filter(function(d){return key(d)>=selected});
+ }
  $('agenda').innerHTML=days.map(function(d){
   var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '';
   var infos=[];var eventLabel=dayEventLabel(tone,d);if(eventLabel)infos.push(eventLabel);
@@ -1152,7 +1172,7 @@ function markAgendaDate(){
 }
 window.addEventListener('scroll',function(){
  if(agendaScrollFrame)return;
- agendaScrollFrame=window.requestAnimationFrame(function(){agendaScrollFrame=0;markAgendaDate()});
+ agendaScrollFrame=window.requestAnimationFrame(function(){agendaScrollFrame=0;markAgendaDate();extendAgendaOnScroll()});
 },{passive:true});
 // Au choix d'une date, replacer sa journée juste sous le calendrier fixe.
 function bringSelectedDayIntoView(){
