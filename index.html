@@ -1528,8 +1528,8 @@ async function openProfileUsers(){
  async function refresh(){
   const users=await call('listUsers');
   if(!panel.isConnected)return;
-  panel.innerHTML='<table class="admin-users"><thead><tr><th>Personne</th><th>Code d’accès</th><th>Accès</th></tr></thead><tbody>'+users.map(function(user){
-   return '<tr><th scope="row">'+esc(user.name)+'</th><td><span data-saved-code></span> <button type="button" data-rotate>Modifier</button></td><td>'+(user.access==='admin'?'Administrateur':'<select aria-label="Accès de '+esc(user.name)+'"><option value="individual">Individuel</option><option value="group">Les Grillos</option></select>')+'</td></tr>';
+  panel.innerHTML='<table class="admin-users"><thead><tr><th>Personne</th><th>Code d’accès</th><th>Accès</th><th>Gestion</th></tr></thead><tbody>'+users.map(function(user){
+   return '<tr><th scope="row">'+esc(user.name)+' <small>· '+esc(user.agent||'')+'</small></th><td><span data-saved-code></span> <button type="button" data-rotate>Modifier</button></td><td>'+(user.access==='admin'?'Administrateur':'<select aria-label="Accès de '+esc(user.name)+'"><option value="individual">Individuel</option><option value="group">Les Grillos</option></select>')+'</td><td>'+(user.access==='admin'?'':'<button type="button" data-edit-user>Modifier</button> <button type="button" data-delete-user>Supprimer</button>')+'</td></tr>';
   }).join('')+'</tbody></table><button type="button" data-add>+ Ajouter une personne</button><form hidden><label>Nom <input name="name" required maxlength="50"></label><label>Accès <select name="access"><option value="individual">Individuel</option><option value="group">Les Grillos</option></select></label><button type="submit">Ajouter</button></form><p><output hidden></output> <button type="button" data-copy-code hidden>Copier le code</button></p><button type="button" data-copy-link>Copier le lien</button><p role="status"></p>';
   panel.querySelectorAll('tbody tr').forEach(function(row,index){
    const user=users[index], select=row.querySelector('select'), rotate=row.querySelector('[data-rotate]');
@@ -1540,6 +1540,21 @@ async function openProfileUsers(){
      catch(e){select.value=user.access;throw e}
     });
    }
+   const editUser=row.querySelector('[data-edit-user]'),deleteUser=row.querySelector('[data-delete-user]');
+   if(editUser)editUser.onclick=()=>run(editUser,async function(){
+    const newName=prompt('Nom du chauffeur :',user.name);if(newName===null)return;
+    const agent=prompt('Numéro d’agent :',user.agent||'');if(agent===null)return;
+    if(!confirm('Enregistrer les modifications de '+user.name+' en conservant ses données ?'))return;
+    const result=await call('updateUser',{name:user.name,newName:newName.trim(),agent:agent.trim()});
+    await refresh();if(panel.isConnected)panel.querySelector('[role=status]').textContent='Utilisateur modifié : '+result.name;
+   });
+   if(deleteUser)deleteUser.onclick=()=>run(deleteUser,async function(){
+    if(!confirm('Supprimer définitivement '+user.name+' et toutes ses données ? Une sauvegarde doit être disponible.'))return;
+    const confirmation=prompt('Tapez exactement '+user.name+' pour confirmer :');
+    if(confirmation!==user.name)return;
+    await call('deleteUser',{name:user.name,confirm:confirmation});
+    await refresh();if(panel.isConnected)panel.querySelector('[role=status]').textContent='Utilisateur supprimé.';
+   });
    const savedCode=row.querySelector('[data-saved-code]');
    if(user.canReveal){
     savedCode.textContent='Chargement…';
@@ -1715,7 +1730,7 @@ var BIRTHDAYS=[
  {name:'Pablo',day:29,month:9,year:1982},
  {name:'Dini',day:18,month:4,year:null},
  {name:'Gonzalo',day:22,month:8,year:null},
- {name:'Luis',day:24,month:4,year:null}
+ {name:'Ramirez',day:24,month:4,year:null}
 ];
 var birthdayPopupTimeout=null;
 function birthdayMessage(person,year){
