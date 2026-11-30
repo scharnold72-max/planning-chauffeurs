@@ -1112,8 +1112,7 @@ function render(){
  var days;
  if(view==='month'){
   var start=fromKey(selected);
-  var today=fromKey(key(new Date()));
-  if(start<today)start=today;
+  // La date choisie peut être antérieure à aujourd'hui.
   var horizon=new Date(start.getFullYear(),start.getMonth()+agendaMonthsAhead+1,0,12);
   days=[];
   for(var ad=start;ad<=horizon;ad=plus(ad,1))days.push(ad);
@@ -1121,7 +1120,7 @@ function render(){
   days=ds.filter(function(d){return key(d)>=selected});
  }
  $('agenda').innerHTML=days.map(function(d){
-  var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '';
+  var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"><span class="day-title-copy">'+esc(fmt(d))+'</span></div><div class="muted" style="padding:10px 12px">Aucun horaire enregistré pour cette journée.</div></div>';
   var infos=[];var eventLabel=dayEventLabel(tone,d);if(eventLabel)infos.push(eventLabel);
   var subtitle=infos.length?'<div class="muted" style="margin-top:4px">'+esc(infos.join(' · '))+'</div>':'';
   return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>'+
