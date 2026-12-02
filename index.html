@@ -1971,13 +1971,17 @@ setInterval(update,1200);window.addEventListener('focus',update);document.addEve
 @media(prefers-reduced-motion:reduce){.dialog.service-detail-dialog .absence-card .absence-icon{animation:none!important}}
 </style>
 <style id="as-service-portrait">
-#overlay.as-detail-backdrop{padding:6px}
+#overlay.as-detail-backdrop{
+ padding:12px;
+ background:rgba(11,30,53,.66)!important;
+}
 #overlay .dialog.service-detail-dialog{
- width:min(calc(100vw - 12px),calc(45vh - 5.4px));
- height:min(calc((100vw - 12px) * 2.222222),calc(100vh - 12px));
- width:min(calc(100vw - 12px),calc(45dvh - 5.4px));
- height:min(calc((100vw - 12px) * 2.222222),calc(100dvh - 12px));
- max-height:none;
+ width:min(100%,440px);
+ height:auto;
+ max-height:calc(100vh - 24px);
+ max-height:calc(100dvh - 24px);
+ background:linear-gradient(155deg,#f0f7ff,#e7f0ff);
+ color:#142849;
  box-sizing:border-box;
  display:flex;
  flex-direction:column;
@@ -1991,15 +1995,79 @@ setInterval(update,1200);window.addEventListener('focus',update);document.addEve
 #overlay .service-detail-dialog .dialoghead{
  position:relative;
  flex:0 0 auto;
+ align-items:flex-start;
+ min-height:0;
  box-sizing:border-box;
+ padding:17px 16px 11px;
+ background:transparent;
+ color:inherit;
+ box-shadow:none;
  border-radius:19px 19px 9px 9px!important;
 }
+#overlay .service-detail-dialog #dialogTitle{gap:4px}
+#overlay .service-detail-dialog .detail-title-driver{
+ font-size:clamp(15px,4vw,17px);
+ font-weight:650;
+ color:#354c69;
+ overflow-wrap:anywhere;
+}
+#overlay .service-detail-dialog .detail-title-date{
+ font-size:clamp(18px,4.85vw,22px);
+ font-weight:750;
+ text-transform:none;
+}
+#overlay .service-detail-dialog .detail-title-date::first-letter{text-transform:uppercase}
+#overlay .service-detail-dialog .detail-title-job{
+ font-size:14px;
+ font-weight:650;
+ color:#405676;
+ opacity:1;
+}
+#overlay .service-detail-dialog #closeButton{
+ width:44px;
+ height:44px;
+ min-width:44px;
+ min-height:44px;
+ border-radius:50%;
+ font-size:20px;
+ background:#d8e5f7;
+ color:#223e63;
+}
+#overlay .service-detail-dialog #closeButton:focus-visible{outline-color:#345e9b}
 #overlay .service-detail-dialog .dialogbody{
- flex:1 1 auto;
+ flex:0 1 auto;
  min-height:0;
+ padding:5px 16px 16px;
  overflow:auto;
  overscroll-behavior:contain;
 }
+#overlay .service-detail-dialog .detailgrid{gap:7px}
+#overlay .service-detail-dialog .detailbox{
+ background:#d7e7fb;
+ border-color:#c2d6ee;
+ color:#142849;
+}
+#overlay .service-detail-dialog .detailbox small{color:#314a6e}
+#overlay .service-detail-dialog h3{margin:12px 0 8px;font-size:clamp(16px,4.5vw,19px);line-height:1.25;color:#142849}
+#overlay .service-detail-dialog .segment-card{color:#142849}
+#overlay .service-detail-dialog .segment-tone-1{background:#d2f2f3;border-color:#86c9cd}
+#overlay .service-detail-dialog .segment-tone-2{background:#e2e7ff;border-color:#afbbee}
+#overlay .service-detail-dialog .segment-tone-3{background:#ffedcf;border-color:#dec294}
+#overlay .service-detail-dialog .segment-head{padding:8px 11px;border-bottom-color:#45678a30}
+#overlay .service-detail-dialog .segment-body{padding:8px 11px 10px}
+#overlay .service-detail-dialog .segment-bus{background:#ffffff85}
+#overlay .service-detail-dialog .segment-times{font-size:clamp(14px,4vw,17px)}
+#overlay .service-detail-dialog .notearea{
+ min-height:55px;
+ padding:9px;
+ font-size:16px;
+ background:#f4f8ff;
+ border-color:#94accb;
+ color:#142849;
+}
+#overlay .service-detail-dialog .notearea::placeholder{color:#526884}
+#overlay .service-detail-dialog #noteStatus,
+#overlay .service-detail-dialog #pdfStatus{color:#405676}
 #overlay .service-detail-dialog::before{
  inset:2px;
  z-index:4;
