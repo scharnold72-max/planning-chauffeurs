@@ -1486,14 +1486,14 @@ let planningMode='individual',selectedAgent='';
 function showsWork(driver){
  if(!PEOPLE.includes(driver)||planningMode==='personal')return false;
  if(planningMode==='all')return true;
- if(planningMode==='grillos'||planningMode==='grillosPersonal')return grillos.includes(driver);
+ if(planningMode==='grillos'||planningMode==='grillosPersonal')return (accountAccess==='admin'?grillos:PEOPLE).includes(driver);
  return driver===(planningMode==='agent'?selectedAgent:personalDriver);
 }
 function planningChoices(){
  const choices=[['grillos','Planning des Grillos'],['personal','Planning personnel'],['individual','Planning individuel tl'],['individualPersonal','Individuel + personnel'],['grillosPersonal','Grillos + personnel']];
  if(accountAccess==='admin')return choices.concat([['all','Tous les agents'],['agent','Par agent']]);
- if(personalDriver==='Youri')return choices.slice(1,3);
- return accountAccess==='group'&&grillos.includes(personalDriver)?choices:choices.slice(1,3);
+ if(accountAccess==='group')return choices.map(([mode,label])=>[mode,mode==='grillos'?'Planning des groupes':mode==='grillosPersonal'?'Groupes + personnel':label]);
+ return choices.slice(1,3);
 }
 function applyAccount(){
  $('profileName').textContent=personalDriver;
@@ -1548,13 +1548,7 @@ async function openProfileUsers(){
  modal('Utilisateurs','<section id="userAdmin"><p role="status">Chargement…</p></section>');
  addProfileNavigation('users');
  const panel=$('userAdmin');
- const draftKey='as-calendrier-groupes-brouillon-v1';
- let draft={groups:[{name:'Les Grillos',members:['Patricio','Dini','Pablo','Gonzalo','Arnold']}]};
- try{
-  const saved=JSON.parse(localStorage.getItem(draftKey)||'null');
-  if(saved&&Array.isArray(saved.groups))draft=saved;
- }catch(e){}
- const saveDraft=()=>{try{localStorage.setItem(draftKey,JSON.stringify(draft))}catch(e){}};
+ let groups=[];
  const emoji={person:'👤',group:'👥',shield:'🛡️',key:'🔑',edit:'✏️',trash:'🗑️'};
  let currentUsers=[];
  function status(message){const el=panel.querySelector('[role=status]');if(el)el.textContent=message||''}
@@ -1579,75 +1573,63 @@ async function openProfileUsers(){
  }
  function drawGroups(){
   const list=panel.querySelector('[data-group-list]');
-  if(!list)return;
-  const names=currentUsers.map(u=>u.name);
-  list.innerHTML=draft.groups.map((group,i)=>
-   '<article class="as-group-card"><div class="as-group-heading"><span class="as-avatar">👥</span><strong>'+esc(group.name)+'</strong><span class="as-mini-count">'+group.members.length+' membre(s)</span></div>'+
-   '<div class="as-group-memberlist">'+names.map(name=>
-    '<label class="as-group-member"><input type="checkbox" data-gidx="'+i+'" data-member="'+esc(name)+'"'+(group.members.includes(name)?' checked':'')+'><span>'+esc(name)+'</span></label>'
-   ).join('')+'</div><div class="as-group-actions"><button type="button" data-group-rename="'+i+'">✏️ Renommer</button><button type="button" data-group-remove="'+i+'">🗑️ Supprimer</button></div></article>'
+  list.innerHTML=groups.map((group,i)=>
+   '<form class="as-group-card" data-group-index="'+i+'"><div class="as-group-heading"><span class="as-avatar">👥</span>'+
+   '<label>Nom du groupe <input name="groupName" value="'+esc(group.name)+'" maxlength="60" required></label></div>'+
+   '<div class="as-group-memberlist">'+currentUsers.map(({name})=>
+    '<label class="as-group-member"><input type="checkbox" name="members" value="'+esc(name)+'"'+(group.members.includes(name)?' checked':'')+'><span>'+esc(name)+'</span></label>'
+   ).join('')+'</div><div class="as-group-actions"><button type="submit" class="primary">Enregistrer</button><button type="button" data-group-remove>'+(group.id?'Supprimer':'Annuler')+'</button></div></form>'
   ).join('')||'<p>Aucun groupe créé.</p>';
-  list.querySelectorAll('[data-gidx]').forEach(input=>input.onchange=function(){
-   const group=draft.groups[Number(input.dataset.gidx)], name=input.dataset.member;
-   group.members=group.members.filter(x=>x!==name);
-   if(input.checked)group.members.push(name);
-   saveDraft();drawGroups();
-  });
-  list.querySelectorAll('[data-group-rename]').forEach(btn=>btn.onclick=function(){
-   const i=Number(btn.dataset.groupRename),next=prompt('Nom du groupe :',draft.groups[i].name);
-   if(next===null)return;
-   const name=next.trim();
-   if(!name)return status('Indiquez un nom.');
-   if(draft.groups.some((g,j)=>j!==i&&g.name.toLowerCase()===name.toLowerCase()))return status('Ce groupe existe déjà.');
-   draft.groups[i].name=name;saveDraft();drawGroups();
-  });
-  list.querySelectorAll('[data-group-remove]').forEach(btn=>btn.onclick=function(){
-   const i=Number(btn.dataset.groupRemove);
-   if(!confirm('Supprimer le groupe « '+draft.groups[i].name+' » du brouillon local ?'))return;
-   draft.groups.splice(i,1);saveDraft();drawGroups();
+  list.querySelectorAll('form').forEach(form=>{
+   const group=groups[Number(form.dataset.groupIndex)];
+   form.onsubmit=event=>{
+    event.preventDefault();
+    run(form.querySelector('[type=submit]'),async()=>{
+     const data=new FormData(form);
+     await call('saveGroup',{id:group.id,name:data.get('groupName'),members:data.getAll('members')});
+     await refresh();
+     status('Groupe enregistré.');
+    });
+   };
+   const remove=form.querySelector('[data-group-remove]');
+   remove.onclick=()=>run(remove,async()=>{
+    if(!group.id){groups=groups.filter(item=>item!==group);drawGroups();return;}
+    if(!confirm('Supprimer le groupe « '+group.name+' » ?'))return;
+    await call('deleteGroup',{id:group.id});
+    await refresh();
+    status('Groupe supprimé.');
+   });
   });
  }
  async function refresh(){
-  const users=await call('listUsers');
+  const [users,savedGroups]=await Promise.all([call('listUsers'),call('listGroups')]);
   if(!panel.isConnected)return;
+  groups=savedGroups;
   currentUsers=users;
   panel.innerHTML=
-   '<div class="as-admin-intro"><div><h3>👥 Utilisateurs & groupes</h3><p>Gérez les conducteurs et préparez leur répartition.</p></div><button type="button" data-add class="primary">＋ Ajouter</button></div>'+
+   '<div class="as-admin-intro"><div><h3>👥 Utilisateurs & groupes</h3><p>Gérez les conducteurs et les groupes.</p></div><button type="button" data-add class="primary">＋ Ajouter</button></div>'+
    '<div class="as-admin-sectiontitle"><span>👤 Conducteurs</span><span class="as-mini-count">'+users.length+' comptes</span></div>'+
    '<div class="as-admin-cards">'+users.map(function(user,index){
     const admin=user.access==='admin';
     return '<article class="as-user-card"><div class="as-user-card-top"><span class="as-avatar">'+(admin?'🛡️':'👤')+'</span>'+
      '<div class="as-user-identity"><strong>'+esc(user.name)+'</strong><small>Agent '+esc(user.agent||'—')+'</small></div>'+
      '<span class="as-access-tag '+(admin?'as-tag-admin':'')+'">'+(admin?'Administrateur':user.access==='group'?'Groupe':'Individuel')+'</span></div>'+
-     '<div class="as-user-fields"><label>Accès actuel'+(admin?'<span class="as-readonly">🛡️ Administrateur</span>':
-       '<select data-user-access aria-label="Accès de '+esc(user.name)+'"><option value="individual">Individuel</option><option value="group">Les Grillos (actuel)</option></select>')+
-     '</label><div class="as-user-code"><span>Code d’accès</span><div class="as-code-actions"><span data-saved-code>••••••</span><button type="button" data-reveal title="Afficher le code">👁️</button><button type="button" data-rotate title="Remplacer le code">🔑</button></div></div></div>'+
+     '<div class="as-user-fields"><div class="as-user-code"><span>Code d’accès</span><div class="as-code-actions"><span data-saved-code>••••••</span><button type="button" data-reveal title="Afficher le code">👁️</button><button type="button" data-rotate title="Remplacer le code">🔑</button></div></div></div>'+
      '<div class="as-user-actions">'+(admin?'<span class="as-admin-hint">Accès total conservé</span>':
       '<button type="button" data-edit-user>✏️ Modifier</button><button type="button" data-delete-user class="as-danger-button">🗑️ Supprimer</button>')+'</div></article>';
    }).join('')+'</div>'+
    '<section class="as-groups-section"><div class="as-admin-sectiontitle"><span>👥 Groupes</span><button type="button" data-add-group>＋ Créer un groupe</button></div>'+
-   '<p class="as-group-warning">⚠️ Configuration locale de préparation : les groupes ci-dessous ne changent pas encore les accès réels. Le serveur gère actuellement seulement « Individuel » et « Les Grillos ». Arnold peut figurer dans un groupe tout en restant administrateur, après activation côté serveur.</p>'+
    '<div data-group-list class="as-group-grid"></div></section>'+
-   '<form class="as-add-user-form" hidden><h4>Ajouter une personne</h4><label>Nom <input name="name" required maxlength="50"></label><label>N° d’agent <input name="agent" required inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"></label><label>Date de naissance <input name="birthDate" type="date"></label><label>Accès réel <select name="access"><option value="individual">Individuel</option><option value="group">Les Grillos</option></select></label><button type="submit" class="primary">Enregistrer</button></form>'+
+   '<form class="as-add-user-form" hidden><h4>Ajouter une personne</h4><label>Nom <input name="name" required maxlength="50"></label><label>N° d’agent <input name="agent" required inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"></label><label>Date de naissance <input name="birthDate" type="date"></label><button type="submit" class="primary">Enregistrer</button></form>'+
    '<div class="as-admin-footer"><button type="button" data-copy-link>🔗 Copier le lien</button><output hidden></output><button type="button" data-copy-code hidden>Copier le code</button></div><p role="status" class="as-admin-status" aria-live="polite"></p>';
   drawGroups();
   panel.querySelector('[data-add-group]').onclick=function(){
-   const name=prompt('Nom du nouveau groupe :');
-   if(name===null)return;
-   const cleaned=name.trim();
-   if(!cleaned)return status('Indiquez un nom de groupe.');
-   if(draft.groups.some(g=>g.name.toLowerCase()===cleaned.toLowerCase()))return status('Ce groupe existe déjà.');
-   draft.groups.push({name:cleaned,members:[]});saveDraft();drawGroups();
+   const draft=groups.find(group=>!group.id);
+   if(!draft){groups.push({name:'',members:[]});drawGroups();}
+   panel.querySelector('[data-group-list] form:last-child [name=groupName]').focus();
   };
   panel.querySelectorAll('.as-user-card').forEach(function(card,index){
-   const user=users[index], select=card.querySelector('[data-user-access]');
-   if(select){
-    select.value=user.access;
-    select.onchange=()=>run(select,async function(){
-     try{const result=await call('setUserAccess',{name:user.name,access:select.value});user.access=result.access;await refresh()}
-     catch(e){select.value=user.access;throw e}
-    });
-   }
+   const user=users[index];
    const editUser=card.querySelector('[data-edit-user]'),deleteUser=card.querySelector('[data-delete-user]');
    if(editUser)editUser.onclick=()=>run(editUser,async function(){
     const newName=prompt('Nom du chauffeur :',user.name);if(newName===null)return;
@@ -1655,7 +1637,6 @@ async function openProfileUsers(){
     const birthDate=prompt('Date de naissance AAAA-MM-JJ (vide si inconnue) :',user.birthDate||'');if(birthDate===null)return;
     if(!confirm('Enregistrer les modifications de '+user.name+' en conservant ses données ?'))return;
     const result=await call('updateUser',{name:user.name,newName:newName.trim(),agent:agent.trim(),birthDate:birthDate.trim()});
-    draft.groups.forEach(g=>{g.members=g.members.map(x=>x===user.name?result.name:x)});saveDraft();
     await refresh();status('Utilisateur modifié : '+result.name);
    });
    if(deleteUser)deleteUser.onclick=()=>run(deleteUser,async function(){
@@ -1663,7 +1644,6 @@ async function openProfileUsers(){
     const confirmation=prompt('Tapez exactement '+user.name+' pour confirmer :');
     if(confirmation!==user.name)return;
     await call('deleteUser',{name:user.name,confirm:confirmation});
-    draft.groups.forEach(g=>{g.members=g.members.filter(x=>x!==user.name)});saveDraft();
     await refresh();status('Utilisateur supprimé.');
    });
    const savedCode=card.querySelector('[data-saved-code]');
@@ -1682,7 +1662,7 @@ async function openProfileUsers(){
   const form=panel.querySelector('form');
   panel.querySelector('[data-add]').onclick=function(){form.hidden=false;form.elements.name.focus()};
   form.onsubmit=function(event){event.preventDefault();run(form.querySelector('[type=submit]'),async function(){
-   const result=await call('createUser',{name:form.elements.name.value,agent:form.elements.agent.value,birthDate:form.elements.birthDate.value,access:form.elements.access.value});
+   const result=await call('createUser',{name:form.elements.name.value,agent:form.elements.agent.value,birthDate:form.elements.birthDate.value,access:"individual"});
    await refresh();showCode(result);
   })};
   copy(panel.querySelector('[data-copy-link]'),location.origin+location.pathname);
@@ -1812,8 +1792,20 @@ function refreshServices(show){
  if(loadingPromise)return loadingPromise;
  if(show&&!loaded)notice('Chargement des services…');
  loadingPromise=(async function(){
-  try{var x=await call('listData');if(!Array.isArray(x))throw Error('Réponse serveur invalide');
-   records=x;loaded=true;lastSync=Date.now();clearNotice();render();
+  try{
+   const token=sessionToken;
+   const [profile,x]=await Promise.all([call('getAccess'),call('listData')]);
+   if(token!==sessionToken)return;
+   if(!Array.isArray(x)||!Array.isArray(profile.people))throw Error('Réponse serveur invalide');
+   accountAccess=profile.access;
+   setVisiblePeople(profile.people);
+   const previousDriver=$('driver').value;
+   $('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));
+   if(['Tous',...PEOPLE].includes(previousDriver))$('driver').value=previousDriver;
+   choixEvents=choixEvents.filter(event=>PEOPLE.includes(event.driver));
+   if(!planningChoices().some(([mode])=>mode===planningMode))setPlanningMode('individual');
+   else applyAccount();
+   records=x.filter(record=>PEOPLE.includes(record.driver));loaded=true;lastSync=Date.now();clearNotice();render();
   }catch(e){loaded=true;notice('Erreur de synchronisation : '+e.message);render()}
   finally{loadingPromise=null}
  })();
