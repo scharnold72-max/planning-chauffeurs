@@ -754,6 +754,50 @@ html.as-mail-mode #scopeButton{display:none!important}
 }
 .dialog.service-detail-dialog::before{animation:as-led-outline-real-blink 3s ease-in-out infinite!important}
 @media(prefers-reduced-motion:reduce){.dialog.service-detail-dialog,.dialog.service-detail-dialog::before{animation:none!important}}
+</style><style id="as-user-admin-modern-v1">
+#userAdmin{font-size:14px;color:inherit;max-width:100%;min-width:0}
+#userAdmin .as-admin-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0 16px}
+#userAdmin .as-admin-intro h3{font-size:19px;margin:0 0 4px;color:inherit}
+#userAdmin .as-admin-intro p{font-size:12px;opacity:.75;margin:0}
+#userAdmin .as-admin-sectiontitle{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px;font-weight:700;margin:14px 0}
+#userAdmin .as-mini-count{font-size:11px;font-weight:600;opacity:.65}
+#userAdmin .as-admin-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#userAdmin .as-user-card,#userAdmin .as-group-card{background:#ffffff0c;border:1px solid #92acc348;border-radius:13px;padding:13px;min-width:0}
+#userAdmin .as-user-card-top{display:flex;align-items:center;gap:9px;min-width:0}
+#userAdmin .as-avatar{display:grid;place-items:center;background:#1875cb22;border:1px solid #66adff66;color:#b4d9ff;border-radius:10px;width:39px;height:39px;flex:none;font-size:21px}
+#userAdmin .as-user-identity{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+#userAdmin .as-user-identity strong{font-size:15px;overflow-wrap:anywhere}
+#userAdmin .as-user-identity small{font-size:11px;opacity:.7;overflow-wrap:anywhere}
+#userAdmin .as-access-tag{font-size:11px;font-weight:700;color:#a9d1ff;background:#1175cd25;border:1px solid #348ada66;border-radius:12px;padding:5px 7px;white-space:nowrap}
+#userAdmin .as-tag-admin{color:#b8f3ce;background:#18784132;border-color:#4bbd8155}
+#userAdmin .as-user-fields{display:grid;grid-template-columns:1fr;gap:10px;margin:15px 0}
+#userAdmin .as-user-fields label,#userAdmin .as-user-code{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px}
+#userAdmin .as-user-fields select{width:auto;max-width:65%;min-width:0;background:#21324d;color:#fff;border:1px solid #7796c6;border-radius:8px;padding:7px}
+#userAdmin .as-readonly{font-size:12px;color:#b1d3fc}
+#userAdmin .as-code-actions{display:flex;align-items:center;gap:5px;min-width:0}
+#userAdmin .as-code-actions span{font-size:11px;max-width:105px;overflow-wrap:anywhere}
+#userAdmin .as-code-actions button{padding:6px 8px;font-size:13px;min-width:30px}
+#userAdmin .as-user-actions{display:flex;align-items:center;gap:8px;justify-content:flex-end;border-top:1px solid #8cacc32c;padding-top:10px}
+#userAdmin .as-user-actions button{padding:7px 9px;font-size:12px}
+#userAdmin .as-admin-hint{font-size:12px;opacity:.7}
+#userAdmin .as-danger-button{color:#ffb6bb;border-color:#a34d606b}
+#userAdmin .as-groups-section{border-top:1px solid #819bc650;margin-top:20px;padding-top:10px}
+#userAdmin .as-group-warning{font-size:12px;line-height:1.5;background:#e0aa2620;border:1px solid #d2a8427a;border-radius:10px;padding:10px;margin:0 0 12px}
+#userAdmin .as-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#userAdmin .as-group-heading{display:flex;align-items:center;gap:9px}
+#userAdmin .as-group-heading strong{flex:1;overflow-wrap:anywhere}
+#userAdmin .as-group-memberlist{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0}
+#userAdmin .as-group-member{display:flex;align-items:center;gap:5px;font-size:12px;border:1px solid #84a8c755;border-radius:8px;padding:5px 8px}
+#userAdmin .as-group-member input{accent-color:#3186e2}
+#userAdmin .as-group-actions{display:flex;gap:7px;justify-content:flex-end}
+#userAdmin .as-group-actions button{font-size:12px;padding:7px}
+#userAdmin .as-add-user-form:not([hidden]){display:grid;gap:10px;margin-top:15px;border:1px solid #7299bc50;padding:14px;border-radius:12px}
+#userAdmin .as-add-user-form label{display:flex;flex-direction:column;gap:5px}
+#userAdmin .as-add-user-form input,#userAdmin .as-add-user-form select{padding:9px;border-radius:8px;max-width:100%}
+#userAdmin .as-admin-footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:18px}
+#userAdmin output{overflow-wrap:anywhere;font-size:12px}
+#userAdmin .as-admin-status{font-size:12px;color:#f2b5a5;min-height:16px}
+@media(max-width:660px){#userAdmin .as-admin-cards,#userAdmin .as-group-grid{grid-template-columns:1fr}#userAdmin .as-admin-intro h3{font-size:16px}}
 </style></head><body>
 <section id="demoLogin" class="demo-login"><form id="demoLoginForm"><h1>Planning TL</h1><p>Calendrier des chauffeurs</p><label for="demoUser">Nom du conducteur</label><input id="demoUser" type="text" autocomplete="username" autocapitalize="words" spellcheck="false" required placeholder="Votre nom"><label for="demoCode">Code personnel</label><input id="demoCode" type="password" inputmode="numeric" required><button class="primary" type="submit">Se connecter</button><p id="demoLoginError" role="status"></p></form></section><header id="planningHeader" class="top hidden"><div class="header-inner app-shell"><div class="header-toolbar"><button type="button" class="toolbar-identity" id="asSwitch" aria-label="Changer d’espace" aria-controls="asMenu" aria-expanded="false"><span id="asLogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h2m3 0h2"/></svg></span><span id="profileName">Profil</span></button><button id="scopeButton" class="quick-tool" type="button" aria-controls="planningMenu" aria-expanded="false"><span id="scopeIcon"></span></button><select id="driver" class="hidden"><option>Tous</option><option>Arnold</option><option>Patricio</option><option>Dini</option><option>Pablo</option><option>Gonzalo</option><option>Ramirez</option><option>Djalosh</option></select><button id="addQuick" class="quick-tool" type="button" aria-label="Ajouter" title="Ajouter" aria-controls="addMenu" aria-expanded="false"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><div class="menu-wrap dropdown-wrap"><button id="menuButton" class="header-control icon-only" type="button" aria-controls="menu" aria-expanded="false" aria-label="Choisir la vue" title="Choisir la vue · Jour, semaine, mois"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18m-9 0v10"/></svg></button><div id="menu" class="header-dropdown hidden"><button type="button" data-view="day"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 3v3m8-3v3m-4 8v3"/></svg><span>Jour</span></button><button type="button" data-view="week"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 3v3m8-3v3m-7 6v5m6-5v5"/></svg><span>Semaine</span></button><button type="button" data-view="month"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 3v3m8-3v3M7 13h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg><span>Mois</span></button></div></div><button type="button" id="mailHeaderInbox" class="quick-tool mail-header-only" data-mail-folder="inbox" title="Boîte de réception" aria-label="Boîte de réception">📥</button><button type="button" id="mailHeaderSent" class="quick-tool mail-header-only" data-mail-folder="sent" title="Envoyés" aria-label="Envoyés">📤</button><button type="button" id="mailHeaderPlus" class="quick-tool mail-header-only" title="Nouveau message" aria-label="Nouveau message">＋</button><button type="button" id="mailHeaderSettings" class="quick-tool mail-header-only" data-mail-folder="settings" title="Paramètres Mail" aria-label="Paramètres Mail">⚙️</button><button id="themeButton" class="header-control icon-only" type="button" aria-label="Changer le thème"><span id="themeButtonIcon">☀️</span></button><button id="profileButton" class="quick-tool" aria-controls="settingsMenu" aria-expanded="false" type="button" aria-label="Paramètres" title="Paramètres"><svg class="tl-icon profile-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.6 2 .9 2.3-1.3 2 3.5-1.9 1.8v3l1.9 1.8-2 3.5-2.3-1.3-2 .9L14 21h-4l-.6-2.6-2-.9-2.3 1.3-2-3.5 1.9-1.8v-3L3.1 8.7l2-3.5 2.3 1.3 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="logoutQuick" class="quick-tool" type="button" aria-label="Se déconnecter" title="Se déconnecter"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6m-3.5-3a5 5 0 1 0 7 0"/></svg></button></div></div><div id="planningMenu" class="header-dropdown hidden"></div><div id="settingsMenu" class="header-dropdown hidden" aria-label="Paramètres"></div><div id="addMenu" class="header-dropdown hidden"><button type="button" id="addTLChoice"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 13h18m-11 0v2h4v-2"/></svg><span>Nouvelle journée de travail</span></button><button type="button" id="addPersonalChoice"><svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18m-13-6v3m8-3v3"/><rect x="9" y="14" width="6" height="4" rx="1"/><path d="M10 14v-1a2 2 0 0 1 4 0v1"/></svg><span>Nouveau rendez-vous personnel</span></button></div><div id="asMenu" class="header-dropdown hidden"><button type="button" id="asCalendarChoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h2m3 0h2"/></svg><span>AS Calendrier<small>Planning TL et personnel</small></span><span id="asCalendarCheck">✓</span></button><button type="button" id="asMailChoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg><span>AS Mail<small>Messagerie multicomptes</small></span><span id="asMailCheck" class="hidden">✓</span></button></div></header>
 <main id="asMailMain" class="hidden"><section class="panel as-mail-panel">
@@ -1504,82 +1548,146 @@ async function openProfileUsers(){
  modal('Utilisateurs','<section id="userAdmin"><p role="status">Chargement…</p></section>');
  addProfileNavigation('users');
  const panel=$('userAdmin');
+ const draftKey='as-calendrier-groupes-brouillon-v1';
+ let draft={groups:[{name:'Les Grillos',members:['Patricio','Dini','Pablo','Gonzalo','Arnold']}]};
+ try{
+  const saved=JSON.parse(localStorage.getItem(draftKey)||'null');
+  if(saved&&Array.isArray(saved.groups))draft=saved;
+ }catch(e){}
+ const saveDraft=()=>{try{localStorage.setItem(draftKey,JSON.stringify(draft))}catch(e){}};
+ const emoji={person:'👤',group:'👥',shield:'🛡️',key:'🔑',edit:'✏️',trash:'🗑️'};
+ let currentUsers=[];
+ function status(message){const el=panel.querySelector('[role=status]');if(el)el.textContent=message||''}
+ async function run(button,action){
+  button.disabled=true;status('');
+  try{await action()}catch(e){status(e.message||String(e))}
+  finally{if(button.isConnected)button.disabled=false}
+ }
  function copy(button,value){
   button.onclick=async function(){
-   try{await navigator.clipboard.writeText(value);button.textContent='Copié'}
-   catch(e){panel.querySelector('[role=status]').textContent='Copie indisponible.'}
+   try{await navigator.clipboard.writeText(value);button.textContent='Copié ✓'}
+   catch(e){status('Copie indisponible.')}
   };
  }
  function showCode(result){
   const output=panel.querySelector('output');
+  if(!output)return;
   output.textContent=result.name+' · '+result.code;
   output.hidden=false;
   const button=panel.querySelector('[data-copy-code]');
-  button.hidden=false;button.textContent='Copier le code';
-  copy(button,result.code);
+  button.hidden=false;button.textContent='Copier le code';copy(button,result.code);
  }
- async function run(button,action){
-  button.disabled=true;
-  const status=panel.querySelector('[role=status]');
-  status.textContent='';
-  try{await action()}catch(e){status.textContent=e.message}
-  finally{button.disabled=false}
+ function drawGroups(){
+  const list=panel.querySelector('[data-group-list]');
+  if(!list)return;
+  const names=currentUsers.map(u=>u.name);
+  list.innerHTML=draft.groups.map((group,i)=>
+   '<article class="as-group-card"><div class="as-group-heading"><span class="as-avatar">👥</span><strong>'+esc(group.name)+'</strong><span class="as-mini-count">'+group.members.length+' membre(s)</span></div>'+
+   '<div class="as-group-memberlist">'+names.map(name=>
+    '<label class="as-group-member"><input type="checkbox" data-gidx="'+i+'" data-member="'+esc(name)+'"'+(group.members.includes(name)?' checked':'')+'><span>'+esc(name)+'</span></label>'
+   ).join('')+'</div><div class="as-group-actions"><button type="button" data-group-rename="'+i+'">✏️ Renommer</button><button type="button" data-group-remove="'+i+'">🗑️ Supprimer</button></div></article>'
+  ).join('')||'<p>Aucun groupe créé.</p>';
+  list.querySelectorAll('[data-gidx]').forEach(input=>input.onchange=function(){
+   const group=draft.groups[Number(input.dataset.gidx)], name=input.dataset.member;
+   group.members=group.members.filter(x=>x!==name);
+   if(input.checked)group.members.push(name);
+   saveDraft();drawGroups();
+  });
+  list.querySelectorAll('[data-group-rename]').forEach(btn=>btn.onclick=function(){
+   const i=Number(btn.dataset.groupRename),next=prompt('Nom du groupe :',draft.groups[i].name);
+   if(next===null)return;
+   const name=next.trim();
+   if(!name)return status('Indiquez un nom.');
+   if(draft.groups.some((g,j)=>j!==i&&g.name.toLowerCase()===name.toLowerCase()))return status('Ce groupe existe déjà.');
+   draft.groups[i].name=name;saveDraft();drawGroups();
+  });
+  list.querySelectorAll('[data-group-remove]').forEach(btn=>btn.onclick=function(){
+   const i=Number(btn.dataset.groupRemove);
+   if(!confirm('Supprimer le groupe « '+draft.groups[i].name+' » du brouillon local ?'))return;
+   draft.groups.splice(i,1);saveDraft();drawGroups();
+  });
  }
  async function refresh(){
   const users=await call('listUsers');
   if(!panel.isConnected)return;
-  panel.innerHTML='<table class="admin-users"><thead><tr><th>Personne</th><th>Code d’accès</th><th>Accès</th><th>Gestion</th></tr></thead><tbody>'+users.map(function(user){
-   return '<tr><th scope="row">'+esc(user.name)+' <small>· '+esc(user.agent||'')+'</small></th><td><span data-saved-code></span> <button type="button" data-rotate>Modifier</button></td><td>'+(user.access==='admin'?'Administrateur':'<select aria-label="Accès de '+esc(user.name)+'"><option value="individual">Individuel</option><option value="group">Les Grillos</option></select>')+'</td><td>'+(user.access==='admin'?'':'<button type="button" data-edit-user>Modifier</button> <button type="button" data-delete-user>Supprimer</button>')+'</td></tr>';
-  }).join('')+'</tbody></table><button type="button" data-add>+ Ajouter une personne</button><form hidden><label>Nom <input name="name" required maxlength="50"></label><label>N° d’agent <input name="agent" required inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"></label><label>Date de naissance <input name="birthDate" type="date"></label><label>Accès <select name="access"><option value="individual">Individuel</option><option value="group">Les Grillos</option></select></label><button type="submit">Ajouter</button></form><p><output hidden></output> <button type="button" data-copy-code hidden>Copier le code</button></p><button type="button" data-copy-link>Copier le lien</button><p role="status"></p>';
-  panel.querySelectorAll('tbody tr').forEach(function(row,index){
-   const user=users[index], select=row.querySelector('select'), rotate=row.querySelector('[data-rotate]');
+  currentUsers=users;
+  panel.innerHTML=
+   '<div class="as-admin-intro"><div><h3>👥 Utilisateurs & groupes</h3><p>Gérez les conducteurs et préparez leur répartition.</p></div><button type="button" data-add class="primary">＋ Ajouter</button></div>'+
+   '<div class="as-admin-sectiontitle"><span>👤 Conducteurs</span><span class="as-mini-count">'+users.length+' comptes</span></div>'+
+   '<div class="as-admin-cards">'+users.map(function(user,index){
+    const admin=user.access==='admin';
+    return '<article class="as-user-card"><div class="as-user-card-top"><span class="as-avatar">'+(admin?'🛡️':'👤')+'</span>'+
+     '<div class="as-user-identity"><strong>'+esc(user.name)+'</strong><small>Agent '+esc(user.agent||'—')+'</small></div>'+
+     '<span class="as-access-tag '+(admin?'as-tag-admin':'')+'">'+(admin?'Administrateur':user.access==='group'?'Groupe':'Individuel')+'</span></div>'+
+     '<div class="as-user-fields"><label>Accès actuel'+(admin?'<span class="as-readonly">🛡️ Administrateur</span>':
+       '<select data-user-access aria-label="Accès de '+esc(user.name)+'"><option value="individual">Individuel</option><option value="group">Les Grillos (actuel)</option></select>')+
+     '</label><div class="as-user-code"><span>Code d’accès</span><div class="as-code-actions"><span data-saved-code>••••••</span><button type="button" data-reveal title="Afficher le code">👁️</button><button type="button" data-rotate title="Remplacer le code">🔑</button></div></div></div>'+
+     '<div class="as-user-actions">'+(admin?'<span class="as-admin-hint">Accès total conservé</span>':
+      '<button type="button" data-edit-user>✏️ Modifier</button><button type="button" data-delete-user class="as-danger-button">🗑️ Supprimer</button>')+'</div></article>';
+   }).join('')+'</div>'+
+   '<section class="as-groups-section"><div class="as-admin-sectiontitle"><span>👥 Groupes</span><button type="button" data-add-group>＋ Créer un groupe</button></div>'+
+   '<p class="as-group-warning">⚠️ Configuration locale de préparation : les groupes ci-dessous ne changent pas encore les accès réels. Le serveur gère actuellement seulement « Individuel » et « Les Grillos ». Arnold peut figurer dans un groupe tout en restant administrateur, après activation côté serveur.</p>'+
+   '<div data-group-list class="as-group-grid"></div></section>'+
+   '<form class="as-add-user-form" hidden><h4>Ajouter une personne</h4><label>Nom <input name="name" required maxlength="50"></label><label>N° d’agent <input name="agent" required inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"></label><label>Date de naissance <input name="birthDate" type="date"></label><label>Accès réel <select name="access"><option value="individual">Individuel</option><option value="group">Les Grillos</option></select></label><button type="submit" class="primary">Enregistrer</button></form>'+
+   '<div class="as-admin-footer"><button type="button" data-copy-link>🔗 Copier le lien</button><output hidden></output><button type="button" data-copy-code hidden>Copier le code</button></div><p role="status" class="as-admin-status" aria-live="polite"></p>';
+  drawGroups();
+  panel.querySelector('[data-add-group]').onclick=function(){
+   const name=prompt('Nom du nouveau groupe :');
+   if(name===null)return;
+   const cleaned=name.trim();
+   if(!cleaned)return status('Indiquez un nom de groupe.');
+   if(draft.groups.some(g=>g.name.toLowerCase()===cleaned.toLowerCase()))return status('Ce groupe existe déjà.');
+   draft.groups.push({name:cleaned,members:[]});saveDraft();drawGroups();
+  };
+  panel.querySelectorAll('.as-user-card').forEach(function(card,index){
+   const user=users[index], select=card.querySelector('[data-user-access]');
    if(select){
     select.value=user.access;
     select.onchange=()=>run(select,async function(){
-     try{const result=await call('setUserAccess',{name:user.name,access:select.value});user.access=result.access}
+     try{const result=await call('setUserAccess',{name:user.name,access:select.value});user.access=result.access;await refresh()}
      catch(e){select.value=user.access;throw e}
     });
    }
-   const editUser=row.querySelector('[data-edit-user]'),deleteUser=row.querySelector('[data-delete-user]');
+   const editUser=card.querySelector('[data-edit-user]'),deleteUser=card.querySelector('[data-delete-user]');
    if(editUser)editUser.onclick=()=>run(editUser,async function(){
     const newName=prompt('Nom du chauffeur :',user.name);if(newName===null)return;
     const agent=prompt('Numéro d’agent :',user.agent||'');if(agent===null)return;
     const birthDate=prompt('Date de naissance AAAA-MM-JJ (vide si inconnue) :',user.birthDate||'');if(birthDate===null)return;
     if(!confirm('Enregistrer les modifications de '+user.name+' en conservant ses données ?'))return;
     const result=await call('updateUser',{name:user.name,newName:newName.trim(),agent:agent.trim(),birthDate:birthDate.trim()});
-    await refresh();if(panel.isConnected)panel.querySelector('[role=status]').textContent='Utilisateur modifié : '+result.name;
+    draft.groups.forEach(g=>{g.members=g.members.map(x=>x===user.name?result.name:x)});saveDraft();
+    await refresh();status('Utilisateur modifié : '+result.name);
    });
    if(deleteUser)deleteUser.onclick=()=>run(deleteUser,async function(){
     if(!confirm('Supprimer définitivement '+user.name+' et toutes ses données ? Une sauvegarde doit être disponible.'))return;
     const confirmation=prompt('Tapez exactement '+user.name+' pour confirmer :');
     if(confirmation!==user.name)return;
     await call('deleteUser',{name:user.name,confirm:confirmation});
-    await refresh();if(panel.isConnected)panel.querySelector('[role=status]').textContent='Utilisateur supprimé.';
+    draft.groups.forEach(g=>{g.members=g.members.filter(x=>x!==user.name)});saveDraft();
+    await refresh();status('Utilisateur supprimé.');
    });
-   const savedCode=row.querySelector('[data-saved-code]');
-   if(user.canReveal){
-    savedCode.textContent='Chargement…';
-    call('listUsers',{revealName:user.name}).then(result=>{
-     if(savedCode.textContent==='Chargement…')savedCode.textContent=result.code||'Code non récupérable';
-    }).catch(()=>{
-     if(savedCode.textContent==='Chargement…')savedCode.textContent='Code indisponible';
+   const savedCode=card.querySelector('[data-saved-code]');
+   card.querySelector('[data-reveal]').onclick=()=>run(card.querySelector('[data-reveal]'),async()=>{
+    if(!user.canReveal)return status('Code non récupérable. Utilisez le bouton 🔑.');
+    const result=await call('listUsers',{revealName:user.name});
+    savedCode.textContent=result.code||'Indisponible';
+   });
+   card.querySelector('[data-rotate]').onclick=()=>{
+    if(confirm('Remplacer le code de '+user.name+' ?'))run(card.querySelector('[data-rotate]'),async()=>{
+     const result=await call('rotateUserCode',{name:user.name});
+     savedCode.textContent=result.code;showCode(result);
     });
-   }else savedCode.textContent='Code non récupérable';
-   rotate.onclick=()=>{if(confirm('Remplacer le code de '+user.name+' ?'))run(rotate,async()=>{
-    const result=await call('rotateUserCode',{name:user.name});
-    savedCode.textContent=result.code;
-    showCode(result);
-   })};
+   };
   });
   const form=panel.querySelector('form');
   panel.querySelector('[data-add]').onclick=function(){form.hidden=false;form.elements.name.focus()};
   form.onsubmit=function(event){event.preventDefault();run(form.querySelector('[type=submit]'),async function(){
    const result=await call('createUser',{name:form.elements.name.value,agent:form.elements.agent.value,birthDate:form.elements.birthDate.value,access:form.elements.access.value});
-   await refresh();if(panel.isConnected)showCode(result);
+   await refresh();showCode(result);
   })};
   copy(panel.querySelector('[data-copy-link]'),location.origin+location.pathname);
  }
- try{await refresh()}catch(e){panel.querySelector('[role=status]').textContent=e.message}
+ try{await refresh()}catch(e){status(e.message||String(e))}
 }
 function profileLinks(){
  var links=[['reminders','Rappels','<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',function(){openProfile('reminders')}]];
