@@ -1659,7 +1659,7 @@ async function openProfileUsers(){
     });
    };
   });
-  const form=panel.querySelector('form');
+  const form=panel.querySelector('.as-add-user-form');
   panel.querySelector('[data-add]').onclick=function(){form.hidden=false;form.elements.name.focus()};
   form.onsubmit=function(event){event.preventDefault();run(form.querySelector('[type=submit]'),async function(){
    const result=await call('createUser',{name:form.elements.name.value,agent:form.elements.agent.value,birthDate:form.elements.birthDate.value,access:"individual"});
