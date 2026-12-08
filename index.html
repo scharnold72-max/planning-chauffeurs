@@ -1421,6 +1421,7 @@ function asToggleFavorite(r){
   data.entries[id]={added:new Date().toISOString(),locked:false};
  }
  localStorage.setItem(asFavStorageKey(),JSON.stringify(data));
+ asSyncMark('fav:entries',data);
  return !!data.entries[id];
 }
 function asToggleProtected(r){
@@ -1429,6 +1430,7 @@ function asToggleProtected(r){
  if(!entry)throw Error('Marquez d’abord cette journée avec J’aime.');
  entry.locked=!entry.locked;
  localStorage.setItem(asFavStorageKey(),JSON.stringify(data));
+ asSyncMark('fav:entries',data);
  return entry.locked;
 }
 /* Les contrôles J’aime / cadenas sont réservés aux journées de travail JT. */
@@ -1619,7 +1621,7 @@ function asPrintFavorites(items){
 var PREFIX='as-calendrier-fin-reelle-v1:';
 function keyFor(r,i){return PREFIX+encodeURIComponent(String(r.driver||''))+':'+r.date+':'+encodeURIComponent(String(r.job||''))+':'+i}
 function get(r,i){try{return localStorage.getItem(keyFor(r,i))||''}catch(e){return ''}}
-function put(r,i,v){try{if(v)localStorage.setItem(keyFor(r,i),v);else localStorage.removeItem(keyFor(r,i));return true}catch(e){return false}}
+function put(r,i,v){try{if(v)localStorage.setItem(keyFor(r,i),v);else localStorage.removeItem(keyFor(r,i));if(r.driver===personalDriver)asSyncMark('fin:'+keyFor(r,i).slice(PREFIX.length),v||null);return true}catch(e){return false}}
 function minutes(t){var m=String(t||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)(?!\d)/);return m?Number(m[1])*60+Number(m[2]):null}
 function valid(t){return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)}
 function format(n){return (n>0?'+':n<0?'−':'')+Math.abs(n)+' min'}
@@ -2038,7 +2040,62 @@ function setPlanningMode(mode,agent){
 async function paintAccounts(){ /* Aucun nom de conducteur affiché avant connexion. */ }
 
 function showLogin(){document.body.classList.remove('as-session-resuming');setASMode(false);sessionToken='';personalDriver='';personalItems=[];records=[];loaded=false;localStorage.removeItem(SESSION_TOKEN);localStorage.removeItem(SESSION_DRIVER);localStorage.removeItem(CACHE_KEY);choixEvents=[];personalVisible=false;$('planningHeader').classList.add('hidden');$('planningMain').classList.add('hidden');$('demoLogin').classList.remove('hidden');paintAccounts();$('demoLoginForm').reset()}
-async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;const profile=await call('getAccess');displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));personalItems=[];call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');document.body.classList.remove('as-session-resuming');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
+
+/* AS Calendrier: synchronisation privée, file d'attente locale par compte. */
+const asSyncPrefix='as-calendrier-fin-reelle-v1:';
+let asSyncBusy=false;
+function asSyncLocalKey(k,driver){
+ if(k==='fav:entries')return 'as-favoris-jt:'+driver;
+ if(k.startsWith('fin:'))return asSyncPrefix+k.slice(4);
+ return null;
+}
+function asSyncQueue(driver){try{return JSON.parse(localStorage.getItem('as-sync-pending:'+driver)||'{}')}catch(e){return {}}}
+function asSyncMark(key,value){
+ if(!personalDriver||!sessionToken)return;
+ const q=asSyncQueue(personalDriver);q[key]={value,stamp:Date.now()+':'+Math.random()};
+ localStorage.setItem('as-sync-pending:'+personalDriver,JSON.stringify(q));
+ void asSyncRun();
+}
+async function asSyncRun(){
+ if(asSyncBusy||!personalDriver||!sessionToken)return;
+ const driver=personalDriver,token=sessionToken,pendingKey='as-sync-pending:'+driver;
+ asSyncBusy=true;
+ try{
+  const rows=await call('syncLoad');
+  if(token!==sessionToken)return;
+  if(!Array.isArray(rows))throw Error('Synchronisation invalide');
+  let q=asSyncQueue(driver),remote=new Set(rows.map(x=>x.key)),changed=false;
+  for(const row of rows){
+   const k=asSyncLocalKey(row.key,driver);
+   if(!k||q[row.key])continue;
+   if(row.key.startsWith('fin:')&&!k.startsWith(asSyncPrefix+encodeURIComponent(driver)+':'))continue;
+   const v=row.value===null?null:row.key==='fav:entries'?JSON.stringify(row.value):String(row.value);
+   if(localStorage.getItem(k)!==v){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);changed=true;}
+  }
+  const localKeys=Object.keys(localStorage);
+  for(const k of localKeys){
+   let key,value;
+   if(k==='as-favoris-jt:'+driver){key='fav:entries';try{value=JSON.parse(localStorage.getItem(k))}catch(e){continue}}
+   else if(k.startsWith(asSyncPrefix+encodeURIComponent(driver)+':')){key='fin:'+k.slice(asSyncPrefix.length);value=localStorage.getItem(k)}
+   else continue;
+   if(!remote.has(key)&&!q[key])q[key]={value,stamp:Date.now()+':'+Math.random()};
+  }
+  localStorage.setItem(pendingKey,JSON.stringify(q));
+  for(const key of Object.keys(q)){
+   if(token!==sessionToken)return;
+   await call('syncSave',key,q[key].value);
+   const latest=asSyncQueue(driver);
+   if(latest[key]?.stamp===q[key].stamp){delete latest[key];localStorage.setItem(pendingKey,JSON.stringify(latest))}
+  }
+  if(changed&&token===sessionToken&&loaded)render();
+ }catch(e){console.warn('Synchronisation AS Calendrier en attente',e)}
+ finally{asSyncBusy=false}
+}
+window.addEventListener('online',asSyncRun);
+window.addEventListener('focus',asSyncRun);
+setInterval(asSyncRun,30000);
+
+async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;const profile=await call('getAccess');displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));personalItems=[];call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');document.body.classList.remove('as-session-resuming');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool(),asSyncRun()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
 
 function showASMailFolder(folder){
  var titles={inbox:'Boîte de réception',sent:'Envoyés',drafts:'Brouillons',favorites:'Favoris',archives:'Archives',spam:'Indésirables',trash:'Corbeille',settings:'Paramètres Mail'};
