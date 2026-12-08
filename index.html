@@ -1782,7 +1782,7 @@ profileLinks=function(){
  arr.splice(1,0,['documents','Documents PDF','<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h8"/>',open]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
- if(planning&&att){planning[1]='Planification ATT';planning[3]=function(){modal('Planification ATT','<div class="as-doc-panel"><div class="as-doc-option"><button type="button" id="asPlanDays">Jours de votre planification ATT</button></div><div class="as-doc-option"><button type="button" id="asPlanCalendar">Calendrier ATT</button></div></div>');document.getElementById('asPlanDays').onclick=openProfilePlanning;document.getElementById('asPlanCalendar').onclick=att[3];};}
+ if(planning&&att){planning[1]='Planification ATT';planning[3]=function(){modal('Planification ATT','<div class="as-doc-panel"><div class="as-doc-option"><button type="button" id="asPlanDays">Jours de votre planification ATT</button><p>Pour choisir vos horaires de travail.</p></div><div class="as-doc-option"><button type="button" id="asPlanCalendar">Calendrier ATT</button><p>Pour planifier vos horaires de travail à l’avance.</p></div></div>');document.getElementById('asPlanDays').onclick=function(){openProfilePlanning()};document.getElementById('asPlanCalendar').onclick=att[3];};}
  var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
 };
 })()
