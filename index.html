@@ -1179,6 +1179,12 @@ function interpreted(r){
  oldText.split('\n').forEach(function(original){
   var line=original.trim().replace(/^\/\s*/, '').trim();
   if(!line)return;
+  var imported=/^(\d+(?:-\d+)?)\s*\/\s*([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i.exec(line.replace(/\\:/g,':'));
+  if(imported&&String(r.source||'').toLowerCase().includes('ics')){
+   var t={vehicle:imported[1],line:'',from:imported[2],start:imported[3],end:imported[4],to:imported[5]};
+   if(!segments.some(s=>String(s.start)===t.start&&String(s.end)===t.end&&String(s.from)===t.from&&String(s.to)===t.to))segments.push(t);
+   return;
+  }
   // Ex.: "/ DP 21:00 - 00:00 DP", "SA2 1:36 - 13:46 SFN"
   if(/^(?:[A-ZÀ-Ÿ0-9_-]+\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}(?:\s+[A-ZÀ-Ÿ0-9_-]+)?$/i.test(line)){
    legacy.push(line);
