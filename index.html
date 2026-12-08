@@ -1770,7 +1770,8 @@ async function bonifications(){
   dates=range;
  }catch(e){status.textContent='Impossible de charger les dates officielles ATT : '+(e.message||e);return}
  if(typeof records==='undefined'||!Array.isArray(records)){status.textContent='Journées non chargées.';return}
- var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=dates.to&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
+ var todayKey=iso(new Date()),effectiveTo=dates.to<todayKey?dates.to:todayKey,isProvisional=dates.to>todayKey;
+ var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=effectiveTo&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
  var amount=0,countPaid=0,countMissing=0;
  var body=rows.map(r=>{
    var value=chf(r.pay);
@@ -1778,9 +1779,9 @@ async function bonifications(){
    return '<tr><td>'+h(r.date)+'</td><td>'+h(r.job)+'</td><td>'+h(r.work||'—')+'</td><td>'+h(r.rr||'—')+'</td><td>'+h(r.pay||'Non renseigné')+'</td></tr>';
  }).join('');
  if(!rows.length)body='<tr><td colspan="5">Aucune journée de travail enregistrée pour cette période.</td></tr>';
- var title='AS Calendrier · PDF des bonifications · ATT '+period+' / '+year;
- status.textContent=rows.length+' journées · '+countPaid+' avec CHS non nul · '+money(amount)+(countMissing?' · '+countMissing+' CHS manquants':'');
- printPage(title,driver+' · '+dates.from+' au '+dates.to,['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)'],body,'Journées travaillées : '+rows.length+' · Montants CHS renseignés : '+(rows.length-countMissing)+' · Total CHS : '+money(amount),(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+'Somme indicative des montants CHS enregistrés, non une confirmation de paiement par TL.');
+ var title='AS Calendrier · PDF des bonifications · ATT '+period+' / '+year+(isProvisional?' · PROVISOIRE':'');
+ status.textContent=(isProvisional?'Provisoire au '+todayKey+' · ':'')+rows.length+' journées · '+countPaid+' avec CHS non nul · '+money(amount)+(countMissing?' · '+countMissing+' CHS manquants':'');
+ printPage(title,driver+' · Période ATT : '+dates.from+' au '+dates.to+' · Calcul du '+dates.from+' au '+effectiveTo,['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)'],body,'Journées travaillées : '+rows.length+' · Montants CHS renseignés : '+(rows.length-countMissing)+' · Total CHS : '+money(amount),(isProvisional?'ATT en cours : total provisoire calculé uniquement jusqu’au '+todayKey+'. Les journées futures sont exclues. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+'Somme indicative des montants CHS enregistrés, non une confirmation de paiement par TL.');
 }
 function open(){
  if(!sessionToken)return;
