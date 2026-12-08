@@ -1647,6 +1647,7 @@ function items(){
  var out=[];
  if(typeof records==='undefined')return out;
  records.forEach(function(r){
+  if(r.driver!==personalDriver)return;
   if(typeof absenceCode==='function'&&absenceCode(r))return;
   var ss=serviceTranches(r);
   ss.forEach(function(s,i){
@@ -1683,7 +1684,7 @@ function display(r,ss,i,host){
  if(input.value) {var c=evaluate(r,ss,i,input.value);result.textContent=c?'Écart '+format(c.delta)+(c.credited?' · Pause '+c.credited+' min comptabilisée':'')+' · Total '+format(c.total):'Vérifiez les horaires'}
 }
 function attach(r){
- if(!r||absenceCode(r))return;
+ if(!r||r.driver!==personalDriver||absenceCode(r))return;
  var ss=serviceTranches(r);
  document.querySelectorAll('#overlay .segment-card').forEach(function(card,i){
   if(i>=ss.length||minutes(ss[i].end)===null)return;
@@ -1699,6 +1700,7 @@ function attach(r){
 }
 function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function report(from,to,driver){
+ if(driver!==personalDriver){alert('Rapport personnel réservé au chauffeur concerné.');return}
  if(!from||!to||from>to){alert('Choisissez une période valide.');return}
  var list=items().filter(x=>x.r.driver===driver&&x.r.date>=from&&x.r.date<=to).sort((a,b)=>a.r.date.localeCompare(b.r.date)||a.i-b.i);
  var sumDelta=list.reduce((n,x)=>n+x.c.delta,0),sumPause=list.reduce((n,x)=>n+x.c.credited,0),sumTotal=list.reduce((n,x)=>n+x.c.total,0);
