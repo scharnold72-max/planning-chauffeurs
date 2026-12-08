@@ -1346,37 +1346,49 @@ function asPrintFavorites(items){
  if(!items.length)return;
  var win=window.open('','_blank');
  if(!win){alert('Autorisez les fenêtres contextuelles pour imprimer ou enregistrer en PDF.');return}
- function field(label,value){
-  var v=String(value==null?'':value).trim();
-  return '<div class="field"><span>'+esc(label)+'</span><strong>'+esc(v||'—')+'</strong></div>';
+ function val(value){
+  var str=String(value==null?'':value).replace(/\s+/g,' ').trim();
+  return esc(str||'—');
  }
- var blocks=items.map(function(r){
-  var tranches=serviceTranches(r),note=realNote(r),free=absenceInfoFromRecord(r);
-  var serviceStart=tranches.length?tranches[0]:null;
-  var serviceEnd=tranches.length?tranches[tranches.length-1]:null;
-  var locationStart=r.service||(serviceStart&&serviceStart.from)||'';
-  var locationEnd=r.destination||(serviceEnd&&serviceEnd.to)||'';
-  var overview=field('Conducteur',r.driver)+field('N° d’agent',agentNumber(r.driver))+
-   field('Journée de travail',asFavoriteJob(r))+field('Date',european(r.date))+
-   field('Début', [locationStart,r.start||(serviceStart&&serviceStart.start)||''].filter(Boolean).join(' · '))+
-   field('Fin',[locationEnd,r.end||(serviceEnd&&serviceEnd.end)||''].filter(Boolean).join(' · '))+
-   field('Temps de travail',r.work)+field('Bonification',r.rr)+field('CHS / CHF',r.pay);
-  var segments=tranches.length?'<h3>Tranches du service</h3><div class="tranches">'+tranches.map(function(t,i){
-   return '<div class="tranche"><strong>Tranche '+(i+1)+'</strong>'+
-    (t.vehicle||t.line?'<span class="line">🚌 '+esc(t.vehicle||t.line)+'</span>':'')+
-    '<div class="times">'+esc(t.from||'—')+' <b>'+esc(t.start||'—')+'</b><span class="arrow">→</span><b>'+esc(t.end||'—')+'</b> '+esc(t.to||'—')+'</div></div>';
-  }).join('')+'</div>':'';
-  return '<section class="journey"><div class="journey-head"><div><div class="eyebrow">AS CALENDRIER · JOURNÉE FAVORITE</div><h2>'+esc(asFavoriteJob(r))+'</h2><p>'+esc(r.driver)+' · '+esc(european(r.date))+'</p></div><span class="star">★</span></div>'+
-   (free?'<p class="status">'+esc(free.label||r.status||'')+'</p>':'')+
-   '<div class="fields">'+overview+'</div>'+segments+
-   (note?'<h3>Notes</h3><div class="notes">'+esc(note)+'</div>':'')+
-   '</section>';
+ var body=items.map(function(r){
+  var tranches=serviceTranches(r);
+  var first=tranches[0]||{},last=tranches[tranches.length-1]||{};
+  var begin=[r.service||first.from||'',r.start||first.start||''].filter(Boolean).join(' ');
+  var finish=[r.destination||last.to||'',r.end||last.end||''].filter(Boolean).join(' ');
+  var all=tranches.map(function(t,i){
+   return 'T'+(i+1)+' '+[t.vehicle||t.line||'',t.from||'',t.start||'','→',t.end||'',t.to||''].filter(Boolean).join(' ');
+  }).join(' | ');
+  var absence=absenceInfoFromRecord(r);
+  return '<tr><td class="job">'+val(asFavoriteJob(r))+'</td>'+
+   '<td>'+val(european(r.date))+'</td>'+
+   '<td>'+val(r.driver)+'</td>'+
+   '<td>'+val(agentNumber(r.driver))+'</td>'+
+   '<td>'+val(begin)+'</td><td>'+val(finish)+'</td>'+
+   '<td>'+val(r.work)+'</td><td>'+val(r.rr)+'</td><td>'+val(r.pay)+'</td>'+
+   '<td>'+val(all||((absence&&absence.label)||r.status||''))+'</td>'+
+   '<td>'+val(realNote(r))+'</td></tr>';
  }).join('');
- win.document.open();
- win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier — Journées favorites</title>'+
- '<style>*{box-sizing:border-box}body{font:14px Arial,sans-serif;background:#eef3fa;color:#17304e;max-width:860px;margin:0 auto;padding:24px}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.toolbar button{padding:12px 16px;font-weight:700;border:0;border-radius:9px;background:#176bc0;color:white}.journey{background:white;border:1px solid #c5d5e7;border-radius:15px;padding:24px;margin:0 0 18px;break-inside:avoid-page;page-break-inside:avoid}.journey-head{display:flex;justify-content:space-between;border-bottom:2px solid #b6d2ee;padding-bottom:14px;margin-bottom:15px}.eyebrow{font-size:11px;font-weight:bold;letter-spacing:1px;color:#4976aa}.journey h2{margin:5px 0;font-size:25px}.journey-head p{margin:0}.star{font-size:28px;color:#d39a13}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.field{background:#eef5fd;border:1px solid #d4e4f6;border-radius:8px;padding:10px;min-width:0}.field span{display:block;color:#5a6f86;font-size:11px;margin-bottom:5px}.field strong{overflow-wrap:anywhere;font-size:13px}.journey h3{font-size:16px;margin:20px 0 10px}.tranches{display:grid;gap:9px}.tranche{border:1px solid #bfcee3;border-left:5px solid #2879c5;padding:12px;border-radius:8px}.tranche:nth-child(3n+2){border-left-color:#22a3a0}.tranche:nth-child(3n){border-left-color:#d68b25}.tranche>strong{margin-right:12px}.line{font-weight:bold;color:#34618e}.times{margin-top:9px;font-size:15px}.arrow{margin:0 13px;color:#517493}.notes{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;background:#f4f6fb}.status{font-weight:bold}@media(max-width:600px){body{padding:10px}.journey{padding:13px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar{align-items:flex-start}.toolbar button{font-size:12px}}@media print{body{background:#fff;padding:0;max-width:none}.toolbar{display:none}.journey{border:1px solid #bbc9db;margin:0 0 8mm;break-inside:avoid-page;box-shadow:none}@page{size:A4;margin:12mm}}</style></head><body>'+
- '<div class="toolbar"><strong>AS Calendrier · '+items.length+' journée(s)</strong><button type="button" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button></div>'+blocks+'</body></html>');
- win.document.close();
+ var html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+ '<title>AS Calendrier — Journées favorites</title>'+
+ '<style>*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#182c43;background:#eef3fa;margin:0;padding:16px}.toolbar{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px}.toolbar button{border:0;border-radius:8px;background:#1667b4;color:#fff;padding:10px 14px;font-weight:700}.hint{font-size:11px;color:#516580;margin:0 0 10px}.table-scroll{overflow:auto;background:white;border:1px solid #c7d7e6;border-radius:8px}.print-table{border-collapse:collapse;white-space:nowrap;width:max-content;min-width:100%;font-size:10px}.print-table th{background:#d6e8f9;color:#153e6c;font-size:10px;text-align:left}.print-table th,.print-table td{padding:7px 8px;border:1px solid #b8cade;white-space:nowrap;vertical-align:middle}.print-table tbody tr:nth-child(even){background:#f1f6fd}.print-table .job{font-weight:800;color:#145fa8}.heading{font-size:18px;margin:0 0 8px}@page{size:A4 landscape;margin:8mm}@media print{html,body{padding:0!important;margin:0!important;background:#fff!important}.toolbar,.hint{display:none!important}.heading{font-size:12px;margin:0 0 5mm}.table-scroll{border:none!important;overflow:visible!important}.print-table{min-width:0!important;font-size:9px}.print-table th{font-size:9px}.print-table th,.print-table td{padding:3px 4px!important}thead{display:table-header-group}tr{break-inside:avoid-page;page-break-inside:avoid}}'+
+ '</style></head><body><div class="toolbar"><strong>AS Calendrier · '+items.length+' journée(s) favorites</strong>'+
+ '<button type="button" id="asPrintBtn">🖨️ Imprimer / Enregistrer en PDF</button></div>'+
+ '<h1 class="heading">Mes journées favorites</h1><p class="hint">Une ligne par journée · Toutes les tranches sur la même ligne · Impression A4 paysage</p>'+
+ '<div class="table-scroll"><table class="print-table" id="asTable"><thead><tr>'+
+ '<th>JT</th><th>Date</th><th>Conducteur</th><th>Agent</th><th>Début</th><th>Fin</th><th>Travail</th><th>Bonif.</th><th>CHS/CHF</th><th>Tranches du service</th><th>Notes</th>'+
+ '</tr></thead><tbody>'+body+'</tbody></table></div></body></html>';
+ win.document.open();win.document.write(html);win.document.close();
+ // Réduit le tableau imprimé uniquement si nécessaire, sans supprimer aucune donnée.
+ // A4 paysage: 297 mm - 16 mm de marges = 281 mm, à 96 dpi ≈ 1062 px.
+ var button=win.document.getElementById('asPrintBtn');
+ button.onclick=function(){
+  var table=win.document.getElementById('asTable');
+  var naturalWidth=table.scrollWidth;
+  var scale=Math.min(1,1060/Math.max(1,naturalWidth));
+  table.style.zoom=String(scale);
+  win.focus();win.print();
+  table.style.zoom='';
+ };
 }
 function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var onlyStatus=!!freeCode;var job=String(r.job??'').trim();var hasJob=/\d/.test(job);modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode)):'<div class="detailgrid">'+box('Début',start+' '+(r.start||''))+box('Fin',end+' '+(r.end||''))+'</div><div class="detailgrid three">'+box('Temps de travail',r.work)+box('Bonif.',r.rr)+box('CHS',r.pay)+'</div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line">'+esc(s.vehicle||s.line||'—')+'</div></div></div></div><div class="segment-body"><div class="segment-times"><span class="segment-place">'+esc(s.from)+'</span> '+esc(s.start)+' – '+esc(s.end)+' <span class="segment-place">'+esc(s.to)+'</span></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea><div class="service-actions" role="group" aria-label="Actions du service"><button type="button" id="asFavoriteButton" aria-pressed="'+asIsFavorite(r)+'">'+(asIsFavorite(r)?'★ J’aime':'☆ J’aime')+'</button><button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button><button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>');document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');showAgentCardPhoto(r.driver);$('asFavoriteButton').onclick=function(){try{var selected=asToggleFavorite(r);this.setAttribute('aria-pressed',String(selected));this.textContent=selected?'★ J’aime':'☆ J’aime'}catch(e){alert('Impossible de sauvegarder ce favori sur cet appareil.')}};pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this;btn.disabled=true;try{await call('saveNote',r.driver,r.date,parsed.legacy.length?parsed.legacy.join('\n')+(String($('noteText').value).trim()?'\n'+NOTE_SEPARATOR+'\n'+$('noteText').value:''):$('noteText').value);$('noteStatus').textContent='Note enregistrée.';await load(false)}catch(e){$('noteStatus').textContent='Erreur : '+e.message}finally{btn.disabled=false}};$('editButton').onclick=function(){editor(id)};$('deleteButton').onclick=function(){remove(id)}}
 
