@@ -1766,7 +1766,12 @@ async function bonifications(){
    if(b<a)b+=1440;if(b<a||b-a>1440)return null;
    previous=a;ranges.push([a,b]);
   }
-  ranges.sort((a,b)=>a[0]-b[0]);var merged=[];
+  ranges.sort((a,b)=>a[0]-b[0]);
+  var dutyStart=clock(r.start),dutyEnd=clock(r.end);
+  if(dutyStart!==null&&dutyStart<=ranges[0][0])ranges[0][0]=dutyStart;
+  var tail=ranges[ranges.length-1];
+  if(dutyEnd!==null){if(dutyEnd<tail[0]&&dutyEnd<1440)dutyEnd+=1440;if(dutyEnd>=tail[1]&&dutyEnd-tail[1]<1440)tail[1]=dutyEnd;}
+  var merged=[];
   for(var p of ranges){var last=merged[merged.length-1];if(last&&p[0]<=last[1])last[1]=Math.max(last[1],p[1]);else merged.push(p.slice())}
   var n=0;for(var p of merged)for(var d=0;d<=Math.floor(p[1]/1440);d++){for(var w of [[d*1440,d*1440+360],[d*1440+1200,(d+1)*1440]])n+=Math.max(0,Math.min(p[1],w[1])-Math.max(p[0],w[0]))}
   return Math.ceil(n/30)*2.5;
