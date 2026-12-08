@@ -1724,9 +1724,91 @@ function report(from,to,driver){
  var sumDelta=list.reduce((n,x)=>n+x.c.delta,0),sumPause=list.reduce((n,x)=>n+x.c.credited,0),sumTotal=list.reduce((n,x)=>n+x.c.total,0);
  var w=window.open('','_blank');if(!w){alert('Autorisez les fenêtres pop-up pour imprimer le rapport.');return}
  var rows=list.map(x=>'<tr><td>'+h(x.r.date)+'</td><td>'+h(x.r.job)+'</td><td>'+(x.i+1)+'</td><td>'+h(x.s.end)+'</td><td>'+h(x.real)+'</td><td>'+format(x.c.delta)+'</td><td>'+(x.c.credited?x.c.credited+' min':'—')+'</td><td>'+format(x.c.total)+'</td></tr>').join('');
- var html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>AS Calendrier · Heures réelles</title><style>body{font:14px Arial;margin:24px;color:#18304b}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #aebbc8;text-align:left}th{background:#edf3fb}h1{font-size:22px}@media print{button{display:none}}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>AS Calendrier · Rapport des heures réelles</h1><p>Chauffeur : '+h(driver)+' · Du '+h(from)+' au '+h(to)+'</p><table><thead><tr><th>Date</th><th>JT</th><th>Tranche</th><th>Fin prévue</th><th>Fin réelle</th><th>Écart</th><th>Pause comptabilisée</th><th>Total retenu</th></tr></thead><tbody>'+rows+'</tbody></table><p><b>Écarts : '+format(sumDelta)+' · Pauses comptabilisées : '+sumPause+' min · Total retenu : '+format(sumTotal)+'</b></p><p>Si la pause restante est inférieure à 30 min, la pause prévue remplace l’écart de fin dans le total retenu, sans double comptage. Ce relevé personnel ne constitue pas un décompte officiel des heures TL.</p><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>';
+ var html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>AS Calendrier · Heures réelles</title><style>body{font:14px Arial;margin:24px;color:#18304b}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #aebbc8;text-align:left}th{background:#edf3fb}h1{font-size:22px}@media print{button{display:none}}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>AS Calendrier · Rapport des heures réelles</h1><p>Chauffeur : '+h(driver)+' · Du '+h(from)+' au '+h(to)+'</p><table><thead><tr><th>Date</th><th>JT</th><th>Tranche</th><th>Fin prévue</th><th>Fin réelle</th><th>Écart</th><th>Pause comptabilisée</th><th>Total retenu</th></tr></thead><tbody>'+rows+'</tbody></table><p><b>Écarts : '+format(sumDelta)+' · Pauses comptabilisées : '+sumPause+' min · Total retenu : '+format(sumTotal)+'</b></p><p>Si la pause restante est inférieure à 30 min, la pause prévue remplace l’écart de fin dans le total retenu, sans double comptage. Ce relevé personnel ne constitue pas un décompte officiel des heures TL.</p><button onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+<style id="as-documents-pdf-style">
+.as-doc-panel{display:grid;gap:10px;color:#142b49}
+.as-doc-option{background:#edf4ff;border:1px solid #bed2ea;border-radius:12px;padding:12px}
+.as-doc-option strong{display:block;margin-bottom:6px}
+.as-doc-option p{font-size:13px;margin:5px 0 9px;color:#405676}
+.as-doc-option button{background:#246bc4;color:#fff;border-color:#246bc4}
+.as-doc-line{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin:8px 0}
+.as-doc-line label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:bold}
+.as-doc-line input,.as-doc-line select{padding:8px;border-radius:7px;border:1px solid #a2bad6;background:#fff;color:#142b49;max-width:150px}
+.as-doc-info{font-size:12px;color:#4b607a}
+</style>
+<script id="as-documents-pdf-feature">
+(function(){
+'use strict';
+function h(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]})}
+function chf(raw){
+ var s=String(raw==null?'':raw).trim();
+ if(!s||/^[-—–]$/.test(s))return null;
+ // Only monetary values are eligible. An hour-duration in Bonif. is not CHF.
+ if(!/(?:CHF|FRS|FR\.?)/i.test(s))return null;
+ var m=s.replace(/[\u00a0\u202f'’]/g,'').match(/(-?\d+(?:[.,]\d{1,2})?)\s*(?:CHF|FRS|FR\.?)/i);
+ if(!m)return null;
+ var n=Number(m[1].replace(',','.'));return Number.isFinite(n)?n:null;
+}
+function money(n){return n.toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2})+' CHF'}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function printPage(title,subtitle,head,body,footer,notice){
+ var w=window.open('','_blank');
+ if(!w){alert('Autorisez les fenêtres contextuelles pour afficher le PDF.');return}
+ var markup='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>'+h(title)+'</title><style>body{font:14px Arial;color:#17304e;margin:25px}h1{font-size:21px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #c0cede;padding:7px;text-align:left}th{background:#eaf2fc}tfoot{font-weight:bold}p{line-height:1.5}.muted{color:#546880}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><h1>'+h(title)+'</h1><p>'+h(subtitle)+'</p><table><thead><tr>'+head.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table><p><b>'+h(footer)+'</b></p><p class="muted">'+h(notice)+'</p><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>';
+ w.document.open();w.document.write(markup);w.document.close();
+}
+function workday(r){return !(typeof absenceCode==='function'&&absenceCode(r))&&/\d/.test(String(r.job||''))}
+async function bonifications(){
+ var year=Number(document.getElementById('asDocYear').value),period=Number(document.getElementById('asDocAtt').value),status=document.getElementById('asDocStatus');
+ if(!Number.isInteger(year)||year<2020||year>2100||period<1||period>5){status.textContent='Sélectionnez une année et une période valides.';return}
+ status.textContent='Chargement des dates ATT…';
+ var dates;
+ try{
+  var data=await call('attPeriodsLoad',year);
+  var range=data&&data.periods&&data.periods[period-1];
+  if(!range||!/^\d{4}-\d{2}-\d{2}$/.test(range.from)||!/^\d{4}-\d{2}-\d{2}$/.test(range.to)||range.from>range.to)throw Error('Dates ATT indisponibles');
+  dates=range;
+ }catch(e){status.textContent='Impossible de charger les dates officielles ATT : '+(e.message||e);return}
+ if(typeof records==='undefined'||!Array.isArray(records)){status.textContent='Journées non chargées.';return}
+ var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=dates.to&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
+ var amount=0,countPaid=0,countMissing=0;
+ var body=rows.map(r=>{
+   var value=chf(r.pay);
+   if(value===null)countMissing++;else {amount+=value;if(value!==0)countPaid++}
+   return '<tr><td>'+h(r.date)+'</td><td>'+h(r.job)+'</td><td>'+h(r.work||'—')+'</td><td>'+h(r.rr||'—')+'</td><td>'+h(r.pay||'Non renseigné')+'</td></tr>';
+ }).join('');
+ if(!rows.length)body='<tr><td colspan="5">Aucune journée de travail enregistrée pour cette période.</td></tr>';
+ var title='AS Calendrier · PDF des bonifications · ATT '+period+' / '+year;
+ status.textContent=rows.length+' journées · '+countPaid+' avec CHS non nul · '+money(amount)+(countMissing?' · '+countMissing+' CHS manquants':'');
+ printPage(title,driver+' · '+dates.from+' au '+dates.to,['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)'],body,'Journées travaillées : '+rows.length+' · Montants CHS renseignés : '+(rows.length-countMissing)+' · Total CHS : '+money(amount),(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+'Somme indicative des montants CHS enregistrés, non une confirmation de paiement par TL.');
+}
+function open(){
+ if(!sessionToken)return;
+ var today=new Date(),first=iso(new Date(today.getFullYear(),today.getMonth(),1)),last=iso(today);
+ modal('Documents PDF','<div class="as-doc-panel">'+
+ '<div class="as-doc-option"><strong>⭐ PDF des favoris</strong><p>Vos journées J’aime et leurs détails, avec protection des favoris.</p><button type="button" id="asDocFavorites">Créer PDF de favoris</button></div>'+
+ '<div class="as-doc-option"><strong>⏱ PDF des heures supplémentaires</strong><p>Écarts par tranche, pauses comptabilisées et total de la période.</p><div class="as-doc-line"><label>Du<input type="date" id="asDocFrom" value="'+first+'"></label><label>Au<input type="date" id="asDocTo" value="'+last+'"></label></div><button type="button" id="asDocHours">Créer PDF des heures supplémentaires</button><p class="as-doc-info">Les heures réelles enregistrées sur cet appareil seulement.</p></div>'+
+ '<div class="as-doc-option"><strong>💰 PDF des bonifications</strong><p>Calcul CHS en CHF pour les journées travaillées durant une période ATT.</p><div class="as-doc-line"><label>Année<input type="number" id="asDocYear" min="2020" max="2100" value="'+today.getFullYear()+'"></label><label>Période<select id="asDocAtt">'+[1,2,3,4,5].map(i=>'<option value="'+i+'">ATT '+i+'</option>').join('')+'</select></label></div><button type="button" id="asDocBonus">Créer PDF des bonifications</button><p id="asDocStatus" class="as-doc-info" role="status"></p></div></div>');
+ document.getElementById('asDocFavorites').onclick=function(){asOpenFavorites()};
+ document.getElementById('asDocHours').onclick=function(){
+  if(typeof window.asRealHoursReport!=='function'){alert('Le rapport des heures réelles est indisponible.');return}
+  var from=document.getElementById('asDocFrom').value,to=document.getElementById('asDocTo').value;
+  window.asRealHoursReport(from,to,personalDriver);
+ };
+ document.getElementById('asDocBonus').onclick=bonifications;
+}
+var original=profileLinks;
+profileLinks=function(){
+ var arr=original();
+ arr.push(['documents','Documents PDF','<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h8"/>',open]);
+ return arr;
+};
+})();
+</script>
+</body></html>';
  w.document.open();w.document.write(html);w.document.close();
 }
+window.asRealHoursReport=report;
 var oldDetail=detail;
 detail=function(id){oldDetail(id);var r=records.find(x=>x.id===id);if(r)attach(r)};
 var oldCalendar=renderCalendarGrid;
