@@ -656,7 +656,7 @@ html[data-theme=dark] :is(#planningMenu,#menu) button[aria-current=true]{color:#
 .dialoghead:has(> .profile-links) #closeButton{grid-area:1 / 2;align-self:start;color:#fff;background:#b52235}
 .dialoghead:has(> .profile-links) > .profile-links{grid-area:2 / 1 / 3 / -1}
 .dialoghead:has(> .profile-links) #dialogTitle{grid-area:1 / 1}
-</style><style>#planningHeader #asSwitch{background:transparent;border:0;border-radius:0;border-inline-end:1px solid #7298be;cursor:pointer}#asLogo{display:grid;place-items:center;width:clamp(23px,7vw,34px);height:clamp(23px,7vw,34px);color:#80baff}#asLogo svg{width:100%;height:100%}#asMenu{min-width:245px}#asMenu button{gap:10px}#asMenu button img,#asMenu button svg{width:34px;height:34px;flex:none;color:#3989ed;border-radius:50%}#asMenu button span:nth-child(2){flex:1}#asMenu small{display:block;font-weight:400;font-size:11px;margin-top:4px}#asMenu button[aria-current=true]{background:#3989ed22}html.as-mail-mode #planningMain,html.as-mail-mode #scopeButton,html.as-mail-mode #addQuick,html.as-mail-mode #menuButton{display:none!important}.as-mail-panel{padding:20px}.as-mail-links{display:grid;gap:12px;margin:20px 0}.as-mail-links a{display:block;border:1px solid #3989ed;border-radius:10px;padding:14px;color:inherit;text-decoration:none;font-weight:bold}<style>
+</style><style>#planningHeader #asSwitch{background:transparent;border:0;border-radius:0;border-inline-end:1px solid #7298be;cursor:pointer}#asLogo{display:grid;place-items:center;width:clamp(23px,7vw,34px);height:clamp(23px,7vw,34px);color:#80baff}#asLogo svg{width:100%;height:100%}#asMenu{min-width:245px}#asMenu button{gap:10px}#asMenu button img,#asMenu button svg{width:34px;height:34px;flex:none;color:#3989ed;border-radius:50%}#asMenu button span:nth-child(2){flex:1}#asMenu small{display:block;font-weight:400;font-size:11px;margin-top:4px}#asMenu button[aria-current=true]{background:#3989ed22}html.as-mail-mode #planningMain,html.as-mail-mode #scopeButton,html.as-mail-mode #addQuick,html.as-mail-mode #menuButton{display:none!important}.as-mail-panel{padding:20px}.as-mail-links{display:grid;gap:12px;margin:20px 0}.as-mail-links a{display:block;border:1px solid #3989ed;border-radius:10px;padding:14px;color:inherit;text-decoration:none;font-weight:bold}</style><style>
 /* AS Calendrier — relief 3D et halo LED dans les fiches de journées */
 .dialog.service-detail-dialog{--led-rgb:35,220,105;position:relative;isolation:isolate;overflow:auto;transform:perspective(1100px) rotateX(1.2deg) translateY(-2px);border:1px solid rgba(var(--led-rgb),.65);box-shadow:0 24px 65px rgba(0,0,0,.34),0 9px 18px rgba(0,0,0,.19),0 0 15px rgba(var(--led-rgb),.30),inset 0 2px 1px rgba(255,255,255,.2);animation:service-led-pulse 2.8s ease-in-out infinite}
 .dialog.service-detail-dialog.led-today{--led-rgb:244,65,65}
@@ -1609,22 +1609,10 @@ function asPrintFavorites(items){
  win.document.open();
  win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Journées favorites</title><style>'+css+'</style></head><body>'+
  '<div class="toolbar"><strong>AS Calendrier · '+items.length+' journée(s)</strong><button type="button" id="printFavPDF">🖨️ Imprimer / Enregistrer en PDF</button></div>'+
- pages+'
-<style id="as-heures-reelles-style">
-.as-real-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid #8ba0b855}
-.as-real-end label{font-weight:700;font-size:13px}
-.as-real-end input{width:106px;min-width:90px;padding:7px 8px;background:#fff;color:#172b45;border:1px solid #7b9bbb;border-radius:8px}
-.as-real-result{font-size:12px;font-weight:700;color:#175b87}
-.as-real-report{margin-top:12px;padding:11px;border:1px solid #b5c9df;border-radius:12px;background:#f0f5fc;color:#152a45}
-.as-real-report h3{margin:0 0 8px!important}
-.as-real-fields{display:flex;gap:7px;flex-wrap:wrap;align-items:end}
-.as-real-fields label{font-size:12px;display:flex;flex-direction:column;gap:4px}
-.as-real-fields input{padding:8px;border:1px solid #a5b9d1;border-radius:8px;background:white;color:#172b45}
-.as-real-fields button{background:#256ac6;color:white;border-color:#256ac6}
-.as-real-dot{background:#ed8b22!important}
-.as-real-help{font-size:12px;color:#385474;margin:6px 0}
-</style>
-<script id="as-heures-reelles-feature">
+ pages+'</body></html>';
+ w.document.open();w.document.write(html);w.document.close();
+}
+
 (function(){
 'use strict';
 var PREFIX='as-calendrier-fin-reelle-v1:';
@@ -1804,19 +1792,84 @@ profileLinks=function(){
  arr.push(['documents','Documents PDF','<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h8"/>',open]);
  return arr;
 };
-})();
-</script>
-</body></html>';
- w.document.open();w.document.write(html);w.document.close();
-}
 window.asRealHoursReport=report;
 var oldDetail=detail;
 detail=function(id){oldDetail(id);var r=records.find(x=>x.id===id);if(r)attach(r)};
 var oldCalendar=renderCalendarGrid;
 renderCalendarGrid=function(){oldCalendar();markers()};
 })();
-</script>
-</body></html>');
+
+
+(function(){
+'use strict';
+function h(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]})}
+function chf(raw){
+ var s=String(raw==null?'':raw).trim();
+ if(!s||/^[-—–]$/.test(s))return null;
+ // Only monetary values are eligible. An hour-duration in Bonif. is not CHF.
+ if(!/(?:CHF|FRS|FR\.?)/i.test(s))return null;
+ var m=s.replace(/[\u00a0\u202f'’]/g,'').match(/(-?\d+(?:[.,]\d{1,2})?)\s*(?:CHF|FRS|FR\.?)/i);
+ if(!m)return null;
+ var n=Number(m[1].replace(',','.'));return Number.isFinite(n)?n:null;
+}
+function money(n){return n.toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2})+' CHF'}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function printPage(title,subtitle,head,body,footer,notice){
+ var w=window.open('','_blank');
+ if(!w){alert('Autorisez les fenêtres contextuelles pour afficher le PDF.');return}
+ var markup='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>'+h(title)+'</title><style>body{font:14px Arial;color:#17304e;margin:25px}h1{font-size:21px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #c0cede;padding:7px;text-align:left}th{background:#eaf2fc}tfoot{font-weight:bold}p{line-height:1.5}.muted{color:#546880}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><h1>'+h(title)+'</h1><p>'+h(subtitle)+'</p><table><thead><tr>'+head.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table><p><b>'+h(footer)+'</b></p><p class="muted">'+h(notice)+'</p><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>';
+ w.document.open();w.document.write(markup);w.document.close();
+}
+function workday(r){return !(typeof absenceCode==='function'&&absenceCode(r))&&/\d/.test(String(r.job||''))}
+async function bonifications(){
+ var year=Number(document.getElementById('asDocYear').value),period=Number(document.getElementById('asDocAtt').value),status=document.getElementById('asDocStatus');
+ if(!Number.isInteger(year)||year<2020||year>2100||period<1||period>5){status.textContent='Sélectionnez une année et une période valides.';return}
+ status.textContent='Chargement des dates ATT…';
+ var dates;
+ try{
+  var data=await call('attPeriodsLoad',year);
+  var range=data&&data.periods&&data.periods[period-1];
+  if(!range||!/^\d{4}-\d{2}-\d{2}$/.test(range.from)||!/^\d{4}-\d{2}-\d{2}$/.test(range.to)||range.from>range.to)throw Error('Dates ATT indisponibles');
+  dates=range;
+ }catch(e){status.textContent='Impossible de charger les dates officielles ATT : '+(e.message||e);return}
+ if(typeof records==='undefined'||!Array.isArray(records)){status.textContent='Journées non chargées.';return}
+ var todayKey=iso(new Date()),effectiveTo=dates.to<todayKey?dates.to:todayKey,isProvisional=dates.to>todayKey;
+ var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=effectiveTo&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
+ var amount=0,countPaid=0,countMissing=0;
+ var body=rows.map(r=>{
+   var value=chf(r.pay);
+   if(value===null)countMissing++;else {amount+=value;if(value!==0)countPaid++}
+   return '<tr><td>'+h(r.date)+'</td><td>'+h(r.job)+'</td><td>'+h(r.work||'—')+'</td><td>'+h(r.rr||'—')+'</td><td>'+h(r.pay||'Non renseigné')+'</td></tr>';
+ }).join('');
+ if(!rows.length)body='<tr><td colspan="5">Aucune journée de travail enregistrée pour cette période.</td></tr>';
+ var title='AS Calendrier · PDF des bonifications · ATT '+period+' / '+year+(isProvisional?' · PROVISOIRE':'');
+ status.textContent=(isProvisional?'Provisoire au '+todayKey+' · ':'')+rows.length+' journées · '+countPaid+' avec CHS non nul · '+money(amount)+(countMissing?' · '+countMissing+' CHS manquants':'');
+ printPage(title,driver+' · Période ATT : '+dates.from+' au '+dates.to+' · Calcul du '+dates.from+' au '+effectiveTo,['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)'],body,'Journées travaillées : '+rows.length+' · Montants CHS renseignés : '+(rows.length-countMissing)+' · Total CHS : '+money(amount),(isProvisional?'ATT en cours : total provisoire calculé uniquement jusqu’au '+todayKey+'. Les journées futures sont exclues. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+'Somme indicative des montants CHS enregistrés, non une confirmation de paiement par TL.');
+}
+function open(){
+ if(!sessionToken)return;
+ var today=new Date(),first=iso(new Date(today.getFullYear(),today.getMonth(),1)),last=iso(today);
+ modal('Documents PDF','<div class="as-doc-panel">'+
+ '<div class="as-doc-option"><strong>⭐ PDF des favoris</strong><p>Vos journées J’aime et leurs détails, avec protection des favoris.</p><button type="button" id="asDocFavorites">Créer PDF de favoris</button></div>'+
+ '<div class="as-doc-option"><strong>⏱ PDF des heures supplémentaires</strong><p>Écarts par tranche, pauses comptabilisées et total de la période.</p><div class="as-doc-line"><label>Du<input type="date" id="asDocFrom" value="'+first+'"></label><label>Au<input type="date" id="asDocTo" value="'+last+'"></label></div><button type="button" id="asDocHours">Créer PDF des heures supplémentaires</button><p class="as-doc-info">Les heures réelles enregistrées sur cet appareil seulement.</p></div>'+
+ '<div class="as-doc-option"><strong>💰 PDF des bonifications</strong><p>Calcul CHS en CHF pour les journées travaillées durant une période ATT.</p><div class="as-doc-line"><label>Année<input type="number" id="asDocYear" min="2020" max="2100" value="'+today.getFullYear()+'"></label><label>Période<select id="asDocAtt">'+[1,2,3,4,5].map(i=>'<option value="'+i+'">ATT '+i+'</option>').join('')+'</select></label></div><button type="button" id="asDocBonus">Créer PDF des bonifications</button><p id="asDocStatus" class="as-doc-info" role="status"></p></div></div>');
+ document.getElementById('asDocFavorites').onclick=function(){asOpenFavorites()};
+ document.getElementById('asDocHours').onclick=function(){
+  if(typeof window.asRealHoursReport!=='function'){alert('Le rapport des heures réelles est indisponible.');return}
+  var from=document.getElementById('asDocFrom').value,to=document.getElementById('asDocTo').value;
+  window.asRealHoursReport(from,to,personalDriver);
+ };
+ document.getElementById('asDocBonus').onclick=bonifications;
+}
+var original=profileLinks;
+profileLinks=function(){
+ var arr=original();
+ arr.push(['documents','Documents PDF','<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h8"/>',open]);
+ return arr;
+};
+})();
+
+
  win.document.close();
  win.document.getElementById('printFavPDF').onclick=function(){win.focus();win.print()};
 }
