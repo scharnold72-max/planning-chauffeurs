@@ -1750,18 +1750,37 @@ async function bonifications(){
  var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=effectiveTo&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
  function duration(v){var m=String(v||'').trim().match(/^(\d+)\s*[hH:]\s*([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):null}
  function hours(n){return Math.floor(n/60)+'h'+String(n%60).padStart(2,'0')}
+ function clock(v){var m=String(v||'').trim().match(/^(\d{1,2})[:hH]([0-5]\d)$/);return m&&+m[1]<48?+m[1]*60+ +m[2]:null}
+ function night(r){
+  var spans=serviceTranches(r),ranges=[],previous=0;
+  if(!spans.length)return null;
+  for(var t of spans){
+   var a=clock(t.start),b=clock(t.end);if(a===null||b===null)return null;
+   if(previous>=1440&&a<1440)a+=1440;
+   if(b<a)b+=1440;if(b<a||b-a>1440)return null;
+   previous=a;ranges.push([a,b]);
+  }
+  ranges.sort((a,b)=>a[0]-b[0]);var merged=[];
+  for(var p of ranges){var last=merged[merged.length-1];if(last&&p[0]<=last[1])last[1]=Math.max(last[1],p[1]);else merged.push(p.slice())}
+  var n=0;for(var p of merged)for(var d=0;d<=Math.floor(p[1]/1440);d++){for(var w of [[d*1440,d*1440+360],[d*1440+1200,(d+1)*1440]])n+=Math.max(0,Math.min(p[1],w[1])-Math.max(p[0],w[0]))}
+  return Math.ceil(n/30)*2.5;
+ }
+ var totalNight=0,totalSunday=0,missingNight=0,missingSunday=0;
  var amount=0,countPaid=0,countMissing=0,totalWork=0,totalBonus=0,missingWork=0,missingBonus=0;
  var body=rows.map(r=>{
    var value=chf(r.pay),work=duration(r.work),bonus=duration(r.rr);
+   var prime=night(r),sunday=(fromKey(r.date).getDay()===0||attHoliday(r.date))?(work===null?null:work*7/60):0;
+   if(prime===null)missingNight++;else totalNight+=prime;
+   if(sunday===null)missingSunday++;else totalSunday+=sunday;
    if(work===null)missingWork++;else totalWork+=work;
    if(bonus===null)missingBonus++;else totalBonus+=bonus;
    if(value===null)countMissing++;else {amount+=value;if(value!==0)countPaid++}
-   return '<tr><td>'+h(european(r.date))+'</td><td>'+h(r.job)+'</td><td>'+h(r.work||'—')+'</td><td>'+h(r.rr||'—')+'</td><td>'+h(r.pay||'Non renseigné')+'</td></tr>';
+   return '<tr><td>'+h(european(r.date))+'</td><td>'+h(r.job)+'</td><td>'+h(r.work||'—')+'</td><td>'+h(r.rr||'—')+'</td><td>'+h(r.pay||'Non renseigné')+'</td><td>'+(prime===null?'—':money(prime))+'</td><td>'+(sunday===null?'—':money(sunday))+'</td></tr>';
  }).join('');
- if(!rows.length)body='<tr><td colspan="5">Aucune journée de travail enregistrée pour cette période.</td></tr>';
+ if(!rows.length)body='<tr><td colspan="7">Aucune journée de travail enregistrée pour cette période.</td></tr>';
  var title='AS Calendrier · PDF des bonifications · '+year+(isProvisional?' · PROVISOIRE':'');
  status.textContent=(isProvisional?'Provisoire au '+european(todayKey)+' · ':'')+rows.length+' journées · '+countPaid+' avec CHS non nul · '+money(amount)+(countMissing?' · '+countMissing+' CHS manquants':'');
- printPage(title,driver+' · Du '+european(dates.from)+' au '+european(dates.to)+' · Calcul arrêté au '+european(effectiveTo),['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)'],body,'<tr><td colspan="2">Total</td><td>'+hours(totalWork)+(missingWork?' *':'')+'</td><td>'+hours(totalBonus)+(missingBonus?' *':'')+'</td><td>'+(rows.length===countMissing?'Non renseigné':money(amount)+(countMissing?' *':''))+'</td></tr>',(isProvisional?'Période en cours : total provisoire calculé uniquement jusqu’au '+european(todayKey)+'. Les journées futures sont exclues. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+(missingWork||missingBonus?'* Durées incomplètes : '+missingWork+' temps de travail et '+missingBonus+' bonifications non interprétables. ':'')+'Somme indicative des montants CHS enregistrés, non une confirmation de paiement par TL.');
+ printPage(title,driver+' · Du '+european(dates.from)+' au '+european(dates.to)+' · Calcul arrêté au '+european(effectiveTo),['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)','Prime Tôt','Dimanche'],body,'<tr><td colspan="2">Total</td><td>'+hours(totalWork)+(missingWork?' *':'')+'</td><td>'+hours(totalBonus)+(missingBonus?' *':'')+'</td><td>'+(rows.length===countMissing?'Non renseigné':money(amount)+(countMissing?' *':''))+'</td><td>'+money(totalNight)+(missingNight?' *':'')+'</td><td>'+money(totalSunday)+(missingSunday?' *':'')+'</td></tr>',(isProvisional?'Période en cours : total provisoire calculé uniquement jusqu’au '+european(todayKey)+'. Les journées futures sont exclues. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+(missingWork||missingBonus?'* Durées incomplètes : '+missingWork+' temps de travail et '+missingBonus+' bonifications non interprétables. ':'')+(missingNight||missingSunday?'* Indemnités incomplètes : horaires ou durées manquants. ':'')+'Indemnités estimées selon les tranches enregistrées ; les interruptions non détaillées peuvent modifier le résultat.');
 }
 function open(){
  if(!sessionToken)return;
