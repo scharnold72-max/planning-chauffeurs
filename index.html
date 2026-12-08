@@ -1448,71 +1448,90 @@ function asOpenFavorites(){
  $('asFavPrintButton').onclick=()=>asDownloadFavoritesPdf(items);
 }
 /* Téléchargement PDF direct des favoris, sans ouvrir l'aperçu d'impression. */
+/* PDF local et autonome : aucun CDN, une seule ligne par journée, A4 paysage. */
 function asDownloadFavoritesPdf(items){
  if(!items||!items.length){alert('Aucune journée favorite à exporter.');return}
  var button=$('asFavPrintButton');
  if(button){button.disabled=true;button.textContent='Création du PDF…'}
- function done(){if(button){button.disabled=false;button.textContent='⬇ Créer PDF de favoris'}}
- function build(){
-  try{
-   if(!window.jspdf||!window.jspdf.jsPDF)throw Error('Bibliothèque PDF indisponible');
-   var pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
-   var W=297,H=210,margin=9,usable=W-margin*2;
-   var cols=[{label:'JT',w:22},{label:'Date',w:24},{label:'Début',w:31},{label:'Fin',w:31},{label:'Travail',w:20},{label:'Tranches / lignes / pauses / remarques',w:151}];
-   function clean(v){return String(v==null?'':v).replace(/\\s+/g,' ').trim()}
-   function cropToFit(str,maxW,base){
-    var font=Math.min(base,9);pdf.setFontSize(font);
-    while(font>5.5&&pdf.getTextWidth(str)>maxW){font-=0.25;pdf.setFontSize(font)}
-    if(pdf.getTextWidth(str)>maxW){
-     while(str.length&&pdf.getTextWidth(str+'…')>maxW)str=str.slice(0,-1);
-     str+='…';
-    }
-    return {text:str,size:font};
-   }
-   function header(page){
-    pdf.setTextColor(24,54,90);pdf.setFont('helvetica','bold');pdf.setFontSize(15);
-    pdf.text('Planning TL · Mes journées favorites',margin,13);
-    pdf.setFont('helvetica','normal');pdf.setFontSize(8);
-    pdf.text('Une ligne par journée · '+items.length+' journées',margin,19);
-    pdf.text('Page '+page,W-margin,19,{align:'right'});
-    pdf.setFillColor(225,235,247);pdf.rect(margin,24,usable,10,'F');
-    pdf.setFont('helvetica','bold');pdf.setFontSize(8);pdf.setTextColor(21,49,80);
-    var x=margin;
-    cols.forEach(function(col){pdf.text(col.label,x+1,30.5);x+=col.w});
-   }
-   var y=34,page=1;header(page);
-   items.forEach(function(r,i){
-    if(y+12>H-9){pdf.addPage();page++;header(page);y=34}
-    var seg=serviceTranches(r),first=seg[0]||{},last=seg[seg.length-1]||{};
-    var start=clean([r.service||first.from||'',r.start||first.start||''].filter(Boolean).join(' '));
-    var end=clean([r.destination||last.to||'',r.end||last.end||''].filter(Boolean).join(' '));
-    var detail=seg.map(function(t){return clean([t.line||t.vehicle||'',t.from||'',t.start||'',t.to||'',t.end||''].filter(Boolean).join(' '))}).join(' | ');
-    var note=clean(realNote(r));
-    if(note)detail+=(detail?' · ':'')+note;
-    if(r.rr)detail+=' · Bonif. '+clean(r.rr);
-    if(r.pay)detail+=' · CHS/CHF '+clean(r.pay);
-    var cells=[clean(asFavoriteJob(r)),clean(european(r.date)),start,end,clean(r.work),detail];
-    if(i%2===1){pdf.setFillColor(246,249,253);pdf.rect(margin,y,usable,11,'F')}
-    pdf.setDrawColor(220,230,241);pdf.line(margin,y+11,W-margin,y+11);
-    pdf.setFont('helvetica','normal');pdf.setTextColor(28,49,73);
-    var x=margin;
-    cells.forEach(function(cell,j){
-     var fit=cropToFit(cell||'—',cols[j].w-2,j===5?8:9);
-     pdf.setFontSize(fit.size);pdf.text(fit.text,x+1,y+7.1);x+=cols[j].w;
-    });y+=11;
-   });
-   var day=new Date(),stamp=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');
-   pdf.save('Planning_TL_Favoris_'+stamp+'.pdf');
-   done();
-  }catch(error){done();alert('Téléchargement PDF impossible : '+error.message+'. Vous pouvez utiliser l’impression PDF en alternative.')}
- }
- if(window.jspdf&&window.jspdf.jsPDF){build();return}
- var existing=document.getElementById('asJspdfScript');
- if(existing){existing.addEventListener('load',build,{once:true});existing.addEventListener('error',function(){done();alert('Connexion nécessaire pour créer le PDF.')},{once:true});return}
- var script=document.createElement('script');script.id='asJspdfScript';
- script.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
- script.onload=build;script.onerror=function(){script.remove();done();alert('Impossible de charger le générateur PDF. Vérifiez votre connexion.')};
- document.head.appendChild(script);
+ try{
+  var PW=842,PH=595,left=25,rowHeight=22,top=90,bottom=38;
+  var cols=[
+   ['JT',57],['Date',67],['Début',83],['Fin',83],
+   ['Travail',53],['Bonif.',54],['CHS',57],['Prot.',41],['Tranches, lignes, pauses et remarques',297]
+  ];
+  var objects=[],pages=[],current=null;
+  function ascii(s){
+   return String(s==null?'':s).replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ')
+    .replace(/[’‘]/g,"'").replace(/[–—]/g,'-').replace(/…/g,'...').replace(/[✓✔]/g,'oui')
+    .replace(/[\u0100-\u024f]/g,function(c){return c.normalize('NFD').replace(/[\u0300-\u036f]/g,'')})
+    .replace(/[^\x20-\xFF]/g,'?').trim();
+  }
+  function pdfText(s){return '('+ascii(s).replace(/[\\()]/g,'\\$&')+')'}
+  function line(x1,y1,x2,y2){current.commands.push('0.80 0.85 0.91 RG 0.5 w '+x1+' '+(PH-y1)+' m '+x2+' '+(PH-y2)+' l S')}
+  function fill(x,y,w,h,shade){current.commands.push(shade+' g '+x+' '+(PH-y-h)+' '+w+' '+h+' re f')}
+  function textAt(s,x,y,size,bold,max){
+   var plain=ascii(s),available=max||1000,font=size;
+   function width(t,fs){return t.length*fs*.51}
+   while(font>6.2&&width(plain,font)>available)font-=.25;
+   if(width(plain,font)>available){while(plain.length&&width(plain+'...',font)>available)plain=plain.slice(0,-1);plain+='...'}
+   current.commands.push('0.10 0.20 0.34 rg BT /'+(bold?'F2':'F1')+' '+font.toFixed(2)+' Tf 1 0 0 1 '+x.toFixed(2)+' '+(PH-y).toFixed(2)+' Tm '+pdfText(plain)+' Tj ET');
+  }
+  function newPage(){
+   current={commands:[],contentId:0,pageId:0};pages.push(current);
+   fill(0,0,PW,50,'0.91');
+   textAt('AS Calendrier  -  Mes journées favorites',left,23,16,true,670);
+   textAt(personalDriver+'  |  '+items.length+' journées  |  PDF enregistré depuis AS Calendrier',left,39,9,false,700);
+   fill(left,57,792,28,'0.85');
+   var x=left;
+   cols.forEach(function(c){textAt(c[0],x+3,75,9,true,c[1]-6);x+=c[1]});
+   line(left,85,left+792,85);
+  }
+  newPage();var y=top;
+  items.forEach(function(r,index){
+   if(y+rowHeight>PH-bottom){newPage();y=top}
+   var ss=serviceTranches(r),first=ss[0]||{},last=ss[ss.length-1]||{};
+   var start=[r.service||first.from||'',r.start||first.start||''].filter(Boolean).join(' ');
+   var end=[r.destination||last.to||'',r.end||last.end||''].filter(Boolean).join(' ');
+   var detailed=ss.map(function(t,i){
+    return 'T'+(i+1)+' '+[t.vehicle||t.line,t.from,t.start,'-',t.end,t.to].filter(Boolean).join(' ');
+   }).join(' / ');
+   if(realNote(r))detailed+=(detailed?' / ':'')+'Note: '+realNote(r);
+   var cells=[asFavoriteJob(r),european(r.date),start,end,r.work,r.rr,r.pay,asIsProtected(r)?'OUI':'-',detailed||summary(r)];
+   if(index%2===1)fill(left,y-3,792,rowHeight,'0.96');
+   var x=left;cells.forEach(function(cell,j){textAt(cell||'-',x+3,y+11,j===8?8.5:9,j===0,cols[j][1]-6);x+=cols[j][1]});
+   line(left,y+rowHeight-3,left+792,y+rowHeight-3);y+=rowHeight;
+  });
+  var catalogId=1,pagesId=2,firstFree=3,ids=[];
+  pages.forEach(function(p,i){p.pageId=firstFree+i*2;p.contentId=p.pageId+1;ids.push(p.pageId)});
+  var fontId=firstFree+pages.length*2,fontBoldId=fontId+1;
+  objects[catalogId]='<< /Type /Catalog /Pages '+pagesId+' 0 R >>';
+  objects[pagesId]='<< /Type /Pages /Kids ['+ids.map(function(id){return id+' 0 R'}).join(' ')+'] /Count '+pages.length+' >>';
+  pages.forEach(function(p,i){
+   textAt;
+   var cmd=p.commands.join('\n')+'\n';
+   // Commandes PDF limitées au jeu WinAnsi afin de conserver des octets exacts.
+   objects[p.pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /Font << /F1 '+fontId+' 0 R /F2 '+fontBoldId+' 0 R >> >> /Contents '+p.contentId+' 0 R >>';
+   objects[p.contentId]='<< /Length '+cmd.length+' >>\nstream\n'+cmd+'endstream';
+  });
+  objects[fontId]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objects[fontBoldId]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  var pdf='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n',offsets=[0];
+  for(var id=1;id<objects.length;id++){
+   offsets[id]=pdf.length;
+   pdf+=id+' 0 obj\n'+objects[id]+'\nendobj\n';
+  }
+  var xref=pdf.length;
+  pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+  for(var i=1;i<objects.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  pdf+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+  var bytes=new Uint8Array(pdf.length);for(var i=0;i<pdf.length;i++)bytes[i]=pdf.charCodeAt(i)&255;
+  var url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  var a=document.createElement('a'),d=new Date();
+  a.href=url;a.download='Planning_TL_Favoris_'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.pdf';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},120000);
+ }catch(error){alert('Impossible de créer le PDF : '+(error.message||error))}
+ finally{if(button){button.disabled=false;button.textContent='⬇ Créer PDF de favoris'}}
 }
 function asPrintFavorites(items){
  if(!items.length)return;
