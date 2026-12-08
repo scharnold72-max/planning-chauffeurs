@@ -1388,20 +1388,87 @@ function asFavoriteJob(r){
 }
 function asOpenFavorites(){
  if(!sessionToken)return;
- modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. Les J’aime expirent 6 mois après leur ajout.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">🖨️ PDF de toutes les journées favorites</button></div>');
+ modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. Les J’aime expirent 6 mois après leur ajout.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">⬇ Créer PDF</button></div>');
  addProfileNavigation('favorites');
  var fav=asFavRead(),items=records.filter(r=>fav.includes(asFavIdentity(r))).sort((a,b)=>a.date.localeCompare(b.date));
  var list=$('asFavEntries');
  list.innerHTML=items.length?items.map((r,i)=>
   '<div class="as-fav-item as-fav-one-line"><button type="button" class="as-fav-jt" data-as-fav-view="'+i+'" title="Ouvrir la journée">'+esc(asFavoriteJob(r))+'</button>'+
-  '<div class="as-fav-actions"><button type="button" data-as-fav-pdf="'+i+'" aria-label="PDF de la journée">🖨️ PDF</button>'+
+  '<div class="as-fav-actions"><button type="button" data-as-fav-pdf="'+i+'" aria-label="Télécharger PDF de la journée">⬇ PDF</button>'+
   '<button type="button" data-as-fav-remove="'+i+'" aria-label="Retirer des favoris">✕</button></div></div>'
  ).join(''):'<p>Aucune journée favorite parmi les journées chargées.</p>';
  list.querySelectorAll('[data-as-fav-view]').forEach(el=>el.onclick=()=>detail(items[Number(el.dataset.asFavView)].id));
- list.querySelectorAll('[data-as-fav-pdf]').forEach(el=>el.onclick=()=>asPrintFavorites([items[Number(el.dataset.asFavPdf)]]));
+ list.querySelectorAll('[data-as-fav-pdf]').forEach(el=>el.onclick=()=>asDownloadFavoritesPdf([items[Number(el.dataset.asFavPdf)]]));
  list.querySelectorAll('[data-as-fav-remove]').forEach(el=>el.onclick=()=>{asToggleFavorite(items[Number(el.dataset.asFavRemove)]);asOpenFavorites()});
  $('asFavPrintButton').disabled=!items.length;
- $('asFavPrintButton').onclick=()=>asPrintFavorites(items);
+ $('asFavPrintButton').onclick=()=>asDownloadFavoritesPdf(items);
+}
+/* Téléchargement PDF direct des favoris, sans ouvrir l'aperçu d'impression. */
+function asDownloadFavoritesPdf(items){
+ if(!items||!items.length){alert('Aucune journée favorite à exporter.');return}
+ var button=$('asFavPrintButton');
+ if(button){button.disabled=true;button.textContent='Création du PDF…'}
+ function done(){if(button){button.disabled=false;button.textContent='⬇ Créer PDF'}}
+ function build(){
+  try{
+   if(!window.jspdf||!window.jspdf.jsPDF)throw Error('Bibliothèque PDF indisponible');
+   var pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+   var W=297,H=210,margin=9,usable=W-margin*2;
+   var cols=[{label:'JT',w:22},{label:'Date',w:24},{label:'Début',w:31},{label:'Fin',w:31},{label:'Travail',w:20},{label:'Tranches / lignes / pauses / remarques',w:151}];
+   function clean(v){return String(v==null?'':v).replace(/\\s+/g,' ').trim()}
+   function cropToFit(str,maxW,base){
+    var font=Math.min(base,9);pdf.setFontSize(font);
+    while(font>5.5&&pdf.getTextWidth(str)>maxW){font-=0.25;pdf.setFontSize(font)}
+    if(pdf.getTextWidth(str)>maxW){
+     while(str.length&&pdf.getTextWidth(str+'…')>maxW)str=str.slice(0,-1);
+     str+='…';
+    }
+    return {text:str,size:font};
+   }
+   function header(page){
+    pdf.setTextColor(24,54,90);pdf.setFont('helvetica','bold');pdf.setFontSize(15);
+    pdf.text('Planning TL · Mes journées favorites',margin,13);
+    pdf.setFont('helvetica','normal');pdf.setFontSize(8);
+    pdf.text('Une ligne par journée · '+items.length+' journées',margin,19);
+    pdf.text('Page '+page,W-margin,19,{align:'right'});
+    pdf.setFillColor(225,235,247);pdf.rect(margin,24,usable,10,'F');
+    pdf.setFont('helvetica','bold');pdf.setFontSize(8);pdf.setTextColor(21,49,80);
+    var x=margin;
+    cols.forEach(function(col){pdf.text(col.label,x+1,30.5);x+=col.w});
+   }
+   var y=34,page=1;header(page);
+   items.forEach(function(r,i){
+    if(y+12>H-9){pdf.addPage();page++;header(page);y=34}
+    var seg=serviceTranches(r),first=seg[0]||{},last=seg[seg.length-1]||{};
+    var start=clean([r.service||first.from||'',r.start||first.start||''].filter(Boolean).join(' '));
+    var end=clean([r.destination||last.to||'',r.end||last.end||''].filter(Boolean).join(' '));
+    var detail=seg.map(function(t){return clean([t.line||t.vehicle||'',t.from||'',t.start||'',t.to||'',t.end||''].filter(Boolean).join(' '))}).join(' | ');
+    var note=clean(realNote(r));
+    if(note)detail+=(detail?' · ':'')+note;
+    if(r.rr)detail+=' · Bonif. '+clean(r.rr);
+    if(r.pay)detail+=' · CHS/CHF '+clean(r.pay);
+    var cells=[clean(asFavoriteJob(r)),clean(european(r.date)),start,end,clean(r.work),detail];
+    if(i%2===1){pdf.setFillColor(246,249,253);pdf.rect(margin,y,usable,11,'F')}
+    pdf.setDrawColor(220,230,241);pdf.line(margin,y+11,W-margin,y+11);
+    pdf.setFont('helvetica','normal');pdf.setTextColor(28,49,73);
+    var x=margin;
+    cells.forEach(function(cell,j){
+     var fit=cropToFit(cell||'—',cols[j].w-2,j===5?8:9);
+     pdf.setFontSize(fit.size);pdf.text(fit.text,x+1,y+7.1);x+=cols[j].w;
+    });y+=11;
+   });
+   var day=new Date(),stamp=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');
+   pdf.save('Planning_TL_Favoris_'+stamp+'.pdf');
+   done();
+  }catch(error){done();alert('Téléchargement PDF impossible : '+error.message+'. Vous pouvez utiliser l’impression PDF en alternative.')}
+ }
+ if(window.jspdf&&window.jspdf.jsPDF){build();return}
+ var existing=document.getElementById('asJspdfScript');
+ if(existing){existing.addEventListener('load',build,{once:true});existing.addEventListener('error',function(){done();alert('Connexion nécessaire pour créer le PDF.')},{once:true});return}
+ var script=document.createElement('script');script.id='asJspdfScript';
+ script.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
+ script.onload=build;script.onerror=function(){script.remove();done();alert('Impossible de charger le générateur PDF. Vérifiez votre connexion.')};
+ document.head.appendChild(script);
 }
 function asPrintFavorites(items){
  if(!items.length)return;
