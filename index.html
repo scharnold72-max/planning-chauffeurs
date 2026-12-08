@@ -1736,7 +1736,7 @@ function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'
 function printPage(title,subtitle,head,body,footer,notice){
  var w=window.open('','_blank');
  if(!w){alert('Autorisez les fenêtres contextuelles pour afficher le PDF.');return}
- var markup='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>'+h(title)+'</title><style>body{font:14px Arial;color:#17304e;margin:25px}h1{font-size:21px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #c0cede;padding:7px;text-align:left}th{background:#eaf2fc}tfoot{font-weight:bold}p{line-height:1.5}.muted{color:#546880}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><h1>'+h(title)+'</h1><p>'+h(subtitle)+'</p><table><thead><tr>'+head.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table><p><b>'+h(footer)+'</b></p><p class="muted">'+h(notice)+'</p><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>';
+ var markup='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>'+h(title)+'</title><style>body{font:14px Arial;color:#17304e;margin:25px auto;max-width:1100px;padding:0 12px;text-align:center}h1{font-size:21px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #c0cede;padding:7px;text-align:center}th{background:#eaf2fc}tfoot{font-weight:bold;background:#eaf2fc}p{line-height:1.5}.muted{color:#546880}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><h1>'+h(title)+'</h1><p>'+h(subtitle)+'</p><table><thead><tr>'+head.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody><tfoot>'+footer+'</tfoot></table><p class="muted">'+h(notice)+'</p><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>';
  w.document.open();w.document.write(markup);w.document.close();
 }
 function workday(r){return !(typeof absenceCode==='function'&&absenceCode(r))&&/\d/.test(String(r.job||''))}
@@ -1748,16 +1748,20 @@ async function bonifications(){
  if(typeof records==='undefined'||!Array.isArray(records)){status.textContent='Journées non chargées.';return}
  var todayKey=iso(new Date()),effectiveTo=dates.to<todayKey?dates.to:todayKey,isProvisional=dates.to>todayKey;
  var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=effectiveTo&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
- var amount=0,countPaid=0,countMissing=0;
+ function duration(v){var m=String(v||'').trim().match(/^(\d+)\s*[hH:]\s*([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):null}
+ function hours(n){return Math.floor(n/60)+'h'+String(n%60).padStart(2,'0')}
+ var amount=0,countPaid=0,countMissing=0,totalWork=0,totalBonus=0,missingWork=0,missingBonus=0;
  var body=rows.map(r=>{
-   var value=chf(r.pay);
+   var value=chf(r.pay),work=duration(r.work),bonus=duration(r.rr);
+   if(work===null)missingWork++;else totalWork+=work;
+   if(bonus===null)missingBonus++;else totalBonus+=bonus;
    if(value===null)countMissing++;else {amount+=value;if(value!==0)countPaid++}
    return '<tr><td>'+h(european(r.date))+'</td><td>'+h(r.job)+'</td><td>'+h(r.work||'—')+'</td><td>'+h(r.rr||'—')+'</td><td>'+h(r.pay||'Non renseigné')+'</td></tr>';
  }).join('');
  if(!rows.length)body='<tr><td colspan="5">Aucune journée de travail enregistrée pour cette période.</td></tr>';
  var title='AS Calendrier · PDF des bonifications · '+year+(isProvisional?' · PROVISOIRE':'');
  status.textContent=(isProvisional?'Provisoire au '+european(todayKey)+' · ':'')+rows.length+' journées · '+countPaid+' avec CHS non nul · '+money(amount)+(countMissing?' · '+countMissing+' CHS manquants':'');
- printPage(title,driver+' · Du '+european(dates.from)+' au '+european(dates.to)+' · Calcul arrêté au '+european(effectiveTo),['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)'],body,'Journées travaillées : '+rows.length+' · Montants CHS renseignés : '+(rows.length-countMissing)+' · Total CHS : '+money(amount),(isProvisional?'Période en cours : total provisoire calculé uniquement jusqu’au '+european(todayKey)+'. Les journées futures sont exclues. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+'Somme indicative des montants CHS enregistrés, non une confirmation de paiement par TL.');
+ printPage(title,driver+' · Du '+european(dates.from)+' au '+european(dates.to)+' · Calcul arrêté au '+european(effectiveTo),['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)'],body,'<tr><td colspan="2">Total</td><td>'+hours(totalWork)+(missingWork?' *':'')+'</td><td>'+hours(totalBonus)+(missingBonus?' *':'')+'</td><td>'+(rows.length===countMissing?'Non renseigné':money(amount)+(countMissing?' *':''))+'</td></tr>',(isProvisional?'Période en cours : total provisoire calculé uniquement jusqu’au '+european(todayKey)+'. Les journées futures sont exclues. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+(missingWork||missingBonus?'* Durées incomplètes : '+missingWork+' temps de travail et '+missingBonus+' bonifications non interprétables. ':'')+'Somme indicative des montants CHS enregistrés, non une confirmation de paiement par TL.');
 }
 function open(){
  if(!sessionToken)return;
