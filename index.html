@@ -1383,6 +1383,7 @@ function asFavIdentity(r){return r.driver+'|'+r.date+'|'+String(r.job||r.service
 function asIsFavorite(r){return !!asFavEntries().entries[asFavIdentity(r)]}
 function asIsProtected(r){var item=asFavEntries().entries[asFavIdentity(r)];return !!(item&&item.locked)}
 function asToggleFavorite(r){
+ if(!asFavoriteEligible(r))throw Error('Les favoris sont réservés aux journées de travail JT.');
  var data=asFavEntries(),id=asFavIdentity(r),old=data.entries[id];
  if(old)delete data.entries[id];
  else{
@@ -1398,14 +1399,20 @@ function asToggleFavorite(r){
  return !!data.entries[id];
 }
 function asToggleProtected(r){
+ if(!asFavoriteEligible(r))throw Error('Le cadenas est réservé aux journées de travail JT.');
  var data=asFavEntries(),id=asFavIdentity(r),entry=data.entries[id];
  if(!entry)throw Error('Marquez d’abord cette journée avec J’aime.');
  entry.locked=!entry.locked;
  localStorage.setItem(asFavStorageKey(),JSON.stringify(data));
  return entry.locked;
 }
+/* Les contrôles J’aime / cadenas sont réservés aux journées de travail JT. */
+function asFavoriteEligible(r){
+ return !!r && !absenceCode(r) && /\d/.test(String(r.job==null?'':r.job).trim());
+}
 function asFavoriteHeader(r){
  document.querySelector('.as-fav-header-actions')?.remove();
+ if(!asFavoriteEligible(r))return;
  var wrap=document.createElement('div');
  wrap.className='as-fav-header-actions';
  wrap.innerHTML='<button type="button" class="as-fav-head-star" aria-label="J’aime" title="J’aime"></button>'+
