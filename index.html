@@ -1888,7 +1888,7 @@ function parseICS(text,driver){
   else if(ev){var p=l.indexOf(':');if(p>=0)ev[l.slice(0,p).split(';')[0].toUpperCase()]=l.slice(p+1)}
  });
  function parseTranche(line){
-  line=line.trim();if(!line)return null;
+  line=line.replace(/\\:/g,':').trim();if(!line)return null;
   var m=/^(?:(\d+(?:-\d+)?)\s*\/\s*)?([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i.exec(line);
   if(!m)return null;
   return {vehicle:m[1]||'',line:'',from:m[2],start:m[3],end:m[4],to:m[5]};
@@ -1935,7 +1935,7 @@ function parseICS(text,driver){
   return o;
  }).filter(Boolean);
 }
-async function importICS(file,driver){var owner=personalDriver;if(!PEOPLE.includes(driver)||(owner!=='Arnold'&&owner!==driver))return;try{var text=await new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(String(reader.result||''))};reader.onerror=reject;reader.readAsText(file,'UTF-8')});var rs=parseICS(text,driver);if(!rs.length)throw Error('Aucune journée trouvée');var nb=rs.reduce(function(n,r){return n+(r.segments||[]).length},0);rs.forEach(function(r){var old=records.find(function(x){return x.driver===driver&&x.date===r.date});if(old&&realNote(old).trim()&&!r.notes.trim())r.notes=realNote(old);if(old&&!r.pay&&old.pay)r.pay=old.pay});var already=rs.filter(function(r){return records.some(function(x){return x.driver===driver&&x.date===r.date})}).length;if(!confirm('Importer '+rs.length+' journées pour '+driver+' ('+nb+' tranches reconnues) ?'+(already?'\nAttention : '+already+' journées existantes seront remplacées.':'')))return;for(var i=0;i<rs.length;i+=100){if(personalDriver!==owner)throw Error('La session a changé.');await call('importData',rs.slice(i,i+100))}close();await load(false);alert('Import terminé : '+rs.length+' journées')}catch(e){alert('Erreur importation : '+e.message)}}
+async function importICS(file,driver){var owner=personalDriver;if(!PEOPLE.includes(driver)||(owner!=='Arnold'&&owner!==driver))return;try{var text=await new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){{var bytes=new Uint8Array(reader.result);var encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';resolve(new TextDecoder(encoding).decode(bytes))}};reader.onerror=reject;reader.readAsArrayBuffer(file)});var rs=parseICS(text,driver);if(!rs.length)throw Error('Aucune journée trouvée');var nb=rs.reduce(function(n,r){return n+(r.segments||[]).length},0);rs.forEach(function(r){var old=records.find(function(x){return x.driver===driver&&x.date===r.date});if(old&&realNote(old).trim()&&!r.notes.trim())r.notes=realNote(old);if(old&&!r.pay&&old.pay)r.pay=old.pay});var already=rs.filter(function(r){return records.some(function(x){return x.driver===driver&&x.date===r.date})}).length;if(!confirm('Importer '+rs.length+' journées pour '+driver+' ('+nb+' tranches reconnues) ?'+(already?'\nAttention : '+already+' journées existantes seront remplacées.':'')))return;for(var i=0;i<rs.length;i+=100){if(personalDriver!==owner)throw Error('La session a changé.');await call('importData',rs.slice(i,i+100))}close();await load(false);alert('Import terminé : '+rs.length+' journées')}catch(e){alert('Erreur importation : '+e.message)}}
 function showDatePicker(field){
  var host=$(field+'Picker'),other=field==='fromDate'?'toDate':'fromDate';
  var wasOpen=!host.classList.contains('hidden');
