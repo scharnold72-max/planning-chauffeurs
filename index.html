@@ -851,6 +851,8 @@ body.as-session-resuming #demoLogin{display:none!important}
 #asFavEntries .as-fav-jt{font-size:clamp(17px,4.6vw,22px);font-weight:850;color:#174d8d;background:transparent;border:0;padding:5px 7px;white-space:nowrap;text-align:left}
 #asFavEntries .as-fav-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;flex-shrink:0;width:auto}
 #asFavEntries .as-fav-actions button{padding:7px 9px;white-space:nowrap;font-size:12px}
+</style><style id="as-tl-day-codes-style">
+#tlDayMeaning{display:block;margin-top:5px;line-height:1.4;overflow-wrap:anywhere}
 </style></head><body>
 <script>document.body.classList.add('as-session-resuming')</script>
 <section id="asWelcome" class="as-welcome" aria-live="polite" aria-label="Ouverture de Planning TL">
@@ -1088,36 +1090,59 @@ async function choixLoad(){try{var data=await call('choixList');if(Array.isArray
 function rows(date){return records.filter(function(r){return r.date===date&&showsWork(r.driver)}).sort(function(a,b){return PEOPLE.indexOf(a.driver)-PEOPLE.indexOf(b.driver)})}
 function dates(){if(view==='day')return [new Date(current)];if(view==='week'){var w=monday(current);return Array.from({length:7},function(_,i){return plus(w,i)})}var a=monday(new Date(current.getFullYear(),current.getMonth(),1,12));var z=new Date(current.getFullYear(),current.getMonth()+1,0,12);var end=plus(z,(7-z.getDay())%7);var out=[];for(var d=a;d<=end;d=plus(d,1))out.push(d);return out}
 // Journées sans service : codes de repos, congé, vacances, maladie, etc.
+/* Codes officiels journées SelfService TL, selon le tableau fourni. */
+var TL_DAY_CODES={
+  "ABS":{key:"abs-conge",label:"Absence non rémunérée",code:"ABS"},
+  "ANP":{key:"abs-malade",label:"Accident non professionnel",code:"ANP"},
+  "AP":{key:"abs-malade",label:"Accident professionnel",code:"AP"},
+  "C":{key:"abs-conge",label:"Congé compensatoire",code:"C"},
+  "CAP":{key:"abs-conge",label:"Congé abandonné payé",code:"CAP"},
+  "CDS":{key:"abs-conge",label:"Congé délai de service",code:"CDS"},
+  "CHB":{key:"abs-recup",label:"Congé sur heures Balance",code:"CHB"},
+  "CP":{key:"abs-conge",label:"Commission du Personnel",code:"CP"},
+  "CSID":{key:"abs-conge",label:"Congé abandonné, compensé en temps",code:"CSID"},
+  "DEC":{key:"abs-conge",label:"Congé pour décès (voir CCT cadre, art. 48 et CCT)",code:"DEC"},
+  "DEM":{key:"abs-conge",label:"Congé pour son déménagement (voir CCT cadre, art. 48)",code:"DEM"},
+  "GAS":{key:"abs-conge",label:"Congé gratification années de service",code:"GAS"},
+  "M":{key:"abs-malade",label:"Maladie",code:"M"},
+  "MAR":{key:"abs-conge",label:"Congé mariage (voir CCT cadre, art. 48 et CCT)",code:"MAR"},
+  "MAT":{key:"abs-conge",label:"Congé pour maternité (voir CCT cadre, art. 48)",code:"MAT"},
+  "NAI":{key:"abs-conge",label:"Congé pour naissance (voir CCT cadre, art. 48)",code:"NAI"},
+  "NP":{key:"abs-conge",label:"Congé sabbatique",code:"NP"},
+  "PAR":{key:"abs-conge",label:"Congé parental (voir CCT cadre, art. 48)",code:"PAR"},
+  "PAT":{key:"abs-conge",label:"Congé Paternité",code:"PAT"},
+  "PC":{key:"abs-conge",label:"Protection civile",code:"PC"},
+  "R":{key:"abs-rest",label:"Repos",code:"R"},
+  "RR":{key:"abs-recup",label:"Repos récupération",code:"RR"},
+  "SC":{key:"abs-conge",label:"Service civil",code:"SC"},
+  "SEV":{key:"abs-conge",label:"Congé syndical pour la SEV",code:"SEV"},
+  "SM":{key:"abs-conge",label:"Service militaire",code:"SM"},
+  "SP":{key:"abs-conge",label:"Congés spéciaux",code:"SP"},
+  "STL":{key:"abs-conge",label:"Activité SEV ou CP à la demande de l'entreprise",code:"STL"},
+  "STP":{key:"abs-rest",label:"Sans Travail Planifié",code:"STP"},
+  "VAC":{key:"abs-vacances",label:"Vacances isolées",code:"VAC"},
+  "VAP":{key:"abs-vacances",label:"Vacances planifiées",code:"VAP"}
+};
+var TL_DAY_ALIASES={'MAL':'M','CONGE':'C','CONGÉ':'C','B':'R','AC':'C'};
+function tlDayCode(value){
+ var code=String(value==null?'':value).trim().toUpperCase();
+ return TL_DAY_CODES[code]?code:(TL_DAY_ALIASES[code]||'');
+}
 function absenceCode(r){
- var codes=/^(R|RR|C|VAC|VAP|B|AC|M|MAL|CONGE|CONGÉ)$/i;
- var candidates=[r.status,r.service,r.destination];
- var code='';
- for(var i=0;i<candidates.length;i++){
-  var value=String(candidates[i]||'').trim().toUpperCase();
-  if(codes.test(value)){code=value;break}
- }
+ if(!r)return '';
+ var candidates=[r.status,r.service,r.destination],code='';
+ for(var i=0;i<candidates.length;i++){code=tlDayCode(candidates[i]);if(code)break}
  if(!code)return '';
+ // A code alongside actual service hours is not an absence.
  if(/\d{1,2}:\d{2}/.test(String(r.start||'')+' '+String(r.end||'')))return '';
  var segments=Array.isArray(r.segments)?r.segments:[];
  if(segments.some(function(x){return /\d{1,2}:\d{2}/.test(String(x.start||'')+' '+String(x.end||''))}))return '';
  return code;
 }
 function absenceInfo(code){
- var c=String(code||'').trim().toUpperCase();
- var map={
-  'R':{key:'abs-rest',label:'Repos',icon:'🛌',sub:'Jour de repos'},
-  'RR':{key:'abs-recup',label:'Repos récupéré',icon:'🔄',sub:'Repos gagné en heures supplémentaires'},
-  'C':{key:'abs-conge',label:'Congé',icon:'🏡',sub:'Jour de congé'},
-  'CONGE':{key:'abs-conge',label:'Congé',icon:'🏡',sub:'Jour de congé'},
-  'CONGÉ':{key:'abs-conge',label:'Congé',icon:'🏡',sub:'Jour de congé'},
-  'VAC':{key:'abs-vacances',label:'Vacances',icon:'🌴',sub:'Journée de vacances'},
-  'VAP':{key:'abs-vacances',label:'Vacances',icon:'🌴',sub:'Journée de vacances'},
-  'M':{key:'abs-malade',label:'Malade',icon:'🤒',sub:'Arrêt maladie'},
-  'MAL':{key:'abs-malade',label:'Malade',icon:'🤒',sub:'Arrêt maladie'},
-  'B':{key:'abs-rest',label:'Repos',icon:'🛌',sub:'Jour sans service'},
-  'AC':{key:'abs-conge',label:'Congé',icon:'🏡',sub:'Jour de congé'}
- };
- return map[c]||{key:'abs-rest',label:c,icon:'📌',sub:'Journée spéciale'};
+ var known=TL_DAY_CODES[tlDayCode(code)];
+ if(!known)return {key:'abs-rest',label:String(code||''),code:String(code||''),icon:'📌',sub:'Journée spéciale'};
+ return {key:known.key,label:known.label,code:known.code,icon:'📌',sub:known.label};
 }
 function absenceInfoFromRecord(r){var code=absenceCode(r);return code?absenceInfo(code):null}
 function normalizeSchoolLabel(label){
@@ -1137,7 +1162,7 @@ function dayEventLabel(tone,day){
  if(tone.school&&day.getDay()>=1&&day.getDay()<=5)return normalizeSchoolLabel(tone.school);
  return '';
 }
-function summary(r){var absence=absenceInfoFromRecord(r);if(absence)return absence.label;if(!r.service)return r.status||((r.notes||'').trim()?'Note':'—');return [r.service,[r.start,r.end].filter(Boolean).join(' - '),r.destination].filter(Boolean).join(' ')}
+function summary(r){var absence=absenceInfoFromRecord(r);if(absence)return absence.code+' · '+absence.label;if(!r.service)return r.status||((r.notes||'').trim()?'Note':'—');return [r.service,[r.start,r.end].filter(Boolean).join(' - '),r.destination].filter(Boolean).join(' ')}
 // Les anciennes importations ont parfois place des tranches dans le champ Notes.
 // On les affiche comme tranches sans effacer les donnees originales.
 var NOTE_SEPARATOR='[NOTE PERSONNELLE]';
@@ -1236,7 +1261,7 @@ function render(){
   return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>'+
       ps.map(function(x){return '<div class="personal-entry" data-personal="'+esc(x.id)+'"><strong>Personnel · '+esc(x.title)+'</strong><div>'+esc(x.start)+' – '+esc(x.end)+'</div></div>'}).join('')+
       cs.map(function(x){return '<div class="choix-entry" style="--choix-color:'+COLORS[x.driver]+'" data-choix="'+esc(x.id)+'"><strong>⏰ '+choixLabel(x)+'</strong><span>'+esc(european(x.date))+' à '+esc(choixTime(x.time).replace(':','h'))+'</span></div>'}).join('')+
-      rs.map(function(r){var code=absenceCode(r);return '<div class="service" data-id="'+esc(r.id)+'"><span class="stripe" style="--c:'+COLORS[r.driver]+'"></span><span class="service-text">'+esc(r.driver)+' / '+esc(code||summary(r))+'</span><span>›</span></div>'}).join('')+
+      rs.map(function(r){var code=absenceCode(r);return '<div class="service" data-id="'+esc(r.id)+'"><span class="stripe" style="--c:'+COLORS[r.driver]+'"></span><span class="service-text">'+esc(r.driver)+' / '+esc(code?(code+' · '+absenceInfo(code).label):summary(r))+'</span><span>›</span></div>'}).join('')+
       '</div>';
  }).join('')||'<div class="empty">'+(loaded?'Aucun service pour cette période.':'Chargement des services…')+'</div>';
  $('agenda').querySelectorAll('[data-personal]').forEach(function(el){el.onclick=function(){editPersonal(el.getAttribute('data-personal'))}});
@@ -1342,7 +1367,7 @@ function absenceDetail(info){
  const label=info.key==='abs-recup'?'Récupération':info.key==='abs-malade'?'Maladie':info.label;
  return '<div class="absence-card">'+
   '<svg class="absence-outline" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
-  drawings[info.key]+'</svg><div class="absence-title">'+esc(label)+'</div></div>';
+  drawings[info.key]+'</svg><div class="absence-title">'+esc(info.code||'')+' · '+esc(label)+'</div></div>';
 }
 
 /* Marquage des journées favorites, local au profil et au téléphone. */
@@ -1633,7 +1658,7 @@ function pdfInit(r){
  refresh();
 }
 
-function editor(id,date){var original=id?records.find(function(r){return r.id===id}):null;var r=original||{driver:personalDriver,date:date||selected,segments:[]};var f=function(k,l){return '<label>'+l+'<input name="'+k+'" value="'+esc(r[k]||'')+'"></label>'};modal(original?'Modifier le service':'Ajouter un service','<form id="editForm"><div class="formgrid"><label>Chauffeur<select name="driver">'+PEOPLE.map(function(p){return '<option '+(p===r.driver?'selected':'')+'>'+p+'</option>'}).join('')+'</select></label><label>Date<input name="date" type="date" required value="'+esc(r.date)+'"></label>'+f('status','Statut')+f('job','JT')+f('service','Début / Service')+f('start','Heure début')+f('destination','Fin / Destination')+f('end','Heure fin')+f('work','Temps de travail')+f('rr','Bonif.')+f('pay','CHS')+'</div><h3>Tranches du service</h3><p class="muted">Véhicule / départ / heure début / heure fin / arrivée</p><textarea name="segments" rows="5">'+esc((r.segments||[]).map(function(s){return [s.vehicle||s.line,s.from,s.start,s.end,s.to].join(' / ')}).join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Enregistrer</button><button type="button" id="cancelEdit">Annuler</button></div></form>');$('cancelEdit').onclick=close;$('editForm').onsubmit=async function(e){e.preventDefault();var o=Object.fromEntries(new FormData(e.target).entries());o.notes=original?original.notes||'':'';o.segments=o.segments.split('\n').filter(function(x){return x.trim()}).map(function(x){var a=x.split('/').map(function(v){return v.trim()});return {vehicle:a[0]||'',from:a[1]||'',start:a[2]||'',end:a[3]||'',to:a[4]||''}});o.source='Saisie web';try{var saved=await call('saveData',o);if(original&&original.id!==saved.id)await call('deleteData',original.id);close();await load(false)}catch(err){alert('Erreur : '+err.message)}}}
+function editor(id,date){var original=id?records.find(function(r){return r.id===id}):null;var r=original||{driver:personalDriver,date:date||selected,segments:[]};var f=function(k,l){return '<label>'+l+'<input name="'+k+'" value="'+esc(r[k]||'')+'"></label>'};modal(original?'Modifier le service':'Ajouter un service','<form id="editForm"><div class="formgrid"><label>Chauffeur<select name="driver">'+PEOPLE.map(function(p){return '<option '+(p===r.driver?'selected':'')+'>'+p+'</option>'}).join('')+'</select></label><label>Date<input name="date" type="date" required value="'+esc(r.date)+'"></label>'+'<label>Code journée SelfService<input name="status" id="tlDayStatus" list="tlDayCodeOptions" autocomplete="off" value="'+esc(r.status||'')+'" placeholder="Ex. RR, C, M, VAP"><datalist id="tlDayCodeOptions">'+Object.keys(TL_DAY_CODES).map(function(code){return '<option value="'+esc(code)+'">'+esc(TL_DAY_CODES[code].label)+'</option>'}).join('')+'</datalist><small id="tlDayMeaning" class="muted" aria-live="polite"></small></label>'+f('job','JT')+f('service','Début / Service')+f('start','Heure début')+f('destination','Fin / Destination')+f('end','Heure fin')+f('work','Temps de travail')+f('rr','Bonif.')+f('pay','CHS')+'</div><h3>Tranches du service</h3><p class="muted">Véhicule / départ / heure début / heure fin / arrivée</p><textarea name="segments" rows="5">'+esc((r.segments||[]).map(function(s){return [s.vehicle||s.line,s.from,s.start,s.end,s.to].join(' / ')}).join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Enregistrer</button><button type="button" id="cancelEdit">Annuler</button></div></form>');$('cancelEdit').onclick=close;var statusField=$('tlDayStatus'),meaning=$('tlDayMeaning');function refreshTLDayMeaning(){var code=tlDayCode(statusField.value);meaning.textContent=code?code+' — '+TL_DAY_CODES[code].label:(statusField.value.trim()?'Code non répertorié dans SelfService':'Choisissez un code pour afficher sa définition.')}statusField.addEventListener('input',refreshTLDayMeaning);refreshTLDayMeaning();$('editForm').onsubmit=async function(e){e.preventDefault();var o=Object.fromEntries(new FormData(e.target).entries());o.notes=original?original.notes||'':'';o.segments=o.segments.split('\n').filter(function(x){return x.trim()}).map(function(x){var a=x.split('/').map(function(v){return v.trim()});return {vehicle:a[0]||'',from:a[1]||'',start:a[2]||'',end:a[3]||'',to:a[4]||''}});o.source='Saisie web';try{var saved=await call('saveData',o);if(original&&original.id!==saved.id)await call('deleteData',original.id);close();await load(false)}catch(err){alert('Erreur : '+err.message)}}}
 async function remove(id){if(!confirm('Supprimer ce service et sa note ?'))return;try{await call('deleteData',id);close();await load(false)}catch(e){alert(e.message)}}
 function download(name,text,type){var url=URL.createObjectURL(new Blob([text],{type:type}));var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},10000)}
 function ie(x){return String(x==null?'':x).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;')}
@@ -1678,7 +1703,7 @@ function parseICS(text,driver){
   }
   var summary=iu(e.SUMMARY||'').trim(),desc=iu(e.DESCRIPTION||'').replace(/\\n/gi,'\n');
   var o={driver:driver,date:date,status:'',service:'',start:'',end:'',destination:'',work:'',rr:'',pay:'',job:'',notes:'',segments:[],source:'Import ICS'};
-  if(/^(R|RR|C|VAP|VAC|MAL|CONGE)$/i.test(summary)){o.status=summary;return o}
+  if(tlDayCode(summary)){o.status=summary.toUpperCase();return o}
   // Format Excel : 274 / GLYB 14:09 - 21:52 RNGK / 7h03 + 0h11
   var fields=summary.split(/\s+\/\s+/).map(function(x){return x.trim()});
   if(fields.length>=2&&/^(?:JT\s*)?\d+[A-Z0-9_-]*$/i.test(fields[0]))o.job=fields.shift().replace(/^JT\s*/i,'');
