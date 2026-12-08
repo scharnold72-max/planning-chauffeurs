@@ -1609,7 +1609,131 @@ function asPrintFavorites(items){
  win.document.open();
  win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Journées favorites</title><style>'+css+'</style></head><body>'+
  '<div class="toolbar"><strong>AS Calendrier · '+items.length+' journée(s)</strong><button type="button" id="printFavPDF">🖨️ Imprimer / Enregistrer en PDF</button></div>'+
- pages+'</body></html>');
+ pages+'
+<style id="as-heures-reelles-style">
+.as-real-end{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid #8ba0b855}
+.as-real-end label{font-weight:700;font-size:13px}
+.as-real-end input{width:106px;min-width:90px;padding:7px 8px;background:#fff;color:#172b45;border:1px solid #7b9bbb;border-radius:8px}
+.as-real-result{font-size:12px;font-weight:700;color:#175b87}
+.as-real-report{margin-top:12px;padding:11px;border:1px solid #b5c9df;border-radius:12px;background:#f0f5fc;color:#152a45}
+.as-real-report h3{margin:0 0 8px!important}
+.as-real-fields{display:flex;gap:7px;flex-wrap:wrap;align-items:end}
+.as-real-fields label{font-size:12px;display:flex;flex-direction:column;gap:4px}
+.as-real-fields input{padding:8px;border:1px solid #a5b9d1;border-radius:8px;background:white;color:#172b45}
+.as-real-fields button{background:#256ac6;color:white;border-color:#256ac6}
+.as-real-dot{background:#ed8b22!important}
+.as-real-help{font-size:12px;color:#385474;margin:6px 0}
+</style>
+<script id="as-heures-reelles-feature">
+(function(){
+'use strict';
+var PREFIX='as-calendrier-fin-reelle-v1:';
+function keyFor(r,i){return PREFIX+encodeURIComponent(String(r.driver||''))+':'+r.date+':'+encodeURIComponent(String(r.job||''))+':'+i}
+function get(r,i){try{return localStorage.getItem(keyFor(r,i))||''}catch(e){return ''}}
+function put(r,i,v){try{if(v)localStorage.setItem(keyFor(r,i),v);else localStorage.removeItem(keyFor(r,i));return true}catch(e){return false}}
+function minutes(t){var m=String(t||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)(?!\d)/);return m?Number(m[1])*60+Number(m[2]):null}
+function valid(t){return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)}
+function format(n){return (n>0?'+':n<0?'−':'')+Math.abs(n)+' min'}
+function evaluate(r,ss,i,real){
+ var end=minutes(ss[i].end),actual=minutes(real),start=minutes(ss[i].start);
+ if(end===null||actual===null)return null;
+ var scheduledEnd=end;
+ if(start!==null&&scheduledEnd<start)scheduledEnd+=1440;
+ while(actual<scheduledEnd-720)actual+=1440;
+ var delta=actual-scheduledEnd;
+ if(Math.abs(delta)>720)return null;
+ var pause=null,remaining=null,credited=0;
+ if(i+1<ss.length){
+  var next=minutes(ss[i+1].start);
+  if(next!==null){
+   while(next<=scheduledEnd)next+=1440;
+   pause=next-scheduledEnd;
+   remaining=pause-delta;
+   if(delta>0&&pause>=30&&remaining>=0&&remaining<30)credited=pause;
+  }
+ }
+ return {delta:delta,pause:pause,remaining:remaining,credited:credited,total:credited||delta};
+}
+function items(){
+ var out=[];
+ if(typeof records==='undefined')return out;
+ records.forEach(function(r){
+  if(typeof absenceCode==='function'&&absenceCode(r))return;
+  var ss=serviceTranches(r);
+  ss.forEach(function(s,i){
+   var real=get(r,i);if(!valid(real))return;
+   var calc=evaluate(r,ss,i,real);
+   if(calc)out.push({r:r,i:i,s:s,real:real,c:calc});
+  });
+ });
+ return out;
+}
+function markers(){
+ var days=new Set(items().filter(x=>x.r.driver===personalDriver).map(x=>x.r.date));
+ document.querySelectorAll('#calendar [data-date]').forEach(function(el){
+  var dots=el.querySelector('.dots');
+  if(!dots)return;
+  var dot=dots.querySelector('.as-real-dot');
+  if(days.has(el.dataset.date)){if(!dot){dot=document.createElement('span');dot.className='dot as-real-dot';dot.title='Heures réelles enregistrées';dots.appendChild(dot)}}
+  else if(dot)dot.remove();
+ });
+}
+function display(r,ss,i,host){
+ var input=host.querySelector('input'),result=host.querySelector('.as-real-result');
+ function update(){
+  var v=input.value.trim();
+  if(v&&!valid(v)){result.textContent='Heure invalide (HH:MM)';return}
+  if(!put(r,i,v)){result.textContent='Enregistrement impossible sur cet appareil';return}
+  if(!v){result.textContent='Aucun retard enregistré';markers();return}
+  var c=evaluate(r,ss,i,v);
+  result.textContent=c?'Écart '+format(c.delta)+(c.credited?' · Pause '+c.credited+' min comptabilisée':'')+' · Total '+format(c.total):'Vérifiez les horaires';
+  markers();
+ }
+ input.addEventListener('change',update);
+ input.addEventListener('blur',update);
+ if(input.value) {var c=evaluate(r,ss,i,input.value);result.textContent=c?'Écart '+format(c.delta)+(c.credited?' · Pause '+c.credited+' min comptabilisée':'')+' · Total '+format(c.total):'Vérifiez les horaires'}
+}
+function attach(r){
+ if(!r||absenceCode(r))return;
+ var ss=serviceTranches(r);
+ document.querySelectorAll('#overlay .segment-card').forEach(function(card,i){
+  if(i>=ss.length||minutes(ss[i].end)===null)return;
+  var parent=card.querySelector('.segment-body');if(!parent||parent.querySelector('.as-real-end'))return;
+  var line=document.createElement('div');line.className='as-real-end';
+  var lab=document.createElement('label');lab.textContent='Fin réelle';
+  var inp=document.createElement('input');inp.type='time';inp.step=60;inp.value=get(r,i);inp.setAttribute('aria-label','Fin réelle tranche '+(i+1));
+  lab.appendChild(inp);line.appendChild(lab);
+  var result=document.createElement('span');result.className='as-real-result';line.appendChild(result);
+  parent.appendChild(line);display(r,ss,i,line);
+ });
+ var note=document.querySelector('#overlay .notearea');
+ if(note&&!document.querySelector('#overlay .as-real-report')){
+  var div=document.createElement('div');div.className='as-real-report';
+  div.innerHTML='<h3>Rapport des heures réelles</h3><div class="as-real-fields"><label>Du<input type="date" class="as-real-from"></label><label>Au<input type="date" class="as-real-to"></label><button type="button" class="as-real-print">Imprimer / PDF</button></div><p class="as-real-help">Les heures réelles sont conservées sur cet appareil. Utilisez « Imprimer » puis « Enregistrer en PDF » pour exporter le rapport.</p>';
+  note.parentNode.insertBefore(div,note);
+  var now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1);
+  div.querySelector('.as-real-from').value=first.getFullYear()+'-'+String(first.getMonth()+1).padStart(2,'0')+'-01';
+  div.querySelector('.as-real-to').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  div.querySelector('.as-real-print').onclick=function(){report(div.querySelector('.as-real-from').value,div.querySelector('.as-real-to').value,r.driver)};
+ }
+}
+function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function report(from,to,driver){
+ if(!from||!to||from>to){alert('Choisissez une période valide.');return}
+ var list=items().filter(x=>x.r.driver===driver&&x.r.date>=from&&x.r.date<=to).sort((a,b)=>a.r.date.localeCompare(b.r.date)||a.i-b.i);
+ var sumDelta=list.reduce((n,x)=>n+x.c.delta,0),sumPause=list.reduce((n,x)=>n+x.c.credited,0),sumTotal=list.reduce((n,x)=>n+x.c.total,0);
+ var w=window.open('','_blank');if(!w){alert('Autorisez les fenêtres pop-up pour imprimer le rapport.');return}
+ var rows=list.map(x=>'<tr><td>'+h(x.r.date)+'</td><td>'+h(x.r.job)+'</td><td>'+(x.i+1)+'</td><td>'+h(x.s.end)+'</td><td>'+h(x.real)+'</td><td>'+format(x.c.delta)+'</td><td>'+(x.c.credited?x.c.credited+' min':'—')+'</td><td>'+format(x.c.total)+'</td></tr>').join('');
+ var html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>AS Calendrier · Heures réelles</title><style>body{font:14px Arial;margin:24px;color:#18304b}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #aebbc8;text-align:left}th{background:#edf3fb}h1{font-size:22px}@media print{button{display:none}}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>AS Calendrier · Rapport des heures réelles</h1><p>Chauffeur : '+h(driver)+' · Du '+h(from)+' au '+h(to)+'</p><table><thead><tr><th>Date</th><th>JT</th><th>Tranche</th><th>Fin prévue</th><th>Fin réelle</th><th>Écart</th><th>Pause comptabilisée</th><th>Total retenu</th></tr></thead><tbody>'+rows+'</tbody></table><p><b>Écarts : '+format(sumDelta)+' · Pauses comptabilisées : '+sumPause+' min · Total retenu : '+format(sumTotal)+'</b></p><p>Si la pause restante est inférieure à 30 min, la pause prévue remplace l’écart de fin dans le total retenu, sans double comptage. Ce relevé personnel ne constitue pas un décompte officiel des heures TL.</p><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>';
+ w.document.open();w.document.write(html);w.document.close();
+}
+var oldDetail=detail;
+detail=function(id){oldDetail(id);var r=records.find(x=>x.id===id);if(r)attach(r)};
+var oldCalendar=renderCalendarGrid;
+renderCalendarGrid=function(){oldCalendar();markers()};
+})();
+</script>
+</body></html>');
  win.document.close();
  win.document.getElementById('printFavPDF').onclick=function(){win.focus();win.print()};
 }
