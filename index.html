@@ -1388,7 +1388,7 @@ function asFavoriteJob(r){
 }
 function asOpenFavorites(){
  if(!sessionToken)return;
- modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. Les J’aime expirent 6 mois après leur ajout.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">⬇ Créer PDF</button></div>');
+ modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. Les J’aime expirent 6 mois après leur ajout.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">⬇ Créer PDF de favoris</button></div>');
  addProfileNavigation('favorites');
  var fav=asFavRead(),items=records.filter(r=>fav.includes(asFavIdentity(r))).sort((a,b)=>a.date.localeCompare(b.date));
  var list=$('asFavEntries');
@@ -1408,7 +1408,7 @@ function asDownloadFavoritesPdf(items){
  if(!items||!items.length){alert('Aucune journée favorite à exporter.');return}
  var button=$('asFavPrintButton');
  if(button){button.disabled=true;button.textContent='Création du PDF…'}
- function done(){if(button){button.disabled=false;button.textContent='⬇ Créer PDF'}}
+ function done(){if(button){button.disabled=false;button.textContent='⬇ Créer PDF de favoris'}}
  function build(){
   try{
    if(!window.jspdf||!window.jspdf.jsPDF)throw Error('Bibliothèque PDF indisponible');
