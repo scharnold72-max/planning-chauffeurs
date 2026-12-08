@@ -1348,17 +1348,39 @@ function absenceDetail(info){
 
 /* Marquage des journées favorites, local au profil et au téléphone. */
 function asFavStorageKey(){return 'as-favoris-jt:'+personalDriver}
-function asFavRead(){
- try{var x=JSON.parse(localStorage.getItem(asFavStorageKey())||'[]');return Array.isArray(x)?x:[]}
- catch(e){return []}
+/* Les J'aime expirent 6 mois après marquage, sans toucher aux données des journées.
+   Les anciens favoris sans date démarrent leur période de 6 mois à la migration. */
+function asFavEntries(){
+ var key=asFavStorageKey(),raw;
+ try{raw=JSON.parse(localStorage.getItem(key)||'null')}catch(e){raw=null}
+ var now=new Date(),data={version:2,entries:{}},changed=false;
+ if(Array.isArray(raw)){
+  raw.forEach(function(id){if(typeof id==='string'&&id)data.entries[id]=now.toISOString()});
+  changed=true;
+ }else if(raw&&typeof raw==='object'&&raw.version===2&&raw.entries&&typeof raw.entries==='object'){
+  Object.keys(raw.entries).forEach(function(id){
+   var date=new Date(raw.entries[id]);
+   if(!id||!Number.isFinite(date.getTime())){changed=true;return}
+   var expiry=new Date(date),day=date.getDate();
+   expiry.setDate(1);expiry.setMonth(expiry.getMonth()+6);
+   var lastDay=new Date(expiry.getFullYear(),expiry.getMonth()+1,0).getDate();
+   expiry.setDate(Math.min(day,lastDay));
+   if(now.getTime()>=expiry.getTime()){changed=true;return}
+   data.entries[id]=date.toISOString();
+  });
+ }else if(raw!==null){changed=true}
+ if(changed){try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}}
+ return data;
 }
+function asFavRead(){return Object.keys(asFavEntries().entries)}
 function asFavIdentity(r){return r.driver+'|'+r.date+'|'+String(r.job||r.service||'')}
 function asIsFavorite(r){return asFavRead().includes(asFavIdentity(r))}
 function asToggleFavorite(r){
- var ids=asFavRead(),id=asFavIdentity(r);
- ids=ids.includes(id)?ids.filter(x=>x!==id):ids.concat([id]);
- localStorage.setItem(asFavStorageKey(),JSON.stringify(ids));
- return ids.includes(id);
+ var data=asFavEntries(),id=asFavIdentity(r);
+ if(Object.prototype.hasOwnProperty.call(data.entries,id))delete data.entries[id];
+ else data.entries[id]=new Date().toISOString();
+ localStorage.setItem(asFavStorageKey(),JSON.stringify(data));
+ return Object.prototype.hasOwnProperty.call(data.entries,id);
 }
 function asFavoriteJob(r){
  var job=String(r.job==null?'':r.job).trim();
@@ -1366,7 +1388,7 @@ function asFavoriteJob(r){
 }
 function asOpenFavorites(){
  if(!sessionToken)return;
- modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">🖨️ PDF de toutes les journées favorites</button></div>');
+ modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. Les J’aime expirent 6 mois après leur ajout.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">🖨️ PDF de toutes les journées favorites</button></div>');
  addProfileNavigation('favorites');
  var fav=asFavRead(),items=records.filter(r=>fav.includes(asFavIdentity(r))).sort((a,b)=>a.date.localeCompare(b.date));
  var list=$('asFavEntries');
