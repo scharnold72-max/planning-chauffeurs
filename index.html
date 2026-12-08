@@ -1305,8 +1305,8 @@ function bringSelectedDayIntoView(){
   window.scrollTo(0,Math.max(0,Math.round(targetTop-occupied-12)));
  });
 }
-function modal(title,html){$('overlay').classList.remove('as-detail-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
-function close(){document.querySelector('.agent-card-photo')?.remove();$('overlay').classList.remove('as-detail-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog')}
+function modal(title,html){$('overlay').classList.remove('as-detail-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
+function close(){document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog')}
 function box(label,val){return '<div class="detailbox"><small>'+esc(label)+'</small><strong>'+esc(val||'—')+'</strong></div>'}
 var agentPhotoSession=null,agentPhotoPromise=null;
 function showAgentCardPhoto(driver){
@@ -1352,34 +1352,78 @@ function asFavStorageKey(){return 'as-favoris-jt:'+personalDriver}
 function asFavEntries(){
  var key=asFavStorageKey(),raw;
  try{raw=JSON.parse(localStorage.getItem(key)||'null')}catch(e){raw=null}
- var now=new Date(),data={version:2,entries:{}},changed=false;
- if(Array.isArray(raw)){
-  raw.forEach(function(id){if(typeof id==='string'&&id)data.entries[id]=now.toISOString()});
-  changed=true;
- }else if(raw&&typeof raw==='object'&&raw.version===2&&raw.entries&&typeof raw.entries==='object'){
-  Object.keys(raw.entries).forEach(function(id){
-   var date=new Date(raw.entries[id]);
+ var now=new Date(),nowISO=now.toISOString(),data={version:3,entries:{}},changed=false;
+ var source=(raw&&raw.entries&&typeof raw.entries==='object'&&!Array.isArray(raw.entries))?raw.entries:null;
+ if(Array.isArray(raw)){source={};raw.forEach(function(id){if(typeof id==='string'&&id)source[id]=nowISO});changed=true}
+ if(source){
+  Object.keys(source).forEach(function(id){
+   var item=source[id],date=new Date(typeof item==='string'?item:item&&item.added);
+   var locked=!!(item&&typeof item==='object'&&item.locked);
    if(!id||!Number.isFinite(date.getTime())){changed=true;return}
    var expiry=new Date(date),day=date.getDate();
    expiry.setDate(1);expiry.setMonth(expiry.getMonth()+6);
    var lastDay=new Date(expiry.getFullYear(),expiry.getMonth()+1,0).getDate();
    expiry.setDate(Math.min(day,lastDay));
-   if(now.getTime()>=expiry.getTime()){changed=true;return}
-   data.entries[id]=date.toISOString();
+   if(!locked&&now.getTime()>=expiry.getTime()){changed=true;return}
+   data.entries[id]={added:date.toISOString(),locked:locked};
   });
- }else if(raw!==null){changed=true}
+ }
+ if(raw&&raw.version!==3)changed=true;
+ var ids=Object.keys(data.entries).sort(function(a,b){return data.entries[a].added.localeCompare(data.entries[b].added)});
+ while(ids.length>30){
+  var remove=ids.find(function(id){return !data.entries[id].locked});
+  if(!remove)break;
+  delete data.entries[remove];ids=ids.filter(function(id){return id!==remove});changed=true;
+ }
  if(changed){try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}}
  return data;
 }
 function asFavRead(){return Object.keys(asFavEntries().entries)}
 function asFavIdentity(r){return r.driver+'|'+r.date+'|'+String(r.job||r.service||'')}
-function asIsFavorite(r){return asFavRead().includes(asFavIdentity(r))}
+function asIsFavorite(r){return !!asFavEntries().entries[asFavIdentity(r)]}
+function asIsProtected(r){var item=asFavEntries().entries[asFavIdentity(r)];return !!(item&&item.locked)}
 function asToggleFavorite(r){
- var data=asFavEntries(),id=asFavIdentity(r);
- if(Object.prototype.hasOwnProperty.call(data.entries,id))delete data.entries[id];
- else data.entries[id]=new Date().toISOString();
+ var data=asFavEntries(),id=asFavIdentity(r),old=data.entries[id];
+ if(old)delete data.entries[id];
+ else{
+  if(Object.keys(data.entries).length>=30){
+   var oldest=Object.keys(data.entries).filter(function(x){return !data.entries[x].locked})
+     .sort(function(a,b){return data.entries[a].added.localeCompare(data.entries[b].added)})[0];
+   if(!oldest)throw Error('Les 30 favoris sont protégés. Déverrouillez une journée pour en ajouter une.');
+   delete data.entries[oldest];
+  }
+  data.entries[id]={added:new Date().toISOString(),locked:false};
+ }
  localStorage.setItem(asFavStorageKey(),JSON.stringify(data));
- return Object.prototype.hasOwnProperty.call(data.entries,id);
+ return !!data.entries[id];
+}
+function asToggleProtected(r){
+ var data=asFavEntries(),id=asFavIdentity(r),entry=data.entries[id];
+ if(!entry)throw Error('Marquez d’abord cette journée avec J’aime.');
+ entry.locked=!entry.locked;
+ localStorage.setItem(asFavStorageKey(),JSON.stringify(data));
+ return entry.locked;
+}
+function asFavoriteHeader(r){
+ document.querySelector('.as-fav-header-actions')?.remove();
+ var wrap=document.createElement('div');
+ wrap.className='as-fav-header-actions';
+ wrap.innerHTML='<button type="button" class="as-fav-head-star" aria-label="J’aime" title="J’aime"></button>'+
+ '<button type="button" class="as-fav-head-lock" aria-label="Protéger" title="Protéger"></button>';
+ $('closeButton').before(wrap);
+ var star=wrap.querySelector('.as-fav-head-star'),lock=wrap.querySelector('.as-fav-head-lock');
+ function refresh(){
+  var liked=asIsFavorite(r),protectedFav=asIsProtected(r);
+  star.textContent=liked?'★✓':'☆';star.setAttribute('aria-pressed',String(liked));
+  star.title=liked?'Retirer J’aime':'J’aime';
+  lock.textContent=protectedFav?'🔒':'🔓';lock.disabled=!liked;
+  lock.setAttribute('aria-pressed',String(protectedFav));
+  lock.title=protectedFav?'Déprotéger la journée':(liked?'Protéger la journée':'Marquez J’aime avant de protéger');
+  lock.setAttribute('aria-label',lock.title);
+ }
+ star.onclick=function(){try{asToggleFavorite(r);refresh()}catch(e){alert(e.message||'Impossible de sauvegarder ce favori.')}};
+ lock.onclick=function(){try{asToggleProtected(r);refresh()}catch(e){alert(e.message||'Impossible de protéger la journée.')}};
+ refresh();
 }
 function asFavoriteJob(r){
  var job=String(r.job==null?'':r.job).trim();
@@ -1387,16 +1431,17 @@ function asFavoriteJob(r){
 }
 function asOpenFavorites(){
  if(!sessionToken)return;
- modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. Les J’aime expirent 6 mois après leur ajout.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">⬇ Créer PDF de favoris</button></div>');
+ modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. 30 favoris maximum. Les J’aime non protégés expirent après 6 mois.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">⬇ Créer PDF de favoris</button></div>');
  addProfileNavigation('favorites');
  var fav=asFavRead(),items=records.filter(r=>fav.includes(asFavIdentity(r))).sort((a,b)=>a.date.localeCompare(b.date));
  var list=$('asFavEntries');
  list.innerHTML=items.length?items.map((r,i)=>
   '<div class="as-fav-item as-fav-one-line"><button type="button" class="as-fav-jt" data-as-fav-view="'+i+'" title="Ouvrir la journée">'+esc(asFavoriteJob(r))+'</button>'+
-  '<div class="as-fav-actions"><button type="button" data-as-fav-pdf="'+i+'" aria-label="Télécharger PDF de la journée">⬇ PDF</button>'+
+  '<div class="as-fav-actions"><button type="button" data-as-fav-lock="'+i+'" aria-label="Protéger la journée">'+(asIsProtected(r)?'🔒':'🔓')+'</button><button type="button" data-as-fav-pdf="'+i+'" aria-label="Télécharger PDF de la journée">⬇ PDF</button>'+
   '<button type="button" data-as-fav-remove="'+i+'" aria-label="Retirer des favoris">✕</button></div></div>'
  ).join(''):'<p>Aucune journée favorite parmi les journées chargées.</p>';
  list.querySelectorAll('[data-as-fav-view]').forEach(el=>el.onclick=()=>detail(items[Number(el.dataset.asFavView)].id));
+ list.querySelectorAll('[data-as-fav-lock]').forEach(el=>el.onclick=()=>{try{asToggleProtected(items[Number(el.dataset.asFavLock)]);asOpenFavorites()}catch(e){alert(e.message)}});
  list.querySelectorAll('[data-as-fav-pdf]').forEach(el=>el.onclick=()=>asDownloadFavoritesPdf([items[Number(el.dataset.asFavPdf)]]));
  list.querySelectorAll('[data-as-fav-remove]').forEach(el=>el.onclick=()=>{asToggleFavorite(items[Number(el.dataset.asFavRemove)]);asOpenFavorites()});
  $('asFavPrintButton').disabled=!items.length;
@@ -1517,7 +1562,7 @@ function asPrintFavorites(items){
  win.document.close();
  win.document.getElementById('printFavPDF').onclick=function(){win.focus();win.print()};
 }
-function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var onlyStatus=!!freeCode;var job=String(r.job??'').trim();var hasJob=/\d/.test(job);modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode)):'<div class="detailgrid">'+box('Début',start+' '+(r.start||''))+box('Fin',end+' '+(r.end||''))+'</div><div class="detailgrid three">'+box('Temps de travail',r.work)+box('Bonif.',r.rr)+box('CHS',r.pay)+'</div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line">'+esc(s.vehicle||s.line||'—')+'</div></div></div></div><div class="segment-body"><div class="segment-times"><span class="segment-place">'+esc(s.from)+'</span> '+esc(s.start)+' – '+esc(s.end)+' <span class="segment-place">'+esc(s.to)+'</span></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea><div class="service-actions" role="group" aria-label="Actions du service"><button type="button" id="asFavoriteButton" aria-pressed="'+asIsFavorite(r)+'">'+(asIsFavorite(r)?'★ J’aime':'☆ J’aime')+'</button><button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button><button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>');document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');showAgentCardPhoto(r.driver);$('asFavoriteButton').onclick=function(){try{var selected=asToggleFavorite(r);this.setAttribute('aria-pressed',String(selected));this.textContent=selected?'★ J’aime':'☆ J’aime'}catch(e){alert('Impossible de sauvegarder ce favori sur cet appareil.')}};pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this;btn.disabled=true;try{await call('saveNote',r.driver,r.date,parsed.legacy.length?parsed.legacy.join('\n')+(String($('noteText').value).trim()?'\n'+NOTE_SEPARATOR+'\n'+$('noteText').value:''):$('noteText').value);$('noteStatus').textContent='Note enregistrée.';await load(false)}catch(e){$('noteStatus').textContent='Erreur : '+e.message}finally{btn.disabled=false}};$('editButton').onclick=function(){editor(id)};$('deleteButton').onclick=function(){remove(id)}}
+function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var onlyStatus=!!freeCode;var job=String(r.job??'').trim();var hasJob=/\d/.test(job);modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode)):'<div class="detailgrid">'+box('Début',start+' '+(r.start||''))+box('Fin',end+' '+(r.end||''))+'</div><div class="detailgrid three">'+box('Temps de travail',r.work)+box('Bonif.',r.rr)+box('CHS',r.pay)+'</div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line">'+esc(s.vehicle||s.line||'—')+'</div></div></div></div><div class="segment-body"><div class="segment-times"><span class="segment-place">'+esc(s.from)+'</span> '+esc(s.start)+' – '+esc(s.end)+' <span class="segment-place">'+esc(s.to)+'</span></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea><div class="service-actions" role="group" aria-label="Actions du service"><button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button><button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>');document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');asFavoriteHeader(r);pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this;btn.disabled=true;try{await call('saveNote',r.driver,r.date,parsed.legacy.length?parsed.legacy.join('\n')+(String($('noteText').value).trim()?'\n'+NOTE_SEPARATOR+'\n'+$('noteText').value:''):$('noteText').value);$('noteStatus').textContent='Note enregistrée.';await load(false)}catch(e){$('noteStatus').textContent='Erreur : '+e.message}finally{btn.disabled=false}};$('editButton').onclick=function(){editor(id)};$('deleteButton').onclick=function(){remove(id)}}
 
 function pdfInit(r){
  var status=$('pdfStatus'),list=$('pdfList'),input=$('pdfInput');
@@ -2402,4 +2447,14 @@ setInterval(update,1200);window.addEventListener('focus',update);document.addEve
 @media(prefers-reduced-motion:reduce){
  #overlay .service-detail-dialog::after{animation:none!important}
 }
+</style><style id="as-favorite-header-controls">
+#overlay .service-detail-dialog .dialoghead{display:flex;align-items:flex-start;gap:7px}
+#overlay .service-detail-dialog #dialogTitle{flex:1 1 auto;min-width:0}
+#overlay .service-detail-dialog .as-fav-header-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+#overlay .service-detail-dialog .as-fav-header-actions button{width:38px;height:42px;min-width:38px;border:1px solid #aebfd4;border-radius:10px;display:grid;place-items:center;padding:0;line-height:1;cursor:pointer;background:#fff;color:#51647d;font-size:25px;font-weight:800}
+#overlay .service-detail-dialog .as-fav-head-star[aria-pressed="true"]{background:#def8e5;color:#138540;border-color:#56ba75}
+#overlay .service-detail-dialog .as-fav-head-lock[aria-pressed="true"]{background:#fff0b9;color:#a55e00;border-color:#dea536}
+#overlay .service-detail-dialog .as-fav-head-lock:disabled{opacity:.42;cursor:not-allowed}
+#overlay .service-detail-dialog .as-fav-header-actions button:focus-visible{outline:3px solid #3080d0;outline-offset:2px}
+@media(max-width:375px){#overlay .service-detail-dialog .as-fav-header-actions{gap:3px}#overlay .service-detail-dialog .as-fav-header-actions button{width:34px;min-width:34px;height:38px;font-size:22px}#overlay .service-detail-dialog #closeButton{width:38px;min-width:38px;height:38px}}
 </style></body></html>
