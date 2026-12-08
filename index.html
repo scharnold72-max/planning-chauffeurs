@@ -1780,7 +1780,7 @@ async function bonifications(){
  var amount=0,countPaid=0,countMissing=0,totalWork=0,totalBonus=0,missingWork=0,missingBonus=0;
  var body=rows.map(r=>{
    var value=chf(r.pay),work=duration(r.work),bonus=duration(r.rr);
-   var prime=night(r),sunday=(fromKey(r.date).getDay()===0||attHoliday(r.date))?(work===null?null:work*7/60):0;
+   var prime=night(r),sunday=(fromKey(r.date).getDay()===0||attHoliday(r.date))?(work===null?null:Math.ceil(work/30)*3.5):0;
    if(prime===null)missingNight++;else totalNight+=prime;
    if(sunday===null)missingSunday++;else totalSunday+=sunday;
    if(work===null)missingWork++;else totalWork+=work;
