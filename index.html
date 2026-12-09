@@ -2076,7 +2076,7 @@ function setPlanningMode(mode,agent){
 }
 async function paintAccounts(){ /* Aucun nom de conducteur affiché avant connexion. */ }
 
-function showLogin(){document.body.classList.remove('as-session-resuming');setASMode(false);sessionToken='';personalDriver='';personalItems=[];records=[];loaded=false;localStorage.removeItem(SESSION_TOKEN);localStorage.removeItem(SESSION_DRIVER);localStorage.removeItem(CACHE_KEY);choixEvents=[];personalVisible=false;$('planningHeader').classList.add('hidden');$('planningMain').classList.add('hidden');$('demoLogin').classList.remove('hidden');paintAccounts();$('demoLoginForm').reset()}
+function showLogin(){if(personalDriver){localStorage.removeItem(CACHE_KEY+':'+personalDriver);localStorage.removeItem('as-offline-profile:'+personalDriver);}document.body.classList.remove('as-session-resuming');setASMode(false);sessionToken='';personalDriver='';personalItems=[];records=[];loaded=false;localStorage.removeItem(SESSION_TOKEN);localStorage.removeItem(SESSION_DRIVER);localStorage.removeItem(CACHE_KEY);choixEvents=[];personalVisible=false;$('planningHeader').classList.add('hidden');$('planningMain').classList.add('hidden');$('demoLogin').classList.remove('hidden');paintAccounts();$('demoLoginForm').reset()}
 
 /* AS Calendrier: synchronisation privée, file d'attente locale par compte. */
 const asSyncPrefix='as-calendrier-fin-reelle-v1:';
@@ -2128,11 +2128,11 @@ async function asSyncRun(){
  }catch(e){console.warn('Synchronisation AS Calendrier en attente',e)}
  finally{asSyncBusy=false}
 }
-window.addEventListener('online',asSyncRun);
+window.addEventListener('online',asSyncRun);window.addEventListener('online',()=>{if(sessionToken)refreshServices(false)});
 window.addEventListener('focus',asSyncRun);
 setInterval(asSyncRun,30000);
 
-async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;const profile=await call('getAccess');displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));personalItems=[];call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');document.body.classList.remove('as-session-resuming');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool(),asSyncRun()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
+async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;let profile;try{profile=await call('getAccess');localStorage.setItem('as-offline-profile:'+driver,JSON.stringify({token,time:Date.now(),profile}));}catch(e){if(!/Connexion Cloudflare impossible|HTTP (502|503|504)|Erreur de connexion à Apps Script/i.test(e.message))throw e;let cached;try{cached=JSON.parse(localStorage.getItem('as-offline-profile:'+driver)||'null')}catch(_){}if(!cached||cached.token!==token||Date.now()-cached.time>86400000||Number(token.split('.')[1])<=Date.now()||!restoreCachedServices())throw e;profile={...cached.profile,people:[driver]};}displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));personalItems=[];call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');document.body.classList.remove('as-session-resuming');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool(),asSyncRun()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
 
 function showASMailFolder(folder){
  var titles={inbox:'Boîte de réception',sent:'Envoyés',drafts:'Brouillons',favorites:'Favoris',archives:'Archives',spam:'Indésirables',trash:'Corbeille',settings:'Paramètres Mail'};
@@ -2395,14 +2395,14 @@ var tx=0,ty=0;$('swipeArea').addEventListener('touchstart',function(e){tx=e.touc
 
 // Cache local des derniers services : affichage immediat, puis verification serveur.
 function restoreCachedServices(){
- try{var raw=localStorage.getItem(CACHE_KEY);if(!raw)return false;
+ try{var raw=localStorage.getItem(CACHE_KEY+':'+personalDriver);if(!raw)return false;
   var cached=JSON.parse(raw);
-  if(!cached||!Array.isArray(cached.records)||!Number.isFinite(cached.time)||Date.now()-cached.time>12*60*60*1000)return false;
-  records=cached.records;loaded=true;lastSync=cached.time;return true;
+  if(!cached||!Array.isArray(cached.records)||!Number.isFinite(cached.time)||Date.now()-cached.time>24*60*60*1000)return false;
+  records=cached.records.filter(r=>r.driver===personalDriver);loaded=true;lastSync=cached.time;return true;
  }catch(e){return false}
 }
 function saveCachedServices(data){
- try{localStorage.setItem(CACHE_KEY,JSON.stringify({time:Date.now(),records:data}))}catch(e){}
+ try{localStorage.setItem(CACHE_KEY+':'+personalDriver,JSON.stringify({time:Date.now(),records:data.filter(r=>r.driver===personalDriver)}))}catch(e){}
 }
 function refreshServices(show){
  if(loadingPromise)return loadingPromise;
@@ -2421,8 +2421,8 @@ function refreshServices(show){
    choixEvents=choixEvents.filter(event=>PEOPLE.includes(event.driver));
    if(!planningChoices().some(([mode])=>mode===planningMode))setPlanningMode('individual');
    else applyAccount();
-   records=x.filter(record=>PEOPLE.includes(record.driver));loaded=true;lastSync=Date.now();clearNotice();render();
-  }catch(e){loaded=true;notice('Erreur de synchronisation : '+e.message);render()}
+   records=x.filter(record=>PEOPLE.includes(record.driver));saveCachedServices(records);loaded=true;lastSync=Date.now();clearNotice();render();
+  }catch(e){loaded=true;notice('Hors connexion ou synchronisation indisponible · '+e.message);render()}
   finally{loadingPromise=null}
  })();
  return loadingPromise;
