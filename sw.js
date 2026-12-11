@@ -1,29 +1,5 @@
-const CACHE = 'planning-grillos-v5';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await cache.addAll(FILES.map(path => new Request(new URL(path, self.registration.scope), {cache: 'reload'})));
-    await self.skipWaiting();
-  })());
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('planning-grillos-') && key !== CACHE).map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
-});
-
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
-  event.respondWith(fetch(request, request.mode === 'navigate' ? {cache: 'reload'} : {}).catch(async error => {
-    const cache = await caches.open(CACHE);
-    const fallback = await cache.match(request) || (request.mode === 'navigate' && await cache.match('./index.html'));
-    if (!fallback) throw error;
-    return fallback;
-  }));
-});
+const CACHE='planning-grillos-v6';
+const FILES=['./','./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})));await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith('planning-grillos-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||!r.url.startsWith(self.registration.scope))return;const u=new URL(r.url);const allowed=FILES.some(p=>new URL(p,self.registration.scope).pathname===u.pathname);if(!allowed&&r.mode!=='navigate')return;e.respondWith((async()=>{const c=await caches.open(CACHE);try{const res=await fetch(r,{cache:'no-cache'});if(res.ok&&allowed)await c.put(r,res.clone());if(res.status>=500)throw Error('server');return res}catch(err){const cached=await c.match(r,{ignoreSearch:true})||(r.mode==='navigate'&&await c.match('./index.html'));if(cached)return cached;throw err}})())});
