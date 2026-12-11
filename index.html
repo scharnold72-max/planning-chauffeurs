@@ -2961,4 +2961,13 @@ html.as-mail-mode #asMailMain{max-width:1500px!important;width:100%!important;ma
 #asMailComposePanel.hidden{display:none!important}#asMailComposePanel{position:fixed!important;inset:0!important;z-index:10010!important;background:#0008;display:grid;place-items:center;padding:14px;overflow:auto;box-sizing:border-box}
 #asMailComposePanel .as-compose-card{width:min(680px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:var(--panel,#202a3e);color:inherit;border:1px solid #8197b055;border-radius:15px;padding:18px;box-sizing:border-box;box-shadow:0 16px 60px #0006}
 #asMailComposePanel .as-compose-heading{display:flex;align-items:center;justify-content:space-between}#asMailComposePanel h3{font-size:18px;margin:0}#asMailComposePanel label{font-size:13px;margin:8px 0}#asMailComposePanel input,#asMailComposePanel select,#asMailComposePanel textarea{font-size:14px;padding:8px;width:100%;box-sizing:border-box}#asMailComposePanel .as-compose-copy{display:grid;grid-template-columns:1fr 1fr;gap:10px}#asMailComposePanel .as-compose-actions{display:flex;justify-content:flex-end;gap:8px}#asMailSend{background:#286bc3!important;color:#fff!important}#asMailSendStatus{font-size:12px}
+</style><style id="as-mail-theme-contrast">
+html #asMailMain{--as-mail-surface:#ffffff;--as-mail-ink:#172b45;--as-mail-line:#d8e1ed;--as-mail-selected:#e0edff}
+html[data-theme="dark"] #asMailMain{--as-mail-surface:#1e293b;--as-mail-ink:#e5edf8;--as-mail-line:#3b4b63;--as-mail-selected:#304b70}
+html #asMailMain #asMailFolderMenu,html #asMailMain #asMailComposePanel .as-compose-card{background:var(--as-mail-surface)!important;color:var(--as-mail-ink)!important;border-color:var(--as-mail-line)!important}
+html #asMailMain #asMailFolderMenu .as-mail-folder,html #asMailMain #asMailDrawerClose,html #asMailMain #asMailFolderMenu .as-mail-drawer-title{color:var(--as-mail-ink)!important}
+html #asMailMain #asMailFolderMenu .as-mail-folder.active{background:var(--as-mail-selected)!important}
+html #asMailMain #asMailFolderMenu svg{stroke:currentColor}
+@media(min-width:760px){html #asMailMain #asMailFolderMenu{background:transparent!important}}
+@media(max-width:759px){html #asMailMain #asMailFolderMenu{width:min(76vw,230px)!important;padding:12px 9px!important}html #asMailMain #asMailFolderMenu .as-mail-folder{min-height:38px!important;font-size:13px!important}html #asMailMain #asMailFolderMenu .as-mail-drawer-title{font-size:16px!important}html #planningHeader .as-mail-filter-header{min-width:25px!important;width:29px!important;padding:3px!important}html #planningHeader .as-mail-filter-header svg{width:19px;height:19px}html #asMailComposePanel .as-compose-card{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px)}}
 </style></body></html>
