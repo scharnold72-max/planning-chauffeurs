@@ -1823,11 +1823,9 @@ function dayBalance(){
  }
  var non=Object.keys(TL_DAY_CODES).reduce((n,c)=>n+groups[c].length,0),total=groups.WORK.length+non+groups.UNKNOWN.length+groups.CONFLICT.length;
  var labels={WORK:'Jours avec service',UNKNOWN:'Sans information',CONFLICT:'À vérifier'};
- var summary='Services : '+groups.WORK.length+' · Codes sans service : '+non+' · Sans information : '+groups.UNKNOWN.length+' · À vérifier : '+groups.CONFLICT.length+' · Total : '+total;
- var body=Object.keys(groups).map(c=>'<tr><td>'+h(TL_DAY_CODES[c]?c:'—')+'</td><td>'+h(labels[c]||TL_DAY_CODES[c].label)+'</td><td>'+groups[c].length+'</td></tr>').join('');
- var details=Object.keys(groups).flatMap(c=>groups[c].map(k=>({k,c}))).sort((a,b)=>a.k.localeCompare(b.k)).map(x=>'<tr><td>'+h(european(x.k))+'</td><td>'+h(labels[x.c]||x.c+' — '+TL_DAY_CODES[x.c].label)+'</td><td>1</td></tr>').join('');
- $('asBalanceStatus').textContent=summary;
- printPage('AS Calendrier · Bilan des journées',driver+' · Du '+european(from)+' au '+european(to),['Code / Date','Catégorie','Jours'],body+'<tr><td colspan="2"><strong>Total</strong></td><td>'+total+'</td></tr><tr><td colspan="3"><strong>Détail des journées</strong></td></tr>'+details,'',summary+' · Données du planning : les services futurs ne sont pas des jours effectivement travaillés.');
+ var body=Object.keys(groups).filter(c=>groups[c].length>0).map(c=>'<tr><td>'+h(TL_DAY_CODES[c]?c:'—')+'</td><td>'+h(labels[c]||TL_DAY_CODES[c].label)+'</td><td>'+groups[c].length+'</td></tr>').join('');
+ $('asBalanceStatus').textContent='Total : '+total+' jours';
+ printPage('AS Calendrier · Bilan des journées',driver+' · Du '+european(from)+' au '+european(to),['Code','Catégorie','Jours'],body,'<tr><td colspan="2">Total</td><td>'+total+'</td></tr>','');
 }
 function open(){
  if(!sessionToken)return;
