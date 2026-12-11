@@ -2236,14 +2236,14 @@ async function asMailLoad(folder,root,generation){
 
 function asMailNavKey(){return 'as-mail-nav:'+personalDriver}
 function asMailNavMode(){try{return localStorage.getItem(asMailNavKey()+':mode')||'remember'}catch(e){return 'remember'}}
-function asMailNavSet(open,save){var desktop=innerWidth>=760;var main=$('asMailMain');main.classList.toggle('as-nav-open',open);$('asMailFolderMenu').classList.toggle('hidden',!desktop&&!open);$('asMailDrawerBackdrop').classList.toggle('hidden',desktop||!open);$('asMailMenuToggle').setAttribute('aria-expanded',String(open));if(save&&desktop)try{localStorage.setItem(asMailNavKey()+':open',open?'1':'0');if(asMailNavMode()!=='remember')localStorage.setItem(asMailNavKey()+':mode',open?'open':'closed')}catch(e){}}
-function asMailNavRestore(){var mode=asMailNavMode(),open=true;try{open=mode==='open'||(mode==='remember'&&localStorage.getItem(asMailNavKey()+':open')!=='0')}catch(e){}asMailNavSet(innerWidth>=760&&open,false)}
+function asMailNavSet(open,save){var main=$('asMailMain');main.classList.toggle('as-nav-open',open);$('asMailFolderMenu').classList.remove('hidden');$('asMailDrawerBackdrop').classList.add('hidden');$('asMailMenuToggle').setAttribute('aria-expanded',String(open));if(save)try{localStorage.setItem(asMailNavKey()+':open',open?'1':'0');if(asMailNavMode()!=='remember')localStorage.setItem(asMailNavKey()+':mode',open?'open':'closed')}catch(e){}}
+function asMailNavRestore(){var mode=asMailNavMode(),open=true;try{open=mode==='open'||(mode==='remember'&&localStorage.getItem(asMailNavKey()+':open')!=='0')}catch(e){}asMailNavSet(open,false)}
 function showASMailFolder(folder){['all','gmail','outlook'].forEach(p=>{var el=$('asMailHeader'+p);if(el){el.classList.toggle('as-mail-active',p===asMailFilter);el.setAttribute('aria-pressed',String(p===asMailFilter))}});
  asMailEnsure();asMailFolder=folder;var generation=++asMailGeneration;
  var titles={inbox:'Boîte de réception',sent:'Envoyés',drafts:'Brouillons',favorites:'Favoris',archives:'Archives',spam:'Indésirables',trash:'Corbeille',settings:'Paramètres Mail'};
  $('asMailFolderTitle').textContent=titles[folder]||titles.inbox;
  document.querySelectorAll('#asMailMain [data-mail-folder], .mail-header-only[data-mail-folder]').forEach(function(btn){var selected=btn.dataset.mailFolder===folder;btn.classList.toggle('active',selected);btn.setAttribute('aria-pressed',String(selected))});
- $('asMailComposePanel').classList.add('hidden');if(innerWidth<760)asMailNavSet(false,false);
+ $('asMailComposePanel').classList.add('hidden');
  var root=$('asMailFolderContent');root.replaceChildren();if(folder==='settings')asMailSettings(root);else void asMailLoad(folder,root,generation);
 }
 
@@ -2970,4 +2970,40 @@ html #asMailMain #asMailFolderMenu .as-mail-folder.active{background:var(--as-ma
 html #asMailMain #asMailFolderMenu svg{stroke:currentColor}
 @media(min-width:760px){html #asMailMain #asMailFolderMenu{background:transparent!important}}
 @media(max-width:759px){html #asMailMain #asMailFolderMenu{width:min(76vw,230px)!important;padding:12px 9px!important}html #asMailMain #asMailFolderMenu .as-mail-folder{min-height:38px!important;font-size:13px!important}html #asMailMain #asMailFolderMenu .as-mail-drawer-title{font-size:16px!important}html #planningHeader .as-mail-filter-header{min-width:25px!important;width:29px!important;padding:3px!important}html #planningHeader .as-mail-filter-header svg{width:19px;height:19px}html #asMailComposePanel .as-compose-card{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px)}}
+</style><style id="as-mail-mobile-columns-v11">
+@media(max-width:759px){
+html.as-mail-mode #asMailMain{padding:5px!important;width:100%!important;max-width:100%!important}
+html #asMailMain .as-mail-panel{display:grid!important;grid-template-columns:38px minmax(0,1fr)!important;gap:0!important;align-items:start;min-height:calc(100vh - 90px)}
+html #asMailMain.as-nav-open .as-mail-panel{grid-template-columns:clamp(108px,33vw,152px) minmax(0,1fr)!important}
+html #asMailMain #asMailFolderMenu{display:flex!important;position:sticky!important;top:4px!important;left:auto!important;bottom:auto!important;right:auto!important;z-index:2!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;align-self:start;box-sizing:border-box;transform:none!important;box-shadow:none!important;border:0!important;border-right:1px solid var(--as-mail-line)!important;border-radius:0!important;padding:6px 3px!important;margin:0!important;gap:3px!important;overflow:hidden!important;background:transparent!important}
+html #asMailMain #asMailDrawerBackdrop{display:none!important;pointer-events:none!important}
+html #asMailMain #asMailFolderMenu .as-mail-drawer-title{font-size:12px!important;font-weight:600!important;min-height:29px!important;margin:0 0 3px!important;padding:3px!important;gap:2px!important}
+html #asMailMain #asMailDrawerClose{width:22px!important;min-width:22px!important;height:25px!important;padding:0!important;font-size:15px!important}
+html #asMailMain #asMailFolderMenu .as-mail-folder{width:100%!important;min-height:33px!important;height:33px!important;box-sizing:border-box;padding:4px!important;gap:5px!important;border-radius:6px!important;font-size:10px!important;font-weight:500!important;line-height:1.1!important}
+html #asMailMain #asMailFolderMenu .as-mail-folder svg{width:15px!important;height:15px!important;flex:0 0 15px!important}
+html #asMailMain #asMailFolderMenu .as-mail-folder span{white-space:normal!important;min-width:0!important;text-align:left}
+html #asMailMain:not(.as-nav-open) #asMailFolderMenu .as-mail-folder span,html #asMailMain:not(.as-nav-open) .as-mail-nav-title,html #asMailMain:not(.as-nav-open) #asMailDrawerClose{display:none!important}
+html #asMailMain:not(.as-nav-open) #asMailFolderMenu .as-mail-folder{justify-content:center!important}
+html #asMailMain .as-mail-content{min-width:0!important;width:100%!important;padding:6px!important;box-sizing:border-box}
+html #asMailMain .as-mail-folder-heading{gap:5px!important;margin:0 0 4px!important;min-width:0}
+html #asMailMain .as-mail-folder-heading h2{font-size:13px!important;line-height:1.2!important;overflow-wrap:anywhere}
+html #asMailMain #asMailMenuToggle{min-width:26px!important;width:26px!important;height:28px!important;font-size:14px!important;padding:0!important;flex:0 0 26px}
+html #asMailMain #asMailFolderContent .as-mail-row{grid-template-columns:14px minmax(0,1fr) 40px!important;min-height:55px!important;padding:5px 1px!important;gap:3px!important;box-sizing:border-box}
+html #asMailMain #asMailFolderContent .as-mail-row-actions{width:40px!important;gap:0!important}
+html #asMailMain #asMailFolderContent .as-mail-row-actions button{min-width:20px!important;width:20px!important;padding:2px!important}
+html #asMailMain #asMailFolderContent .as-mail-row-actions svg{width:14px!important;height:14px!important}
+html #asMailMain #asMailFolderContent input[type=checkbox]{width:13px!important;height:13px!important;min-width:13px!important;max-width:13px!important}
+html #asMailMain #asMailFolderContent .as-mail-message-top{grid-template-columns:auto minmax(0,1fr)!important;gap:2px 4px!important}
+html #asMailMain #asMailFolderContent .as-mail-message-top time{grid-column:1/-1;font-size:9px!important;margin-left:0!important}
+html #asMailMain #asMailFolderContent .as-mail-from{font-size:10px!important}
+html #asMailMain #asMailFolderContent .as-mail-subject{font-size:11px!important}
+html #asMailMain #asMailFolderContent .as-mail-snippet{font-size:10px!important}
+html #asMailMain #asMailFolderContent .as-mail-provider{font-size:8px!important;padding:1px 3px!important}
+html #asMailMain #asMailFolderContent .as-mail-bulk{gap:3px!important;min-height:28px!important}
+html #asMailMain #asMailFolderContent .as-mail-bulk button{min-width:22px!important;padding:2px!important}
+html #asMailMain #asMailFolderContent .as-mail-bulk small{font-size:10px!important}
+html #asMailMain #asMailFolderContent .as-mail-context{max-width:calc(100vw - 24px);min-width:140px}
+html #asMailMain #asMailFolderContent .as-mail-reader{padding:7px!important;overflow-wrap:anywhere}
+html #asMailMain #asMailFolderContent select,html #asMailMain #asMailFolderContent button{max-width:100%;overflow-wrap:anywhere}
+}
 </style></body></html>
