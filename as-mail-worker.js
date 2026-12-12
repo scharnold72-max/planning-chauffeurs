@@ -32,9 +32,20 @@ async function identity(body){const owner=await actor(body.session);if(typeof bo
 function provider(p){if(!Object.hasOwn(P,p))throw new Fault("Fournisseur inconnu.");return P[p]}
 function aad(i,p){return JSON.stringify([i.owner,i.device,p])}
 function redirect(c){return BASE+"/oauth/"+c.slug+"/callback"}
+function safeProviderError(t){
+ const allowed=["invalid_client","invalid_grant","invalid_scope","unauthorized_client","access_denied","interaction_required","consent_required","temporarily_unavailable","invalid_request","server_error"];
+ const code=Array.isArray(t?.error_codes)&&/^\d{3,9}$/.test(String(t.error_codes[0]))?"AADSTS"+t.error_codes[0]:String(t?.error_description||"").match(/\bAADSTS\d{3,9}\b/)?.[0];
+ const type=allowed.includes(t?.error)?t.error:"provider_error";
+ return code?type+"_"+code:type;
+}
+function safeFlowMessage(code){
+ if(code.includes("AADSTS7000215")||code.includes("AADSTS7000222")||code.includes("invalid_client"))return "Secret client refusé ou expiré ("+code+"). Vérifiez la Valeur dans Cloudflare.";
+ if(code.includes("AADSTS65001")||code.includes("consent_required")||code.includes("access_denied"))return "Autorisation non accordée ("+code+").";
+ return "Connexion AS Mail : "+code;
+}
 async function exchange(env,c,params){if(!env[c.secret])throw new Fault("Fournisseur non configuré.",503);
  const r=await fetch(c.token,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:c.id,client_secret:env[c.secret],...params}),redirect:"error"});
- const t=await r.json();if(!r.ok||!t.access_token)throw new Fault(t.error==="invalid_grant"?"Autorisation expirée ou révoquée.":"Connexion fournisseur indisponible.",t.error==="invalid_grant"?409:502);
+ const t=await r.json();if(!r.ok||!t.access_token){const e=new Fault(safeFlowMessage(safeProviderError(t)),t.error==="invalid_grant"?409:502);e.flowCode="token_"+safeProviderError(t);throw e}
  if(!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0)throw new Fault("Réponse fournisseur invalide.",502);return t
 }
 function resultPage(ok,p){return new Response("<!doctype html><html lang='fr'><meta charset='utf-8'><title>AS Mail</title><p>"+(ok?"Compte connecté. Revenez à AS Mail.":"Connexion non terminée. Revenez à AS Mail et réessayez.")+"</p></html>",{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff",...(p?{"Set-Cookie":"__Host-asmail_"+p+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0"}:{})}})}
@@ -64,21 +75,21 @@ async function callback(req,env,p){
  if(!row)return resultPage(false,p);
  const claimed=await env.DB.prepare("UPDATE mail_flows SET status='processing' WHERE state=? AND status='launched' AND expires>?").bind(state,Date.now()).run();
  if(claimed.meta.changes!==1)return resultPage(false);
- try{
-  if(params.get("error")||!params.get("code"))throw new Fault("Autorisation refusée.");
-  const verifier=await open(env,row.verifier,state);
-  const t=await exchange(env,c,{grant_type:"authorization_code",code:params.get("code"),redirect_uri:redirect(c),code_verifier:verifier});
-  if(!t.refresh_token)throw new Fault("Autorisation durable non accordée.");
-  const prof=await fetch(c.profile,{headers:{Authorization:"Bearer "+t.access_token},redirect:"error"});
+ let stage="consent";try{
+  if(params.get("error")||!params.get("code")){const e=new Fault("Autorisation refusée.");e.flowCode="consent_"+safeProviderError({error:params.get("error"),error_description:params.get("error_description")});throw e}
+  stage="pkce";const verifier=await open(env,row.verifier,state);
+  stage="token";const t=await exchange(env,c,{grant_type:"authorization_code",code:params.get("code"),redirect_uri:redirect(c),code_verifier:verifier});
+  stage="refresh_token";if(!t.refresh_token)throw new Fault("Autorisation durable non accordée.");
+  stage="profile";const prof=await fetch(c.profile,{headers:{Authorization:"Bearer "+t.access_token},redirect:"error"});
   const data=await prof.json(),email=p==="gmail"?data.emailAddress:data.mail||data.userPrincipalName;
-  if(!prof.ok||typeof email!=="string"||!email)throw new Fault("Compte non identifié.");
-  const secret=await seal(env,{refresh:t.refresh_token,access:t.access_token,email},aad(row,p));
-  const results=await env.DB.batch([
+  if(!prof.ok||typeof email!=="string"||!email){const e=new Fault("Compte non identifié.");e.flowCode="profile_http_"+prof.status;throw e}
+  stage="encryption";const secret=await seal(env,{refresh:t.refresh_token,access:t.access_token,email},aad(row,p));
+  stage="database";const results=await env.DB.batch([
    env.DB.prepare("INSERT INTO mail_accounts (owner,device,provider,secret,expires,version,lease) SELECT owner,device,provider,?,?,?,0 FROM mail_flows WHERE state=? AND status='processing' AND expires>? ON CONFLICT(owner,device,provider) DO UPDATE SET secret=excluded.secret,expires=excluded.expires,version=excluded.version,lease=0").bind(secret,Date.now()+Number(t.expires_in)*1000,random(),state,Date.now()),
    env.DB.prepare("UPDATE mail_flows SET status='done',verifier='' WHERE state=? AND status='processing' AND expires>?").bind(state,Date.now())
   ]);
   return resultPage(results[0].meta.changes===1,p)
- }catch{await env.DB.prepare("UPDATE mail_flows SET status='failed',verifier='' WHERE state=? AND status='processing'").bind(state).run();return resultPage(false,p)}
+ }catch(e){const candidate=e?.flowCode||stage;const reason=/^[a-zA-Z0-9_]{1,100}$/.test(candidate)?candidate:"internal";await env.DB.prepare("UPDATE mail_flows SET status=?,verifier='' WHERE state=? AND status='processing'").bind("failed:"+reason,state).run();return resultPage(false,p)}
 }
 async function token(env,i,p){
  const c=provider(p),args=[i.owner,i.device,p],db=env.DB;
@@ -103,7 +114,7 @@ async function token(env,i,p){
 export default {async fetch(req,env){
  const path=new URL(req.url).pathname;
  try{
-  if(path==="/health"&&req.method==="GET"){await key(env);await schema(env);return json({ok:true,version:1,revision:2,google:!!env.GOOGLE_CLIENT_SECRET,microsoft:!!env.MICROSOFT_CLIENT_SECRET})}
+  if(path==="/health"&&req.method==="GET"){await key(env);await schema(env);return json({ok:true,version:1,revision:3,google:!!env.GOOGLE_CLIENT_SECRET,microsoft:!!env.MICROSOFT_CLIENT_SECRET})}
   const cb=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/callback");
   if(cb&&req.method==="GET")return await callback(req,env,cb);
   const lp=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/launch");if(lp&&req.method==="GET")return await launch(req,env,lp);
@@ -117,7 +128,7 @@ export default {async fetch(req,env){
   if(path==="/start")return json({ok:true,...await start(env,i,p)});
   if(path==="/status"){const q=await env.DB.prepare("SELECT provider FROM mail_accounts WHERE owner=? AND device=?").bind(i.owner,i.device).all();return json({ok:true,providers:q.results.map(x=>x.provider)})}
   provider(p);
-  if(path==="/flow"){const row=await env.DB.prepare("SELECT status FROM mail_flows WHERE state=? AND owner=? AND device=? AND provider=? AND expires>?").bind(String(body.state||""),i.owner,i.device,p,Date.now()).first();return json({ok:true,status:row?.status||"expired"})}
+  if(path==="/flow"){const row=await env.DB.prepare("SELECT status FROM mail_flows WHERE state=? AND owner=? AND device=? AND provider=? AND expires>?").bind(String(body.state||""),i.owner,i.device,p,Date.now()).first();if(row?.status?.startsWith("failed:"))throw new Fault(safeFlowMessage(row.status.slice(7)),409);return json({ok:true,status:row?.status||"expired"})}
   if(path==="/token")return json({ok:true,...await token(env,i,p)});
   await env.DB.batch([env.DB.prepare("DELETE FROM mail_flows WHERE owner=? AND device=? AND provider=?").bind(i.owner,i.device,p),env.DB.prepare("DELETE FROM mail_accounts WHERE owner=? AND device=? AND provider=?").bind(i.owner,i.device,p)]);
   return json({ok:true})
