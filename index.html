@@ -3033,22 +3033,36 @@ html #asMailMain #asMailFolderContent .as-mail-reader{padding:7px!important;over
 html #asMailMain #asMailFolderContent select,html #asMailMain #asMailFolderContent button{max-width:100%;overflow-wrap:anywhere}
 }
 </style><style id="as-flat-agenda-style">
-/* Une seule surface par date. L'en-tête, les couleurs et le contenu restent inchangés. */
-#planningMain #agenda .agenda-day{box-shadow:none}
+/* Les fiches de l'agenda gardent le thème clair dans les deux modes. */
+#planningMain #agenda .agenda-day{
+ background:#fff!important;color:#172b45!important;border-color:#aebed0!important;box-shadow:none!important;
+}
 #planningMain #agenda .agenda-day > .service{
- background:transparent!important;
- border:0!important;
- border-radius:0!important;
- box-shadow:none!important;
- margin:0;
- padding:10px 10px;
+ background:transparent!important;color:#172b45!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ margin:0;padding:10px 10px;
 }
 #planningMain #agenda .agenda-day > .service + .service{
- border-top:1px solid #dce3ed!important;
+ border-top:1px solid #879db5!important;
 }
-html[data-theme="dark"] #planningMain #agenda .agenda-day > .service + .service{
- border-top-color:#40516b!important;
+#planningMain #agenda .agenda-day > .service .service-text{color:#172b45!important}
+#planningMain #agenda .agenda-day .muted{color:#52657e!important}
+#planningMain #agenda .agenda-day .date-title{
+ background:linear-gradient(115deg,#dceaff 0%,#b8d5ff 100%)!important;
+ border-color:#accbf6!important;color:#123a73!important;
+ box-shadow:inset 0 1px rgba(255,255,255,.8),0 3px 9px rgba(29,83,165,.13)!important;
 }
+#planningMain #agenda .agenda-day .date-title .day-title-icon{color:#1550a0!important}
+#planningMain #agenda .agenda-day .date-title.sat-tone{background:linear-gradient(115deg,#e0f5df,#b8e5be)!important;color:#175435!important;border-color:#a7d6af!important}
+#planningMain #agenda .agenda-day .date-title.sun-tone{background:linear-gradient(115deg,#ffe7e9,#f8c5ce)!important;color:#7f2740!important;border-color:#efb7c1!important}
+#planningMain #agenda .agenda-day .date-title.holiday-tone{background:linear-gradient(115deg,#fff3bf,#ffdb7a)!important;color:#76520b!important;border-color:#e9c76f!important}
+#planningMain #agenda .agenda-day .date-title.school-tone{background:linear-gradient(115deg,#f0f3f8,#dce3ec)!important;color:#344966!important;border-color:#cbd5e2!important}
+#planningMain #agenda .agenda-day .date-title.sat-tone .day-title-icon{color:#26764c!important}
+#planningMain #agenda .agenda-day .date-title.sun-tone .day-title-icon{color:#9a3a54!important}
+#planningMain #agenda .agenda-day .date-title.holiday-tone .day-title-icon{color:#9b6b17!important}
+#planningMain #agenda .agenda-day .date-title.school-tone .day-title-icon{color:#55677f!important}
+#planningMain #agenda .agenda-day .date-title .muted{color:inherit!important}
+#planningMain #agenda .agenda-day .personal-entry{background:#fff7d6!important;color:#172b45!important}
 @media(hover:hover){#planningMain #agenda .agenda-day > .service:hover{background:#2878d008!important}}
 #planningMain #agenda .agenda-day > .service:active{background:#2878d012!important}
 </style></body></html>
