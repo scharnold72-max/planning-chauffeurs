@@ -1,5 +1,5 @@
 // AS Mail API v1 — separate Cloudflare Worker
-const ORIGIN="https://scharnold72-max.github.io",BASE="https://as-mail-api.scharnold72.workers.dev",CAL="https://planning-grillos-api.scharnold72.workers.dev";
+const ORIGIN="https://scharnold72-max.github.io",BASE="https://as-mail-api.scharnold72.workers.dev",CAL="https://script.google.com/macros/s/AKfycbwMC2nb93WgV-oKkQ5JO105-VTJmkrq1QGOE5rF0oqfhGIChzcFAtpTUcDXnCOqyfN7Cg/exec";
 const P={
  gmail:{slug:"google",id:"857074526787-f46bl3uktip6uj1a9se0pn6voirqhlou.apps.googleusercontent.com",secret:"GOOGLE_CLIENT_SECRET",auth:"https://accounts.google.com/o/oauth2/v2/auth",token:"https://oauth2.googleapis.com/token",scope:"https://www.googleapis.com/auth/gmail.modify",profile:"https://gmail.googleapis.com/gmail/v1/users/me/profile"},
  outlook:{slug:"microsoft",id:"d6ff9154-8666-4a13-bd62-4116239e11ce",secret:"MICROSOFT_CLIENT_SECRET",auth:"https://login.microsoftonline.com/common/oauth2/v2.0/authorize",token:"https://login.microsoftonline.com/common/oauth2/v2.0/token",scope:"https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read offline_access",profile:"https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName"}
@@ -24,7 +24,7 @@ async function actor(session){
  if(typeof session!=="string"||session.length>240)throw new Fault("Connexion AS Calendrier requise.",401);
  const a=session.split(".");
  if(a.length!==4||!a[0]||!/^\d{13}$/.test(a[1])||Number(a[1])<=Date.now()||!/^[a-f0-9-]{36}$/.test(a[2])||!/^[A-Za-z0-9_-]{43}$/.test(a[3]))throw new Fault("Session AS Calendrier invalide.",401);
- let r,j;try{r=await fetch(CAL,{method:"POST",headers:{Origin:ORIGIN,"Content-Type":"application/json"},body:JSON.stringify({name:"getAccess",args:[],session}),redirect:"error"});j=await r.json()}catch{throw new Fault("Validation de session indisponible.",503)}
+ let r,j;try{r=await fetch(CAL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({name:"getAccess",args:[],session}),redirect:"follow"});j=await r.json()}catch{throw new Fault("Validation de session indisponible (Apps Script).",503)}
  if(!r.ok||j.ok!==true||!Array.isArray(j.result?.people)||!j.result.people.includes(a[0])||!["admin","group","individual"].includes(j.result.access))throw new Fault("Session AS Calendrier refusée.",401);
  return a[0]
 }
@@ -103,7 +103,7 @@ async function token(env,i,p){
 export default {async fetch(req,env){
  const path=new URL(req.url).pathname;
  try{
-  if(path==="/health"&&req.method==="GET"){await key(env);await schema(env);return json({ok:true,version:1,google:!!env.GOOGLE_CLIENT_SECRET,microsoft:!!env.MICROSOFT_CLIENT_SECRET})}
+  if(path==="/health"&&req.method==="GET"){await key(env);await schema(env);return json({ok:true,version:1,revision:2,google:!!env.GOOGLE_CLIENT_SECRET,microsoft:!!env.MICROSOFT_CLIENT_SECRET})}
   const cb=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/callback");
   if(cb&&req.method==="GET")return await callback(req,env,cb);
   const lp=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/launch");if(lp&&req.method==="GET")return await launch(req,env,lp);
