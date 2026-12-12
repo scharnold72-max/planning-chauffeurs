@@ -3069,4 +3069,15 @@ html[data-theme="dark"] #planningMain #agenda .agenda-day{
 #planningMain #agenda .agenda-day .personal-entry{background:#fff7d6!important;color:#172b45!important}
 @media(hover:hover){#planningMain #agenda .agenda-day > .service:hover{background:#2878d008!important}}
 #planningMain #agenda .agenda-day > .service:active{background:#2878d012!important}
+</style><style id="as-calendar-matched-tones">
+/* Les jours spéciaux reprennent exactement les couleurs des titres de l'agenda. */
+#planningMain #swipeArea .day.sat-tone{background:linear-gradient(115deg,#e0f5df,#b8e5be)!important;border-color:#a7d6af!important;color:#175435!important}
+#planningMain #swipeArea .day.sun-tone{background:linear-gradient(115deg,#ffe7e9,#f8c5ce)!important;border-color:#efb7c1!important;color:#7f2740!important}
+#planningMain #swipeArea .day.holiday-tone{background:linear-gradient(115deg,#fff3bf,#ffdb7a)!important;border-color:#e9c76f!important;color:#76520b!important}
+#planningMain #swipeArea .day.school-tone{background:linear-gradient(115deg,#f0f3f8,#dce3ec)!important;border-color:#cbd5e2!important;color:#344966!important}
+#planningMain #swipeArea .day:is(.sat-tone,.sun-tone,.holiday-tone,.school-tone) .daynum{color:inherit!important}
+#planningMain #swipeArea .day.today{border-color:#377bd0!important}
+/* En mode clair, fond légèrement teinté; le fond sombre existant reste intact. */
+html:not([data-theme="dark"]) #planningMain #swipeArea{background:#e6edf7}
+html:not([data-theme="dark"]):not(.as-mail-mode) body:has(#planningMain:not(.hidden)){background:#e2eaf4}
 </style></body></html>
