@@ -1930,7 +1930,7 @@ function asOpenPlanningPdf(){
  const codes={C:'Congé',R:'Repos',RR:'Repos récupéré',VAP:'Vacances',M:'Malade'};
  const field=(k,l,v,t='text')=>'<label>'+l+'<input data-k="'+k+'" type="'+t+'" value="'+esc(v||'')+'"></label>';
  const timeOK=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
- function segment(t,i){return '<fieldset class="as-plan-seg"><legend>Tranche '+(i+1)+'</legend><div class="as-plan-grid">'+field('line','Ligne',t.line)+field('vehicle','Voiture / tour',t.vehicle)+field('from','Départ',t.from)+field('to','Arrivée',t.to)+field('start','Début',t.start,'time')+field('end','Fin',t.end,'time')+'</div><button type="button" data-remove>Retirer la tranche</button></fieldset>'}
+ function segment(t,i){return '<fieldset class="as-plan-seg"><legend>Tranche '+(i+1)+'</legend><div class="as-plan-grid">'+'<input type="hidden" data-k="line" value="'+esc(t.line||'')+'">'+field('vehicle','Voiture',t.vehicle)+field('from','Départ',t.from)+field('to','Arrivée',t.to)+field('start','Début',t.start,'time')+field('end','Fin',t.end,'time')+'</div><button type="button" data-remove>Retirer la tranche</button></fieldset>'}
  function invalidate(){check.checked=false;btn.disabled=true}
  function dirty(){return !!preview.querySelector('[data-dirty]')}
  function render(){
