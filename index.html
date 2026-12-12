@@ -3337,4 +3337,23 @@ html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader #a
 html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity):is([aria-pressed="true"],[aria-expanded="true"]){background:var(--as-head-active)!important;color:var(--as-head-ink)!important}
 html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity):focus-visible{outline-color:var(--as-head-icon)!important}
 </style>
+
+<style id="as-real-time-contrast-v1">
+/* Fin réelle : champ et sélecteur horaire lisibles même en mode sombre/naturel. */
+html[data-theme] #overlay .as-real-end input[type="time"]{
+ color-scheme:light!important;background:#f5f8fc!important;color:#172b45!important;
+ -webkit-text-fill-color:#172b45!important;border:1px solid #90a8c3!important;
+ caret-color:#172b45;opacity:1!important;
+}
+html[data-theme] #overlay .as-real-end input[type="time"]::-webkit-datetime-edit,
+html[data-theme] #overlay .as-real-end input[type="time"]::-webkit-datetime-edit-fields-wrapper{
+ color:#172b45!important;-webkit-text-fill-color:#172b45!important;
+}
+html[data-theme] #overlay .as-real-end input[type="time"]::-webkit-calendar-picker-indicator{
+ filter:none!important;opacity:1!important;
+}
+html[data-theme] #overlay .as-real-end input[type="time"]:focus{
+ outline:2px solid #71a9e2;outline-offset:1px;
+}
+</style>
 </body></html>
