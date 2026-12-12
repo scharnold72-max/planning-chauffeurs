@@ -3356,4 +3356,24 @@ html[data-theme] #overlay .as-real-end input[type="time"]:focus{
  outline:2px solid #71a9e2;outline-offset:1px;
 }
 </style>
+
+<style id="as-header-refinement-v3">
+/* Palette harmonisée : barre et titres ordinaires uniquement. */
+html[data-mode="natural"]{--as-head-bg:#132b43;--as-head-bar:linear-gradient(130deg,#386e9d,#183b60);--as-head-ink:#f4faff;--as-head-icon:#d7efff;--as-head-edge:#78a8ca;--as-head-active:#ffffff30;--as-date-bg:linear-gradient(115deg,#e9f4ff,#b7d6f3);--as-date-ink:#173f65;--as-date-edge:#94b9dc}
+html[data-mode="light"]{--as-head-bg:#e9eff6;--as-head-bar:linear-gradient(130deg,#ffffff,#dce9f7);--as-head-ink:#203b58;--as-head-icon:#285b85;--as-head-edge:#b2c9df;--as-head-active:#c6d9ec;--as-date-bg:linear-gradient(115deg,#f3f8ff,#d9e9fa);--as-date-ink:#23486d;--as-date-edge:#b0cbe4}
+html[data-mode="dark"]{--as-head-bg:#171e2a;--as-head-bar:linear-gradient(130deg,#414d60,#222a38);--as-head-ink:#f8fafc;--as-head-icon:#dbe7f5;--as-head-edge:#68788c;--as-head-active:#ffffff26;--as-date-bg:linear-gradient(115deg,#3b4c62,#27364b);--as-date-ink:#f4f8ff;--as-date-edge:#60758e}
+html[data-mode="swiss"]{--as-head-bg:#a71e37;--as-head-bar:linear-gradient(130deg,#e84c59,#af1737);--as-head-ink:#fff;--as-head-icon:#fff;--as-head-edge:#f6a7b3;--as-head-active:#ffffff30;--as-date-bg:linear-gradient(115deg,#fff1f2,#ffc0c7);--as-date-ink:#83182c;--as-date-edge:#e3a0aa}
+html[data-mode="colombian"]{--as-head-bg:#d7a321;--as-head-bar:linear-gradient(130deg,#fff0a4,#f4c23c);--as-head-ink:#173b70;--as-head-icon:#173b70;--as-head-edge:#ffe7a1;--as-head-active:#96700b30;--as-date-bg:linear-gradient(115deg,#fff8d0,#ffdb65);--as-date-ink:#244373;--as-date-edge:#e4b845}
+html[data-mode="ecuadorian"]{--as-head-bg:#203d70;--as-head-bar:linear-gradient(130deg,#ffe692,#efb830);--as-head-ink:#19386b;--as-head-icon:#19386b;--as-head-edge:#ffdf80;--as-head-active:#99752030;--as-date-bg:linear-gradient(115deg,#fff5cc,#ffdc70);--as-date-ink:#233c72;--as-date-edge:#d4ad45}
+html[data-mode="kosovo"]{--as-head-bg:#1b3873;--as-head-bar:linear-gradient(130deg,#456cba,#254582);--as-head-ink:#fff;--as-head-icon:#ffdf88;--as-head-edge:#d8b769;--as-head-active:#ffffff30;--as-date-bg:linear-gradient(115deg,#edf4ff,#c7dafa);--as-date-ink:#193d78;--as-date-edge:#d3b36b}
+html[data-mode="dominican"]{--as-head-bg:#1b345a;--as-head-bar:linear-gradient(130deg,#315f9e,#b72d49);--as-head-ink:#fff;--as-head-icon:#fff;--as-head-edge:#f4bac5;--as-head-active:#ffffff30;--as-date-bg:linear-gradient(115deg,#e7f0ff,#ffd5de);--as-date-ink:#74243e;--as-date-edge:#c6aac0}
+html[data-mode="grillos"]{--as-head-bg:#3e6c46;--as-head-bar:linear-gradient(130deg,#75a76b,#386e4b);--as-head-ink:#fff;--as-head-icon:#f1ffe7;--as-head-edge:#c3e0ad;--as-head-active:#ffffff30;--as-date-bg:linear-gradient(115deg,#f1fae8,#cce8b3);--as-date-ink:#294f35;--as-date-edge:#a7cb96}
+html[data-mode]:not(.as-mail-mode) #planningHeader.top{background:var(--as-head-bg)!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar{background:var(--as-head-bar)!important;border-color:var(--as-head-edge)!important;border-radius:15px;box-shadow:inset 0 1px 0 #ffffff36,0 3px 9px #0002!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.profile-pill,.toolbar-identity){color:var(--as-head-ink)!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar .tl-icon,html[data-mode]:not(.as-mail-mode) #planningHeader #asLogo{color:var(--as-head-icon)!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity):is([aria-pressed="true"],[aria-expanded="true"]){background:var(--as-head-active)!important;color:var(--as-head-ink)!important}
+html[data-mode] #planningMain #agenda .agenda-day .date-title:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:var(--as-date-bg)!important;color:var(--as-date-ink)!important;border-color:var(--as-date-edge)!important;box-shadow:inset 0 1px #ffffff30!important}
+html[data-mode] #planningMain #agenda .agenda-day .date-title:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone) .day-title-icon{color:var(--as-date-ink)!important}
+</style>
 </body></html>
