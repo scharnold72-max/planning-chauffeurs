@@ -1878,6 +1878,100 @@ function open(kind){
   document.querySelectorAll('.as-doc-panel .as-doc-option').forEach(function(section){section.hidden=!section.querySelector('#'+chosen);if(!section.hidden){section.style.borderTop='0';section.style.paddingTop='0';}});
  }
 }
+function asParsePlanningRows(rows){
+ const output=[];let current=null,agent='';
+ const day=/^(\d+)\s+\S+\.?\s+(\d{2})\/(\d{2})\/(\d{4})\s+(.+)$/;
+ const duration=/\s+(-?\d+h\d{2})(?:\s+(-?\d+h\d{2}))?(?:\s+(\d+[.,]\d{2}))?$/i;
+ const tranche=/^(?:(\d+)\s+)?(?:(\d+\s*-\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i;
+ const main=/^(.*?)\s+([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)(?:\s+(.+))?$/i;
+ const time=t=>{const a=t.split(':').map(Number);if(a[0]>23||a[1]>59)throw Error('Heure non reconnue : '+t);return t.padStart(5,'0')};
+ function add(s,r){let m=tranche.exec(s);if(!m)throw Error('Tranche à vérifier ('+r.date+') : '+s);r.segments.push({line:m[1]||'',vehicle:(m[2]||'').replace(/\s/g,''),from:m[3],start:time(m[4]),end:time(m[5]),to:m[6]})}
+ for(let raw of rows){
+  const s=raw.trim().replace(/\s+/g,' ');if(!s||/^(?:HASTUS|tl\b|Jour de Travail|En vigueur|Division:|Agt\b)/i.test(s))continue;
+  const d=day.exec(s);
+  if(d){
+   if(agent&&agent!==d[1])throw Error('Le PDF contient plusieurs agents.');agent=d[1];
+   const date=d[4]+'-'+d[3]+'-'+d[2];const dt=new Date(date+'T12:00:00Z');if(!Number.isFinite(+dt)||dt.toISOString().slice(0,10)!==date)throw Error('Date non valide : '+date);
+   if(output.some(r=>r.date===date))throw Error('Date en double : '+date);
+   let tail=d[5];const dur=duration.exec(tail);if(!dur)throw Error('Temps de travail manquant : '+date);
+   tail=tail.slice(0,dur.index).trim();const holiday=/^X\s+/.test(tail);if(holiday)tail=tail.replace(/^X\s+/,'');
+   const r={date,status:'',service:'',start:'',end:'',destination:'',work:dur[1],rr:dur[2]||'',pay:dur[3]&&Number(dur[3].replace(',','.'))!==0?dur[3].replace(',','.')+' CHF':'',job:'',notes:'',segments:[],source:'Import ICS · PDF planif.'};
+   const m=main.exec(tail);
+   if(m){
+    const j=/(?:^|\s)(\d+[A-Z0-9_-]*)(?=\s|$)/i.exec(m[1]);if(!j)throw Error('JT non reconnu : '+date);
+    r.job=j[1];r.service=m[2];r.start=time(m[3]);r.end=time(m[4]);r.destination=m[5];
+    const note=(m[1].slice(0,j.index)+' '+m[1].slice(j.index+j[0].length)).trim();if(note)r.notes='Note TL : '+note;
+    if(m[6])add(m[6],r);
+   }else{
+    const a=/^([A-Z][A-Z0-9_-]{0,9})(?:\s+(.+))?$/.exec(tail);
+    if(!a||!['C','R','RR','VAP','M'].includes(a[1]))throw Error('Journée à vérifier ('+date+') : '+tail);
+    r.status=a[1];if(a[2])r.notes='Note TL : '+a[2];
+   }
+   if(holiday)r.notes=[r.notes,'Fête TL'].filter(Boolean).join('\n');
+   output.push(r);current=r;
+  }else if(/\d{1,2}:\d{2}/.test(s)){
+   if(!current||current.status)throw Error('Tranche sans service : '+s);
+   add(s,current);
+  }else if(/\d{2}\/\d{2}\/\d{4}/.test(s))throw Error('Ligne de date non reconnue : '+s);
+ }
+ if(!output.length)throw Error('Aucune journée reconnue. PDF HASTUS texte requis.');
+ output.sort((a,b)=>a.date.localeCompare(b.date));
+ for(let i=0;i<output.length;i++){
+  const r=output[i];if(!r.status&&!r.segments.length)throw Error('Aucune tranche : '+r.date);
+  if(i&&Date.parse(r.date)-Date.parse(output[i-1].date)!==86400000)throw Error('Date manquante entre '+output[i-1].date+' et '+r.date);
+ }
+ return {agent,rows:output};
+}
+function asOpenPlanningPdf(){
+ const owner=personalDriver;if(!owner||!PEOPLE.includes(owner))return;
+ modal('Importer PDF planif.','<div style="display:grid;gap:12px"><p class="muted" style="margin:0">Version test · aucune modification du calendrier. PDF TL « Jour de Travail ».</p><label>Document PDF<input type="file" id="asPlanPdfFile" accept=".pdf,application/pdf"></label><div id="asPlanPdfStatus" role="status" aria-live="polite"></div><div id="asPlanPdfPreview" style="max-height:48vh;overflow:auto;display:grid;gap:8px"></div><div class="actions"><button type="button" class="primary" id="asPlanPdfIcs" disabled>Télécharger ICS</button><button type="button" id="asPlanPdfClose">Fermer</button></div><small class="muted">Après vérification, utilisez le menu ICS habituel pour importer. Le PDF est lu dans votre navigateur.</small></div>');
+ const input=$('asPlanPdfFile'),status=$('asPlanPdfStatus'),preview=$('asPlanPdfPreview'),btn=$('asPlanPdfIcs');let result=null,driver='';
+ $('asPlanPdfClose').onclick=close;
+ input.onchange=async function(){
+  result=null;driver='';btn.disabled=true;preview.replaceChildren();const file=input.files[0];if(!file)return;
+  input.disabled=true;status.textContent='Analyse du PDF…';
+  let doc=null;
+  try{
+   if(file.size>20*1024*1024)throw Error('PDF maximum 20 Mo.');
+   const base='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+   const pdfjs=await import(base+'pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.mjs';
+   doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+   if(doc.numPages>100)throw Error('PDF trop long (100 pages maximum).');
+   const rows=[];
+   for(let p=1;p<=doc.numPages;p++){
+    const page=await doc.getPage(p),data=await page.getTextContent(),lines=[];
+    for(const item of data.items){
+     if(!item.str||!item.str.trim()||!item.transform)continue;
+     const x=item.transform[4],y=item.transform[5];let l=lines.find(v=>Math.abs(v.y-y)<1.6);
+     if(!l){l={y,items:[]};lines.push(l)}l.items.push({x,s:item.str});
+    }
+    lines.sort((a,b)=>b.y-a.y).forEach(l=>rows.push(l.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ')));
+   }
+   const parsed=asParsePlanningRows(rows);
+   const allowed=owner==='Arnold'?PEOPLE:[owner];
+   driver=allowed.find(p=>String(agentNumber(p))===parsed.agent)||'';
+   if(!driver)throw Error('Agent '+parsed.agent+' non associé à votre session. Aucun import possible.');
+   if(personalDriver!==owner||$('asPlanPdfFile')!==input)return;
+   result=parsed;let works=0,seg=0,abs={};for(const r of parsed.rows){if(r.status)abs[r.status]=(abs[r.status]||0)+1;else works++;seg+=r.segments.length}
+   status.textContent=driver+' · Agent '+parsed.agent+' · '+european(parsed.rows[0].date)+' – '+european(parsed.rows.at(-1).date)+' · '+parsed.rows.length+' journées · '+works+' services · '+seg+' tranches · '+Object.entries(abs).map(([k,v])=>k+' : '+v).join(' · ');
+   preview.innerHTML=parsed.rows.map(r=>'<div class="segment-card" style="padding:10px"><strong>'+esc(european(r.date))+' · '+esc(r.status||('JT '+r.job+' / '+r.service+' '+r.start+' – '+r.end+' '+r.destination))+'</strong><div>'+esc([r.work,r.rr,r.pay].filter(Boolean).join(' · '))+'</div>'+r.segments.map((t,i)=>'<div class="muted">Tranche '+(i+1)+' · '+esc([t.vehicle,t.from,t.start+' – '+t.end,t.to].filter(Boolean).join(' '))+'</div>').join('')+(r.notes?'<small>'+esc(r.notes)+'</small>':'')+'</div>').join('');
+   btn.disabled=false;
+  }catch(e){result=null;btn.disabled=true;status.textContent='Impossible de convertir : '+e.message}
+  finally{if(doc)try{await doc.destroy()}catch(e){}input.disabled=false}
+ };
+ btn.onclick=function(){
+  if(!result||personalDriver!==owner||!canEdit(driver))return;
+  const ls=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AS Calendrier//PDF planif test//FR','CALSCALE:GREGORIAN'];
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  for(const d of result.rows){
+   const r={...d,driver};const date=r.date.replace(/-/g,''),next=new Date(Date.parse(r.date)+86400000).toISOString().slice(0,10).replace(/-/g,'');
+   const title=r.status||[r.job,r.service+' '+r.start+' - '+r.end+' '+r.destination,r.work+(r.rr?' + '+r.rr:''),r.pay].filter(Boolean).join(' / ');
+   const description=r.segments.map(t=>[t.vehicle,t.from+' '+t.start+' - '+t.end+' '+t.to].filter(Boolean).join(' / ')).join('\n');
+   ls.push('BEGIN:VEVENT','UID:pdf-planif-'+result.agent+'-'+date+'@as-calendrier','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date,'DTEND;VALUE=DATE:'+next,'SUMMARY:'+ie(title),'DESCRIPTION:'+ie(description),'X-GRILLOS-JSON:'+ie(JSON.stringify(r)),'END:VEVENT');
+  }
+  ls.push('END:VCALENDAR');download('Planning_'+driver+'_'+result.rows[0].date+'.ics',ls.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');
+ };
+}
 var original=profileLinks;
 profileLinks=function(){
  var arr=original();
@@ -1889,7 +1983,7 @@ profileLinks=function(){
  ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
- if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planification ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]]];}
+ if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planification ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importer PDF planif.',asOpenPlanningPdf]];}
  var ics=arr.find(x=>x[0]==='ics');
  if(ics)ics[4]=[['Importer un fichier ICS',openProfileImport],['Télécharger un fichier ICS',openProfileExportICS]];
  var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
