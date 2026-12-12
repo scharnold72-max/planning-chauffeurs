@@ -2104,35 +2104,49 @@ function editor(id,date){
  if(!canEdit(r.driver))return;
  const initial=absenceCode(r)||r.status||'';
  const title=original?'Modifier la journée':'Ajouter une journée';
+ const common=['C','R','RR','VAP','M','VAC'];
+ const codes=[...new Set([...common,...Object.keys(TL_DAY_CODES),...(initial?[initial]:[])])];
+ const people=personalDriver==='Arnold'?PEOPLE:[personalDriver];
+ const wasWork=!!original&&!initial;
+ let mode=initial?'absence':'',code=initial,changed=false,workBuilt=false;
  const heading=()=>{$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span><span class="detail-title-job">'+title+'</span>';document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()))};
- modal(title,'<div class="as-day-choose"><h3>Est-ce une journée de travail ?</h3><div class="as-day-choice-buttons"><button type="button" class="primary" id="asDayWork">Oui · Service</button><button type="button" id="asDayOff">Non · Congé / repos</button></div><button type="button" id="asDayCancel">Annuler</button></div>');heading();
- $('asDayCancel').onclick=()=>original?detail(original.id):close();
- $('asDayWork').onclick=()=>openForm(true);$('asDayOff').onclick=()=>openForm(false);
- function openForm(work){
-  const statuses=Object.keys(TL_DAY_CODES),code=tlDayCode(initial)||initial||'R';
-  if(!statuses.includes(code))statuses.push(code);
-  const people=personalDriver==='Arnold'?PEOPLE:[personalDriver];
-  const ss=work?(original&&!absenceCode(original)?serviceTranches(original):[]):[];
-  const base=work&&!initial?r:{...r,job:'',service:'',start:'',destination:'',end:'',work:work?'':r.work,rr:work?'':r.rr,pay:work?'':r.pay};
-  modal(title,'<form id="editForm" class="as-day-edit"><div class="as-day-context"><label>Chauffeur<select id="asDayDriver">'+people.map(p=>'<option '+(p===r.driver?'selected':'')+'>'+esc(p)+'</option>').join('')+'</select></label><label>Date<input id="asDayDate" type="date" required value="'+esc(r.date)+'"></label></div><div id="asDayMain">'+(work?asDayEditField('job','JT',base.job)+asDayEditMain(base):'<label>Code journée SelfService<select data-k="status">'+statuses.map(c=>'<option value="'+esc(c)+'" '+(c===code?'selected':'')+'>'+esc(c+' — '+(TL_DAY_CODES[c]?.label||c))+'</option>').join('')+'</select></label><div class="detailgrid three"><div class="detailbox">'+asDayEditField('work','Temps de travail',base.work)+'</div><div class="detailbox">'+asDayEditField('rr','Bonif.',base.rr)+'</div><div class="detailbox">'+asDayEditField('pay','CHS',base.pay)+'</div></div>')+'</div>'+(work?'<h3>Tranches du service</h3><div class="segment-list" id="asDaySegments">'+(ss.length?ss:[{}]).map(asDayEditSegment).join('')+'</div><button type="button" id="asDayAdd">+ Ajouter une tranche</button>':'')+'<p id="asDayError" role="status"></p><div class="service-actions"><button type="submit" id="asDaySave">Enregistrer</button><button type="button" id="asDayBack">Type de journée</button><button type="button" id="cancelEdit">Annuler</button></div></form>');heading();
-  const form=$('editForm'),segs=$('asDaySegments'),save=$('asDaySave');let changed=false;
-  form.oninput=()=>{changed=true};
-  const abandon=()=>!changed||confirm('Abandonner les modifications non enregistrées ?');
-  $('cancelEdit').onclick=()=>{if(abandon())original?detail(original.id):close()};
-  $('asDayBack').onclick=()=>{if(abandon())editor(id,date)};
-  if(segs){$('asDayAdd').onclick=()=>{segs.insertAdjacentHTML('beforeend',asDayEditSegment({},segs.children.length));changed=true};segs.onclick=e=>{const b=e.target.closest('[data-remove]');if(b){b.closest('.as-day-segment').remove();asDayEditRenumber(segs);changed=true}}}
-  form.onsubmit=async e=>{
-   e.preventDefault();if(save.disabled)return;
-   const o={...asDayEditValues($('asDayMain')),driver:$('asDayDriver').value,date:$('asDayDate').value,status:work?'':$('asDayMain').querySelector('[data-k="status"]').value,segments:segs?Array.from(segs.children).map(asDayEditValues):[],notes:original?realNote(original):'',source:'Saisie web'};
-   if(!canEdit(o.driver)||!o.date)return;
-   const error=asDayEditValidate(o);if(error){$('asDayError').textContent=error;return}
-   if(original&&(o.date!==original.date||o.driver!==original.driver)&&!confirm('Déplacer cette journée vers la nouvelle date / le nouveau chauffeur ?'))return;
-   if(records.some(x=>x.driver===o.driver&&x.date===o.date&&(!original||x.id!==original.id))){$('asDayError').textContent='Une journée existe déjà pour ce chauffeur et cette date.';return}
-   save.disabled=true;$('asDayError').textContent='';
-   try{const saved=await call('saveData',o);if(original&&saved?.id&&original.id!==saved.id)await call('deleteData',original.id);close();await load(false)}
-   catch(err){if($('asDayError'))$('asDayError').textContent='Erreur : '+err.message;save.disabled=false}
-  };
+ modal(title,'<form id="editForm" class="as-day-edit as-day-compact"><div class="as-day-context"><label>Chauffeur<select id="asDayDriver">'+people.map(p=>'<option '+(p===r.driver?'selected':'')+'>'+esc(p)+'</option>').join('')+'</select></label><label>Date<input id="asDayDate" type="date" required value="'+esc(r.date)+'"></label></div><div class="as-day-type"><details id="asDayCodes"><summary><span id="asDaySelectedCode">Congé / repos</span><span class="as-day-chevron" aria-hidden="true">⌄</span></summary><div class="as-day-code-grid">'+codes.map(c=>'<button type="button" data-code="'+esc(c)+'" aria-label="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div></details><button type="button" id="asDayWork">🚌 Service</button></div><div id="asDayWorkArea" hidden></div><p id="asDayError" role="status"></p><div class="service-actions"><button type="submit" id="asDaySave">Enregistrer</button><button type="button" id="cancelEdit">Annuler</button></div><div id="asDayConfirm" hidden role="alertdialog" aria-labelledby="asDayConfirmTitle" aria-modal="true"><div class="as-day-confirm-card"><h3 id="asDayConfirmTitle"></h3><div class="as-day-confirm-actions"><button type="button" id="asDayNo">Annuler</button><button type="button" class="primary" id="asDayYes">OK</button></div></div></div></form>');heading();
+ const form=$('editForm'),area=$('asDayWorkArea'),save=$('asDaySave'),picker=$('asDayCodes'),service=$('asDayWork'),confirmBox=$('asDayConfirm'),err=$('asDayError');let pending=null,busy=false;
+ const abandon=()=>!changed||confirm('Abandonner les modifications non enregistrées ?');
+ $('cancelEdit').onclick=()=>{if(abandon())original?detail(original.id):close()};
+ form.oninput=()=>{changed=true};
+ function paint(){
+  $('asDaySelectedCode').textContent=mode==='absence'&&code?code:'Congé / repos';
+  picker.classList.toggle('as-day-selected',mode==='absence');
+  picker.querySelectorAll('[data-code]').forEach(x=>x.setAttribute('aria-pressed',String(mode==='absence'&&x.dataset.code===code)));
+  service.classList.toggle('as-day-selected',mode==='work');service.setAttribute('aria-pressed',String(mode==='work'));
+  area.hidden=mode!=='work';save.disabled=!mode||busy;
  }
+ picker.onclick=e=>{const item=e.target.closest('[data-code]');if(!item||busy)return;mode='absence';code=item.dataset.code;changed=true;picker.open=false;err.textContent='';paint();};
+ service.onclick=()=>{if(busy)return;mode='work';code='';picker.open=false;changed=true;err.textContent='';
+  if(!workBuilt){const base=wasWork?r:{},ss=wasWork?serviceTranches(r):[];area.innerHTML='<div id="asDayMain">'+asDayEditField('job','JT',base.job)+asDayEditMain(base)+'</div><h3>Tranches du service</h3><div class="segment-list" id="asDaySegments">'+(ss.length?ss:[{}]).map(asDayEditSegment).join('')+'</div><button type="button" id="asDayAdd">+ Ajouter une tranche</button>';workBuilt=true;const segs=$('asDaySegments');$('asDayAdd').onclick=()=>{segs.insertAdjacentHTML('beforeend',asDayEditSegment({},segs.children.length));changed=true};segs.onclick=e=>{const btn=e.target.closest('[data-remove]');if(btn){btn.closest('.as-day-segment').remove();asDayEditRenumber(segs);changed=true}}}
+  paint();
+ };
+ if(wasWork){service.onclick();changed=false}else paint();
+ function hideConfirmation(){pending=null;confirmBox.hidden=true;save.focus()}
+ $('asDayNo').onclick=hideConfirmation;
+ confirmBox.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hideConfirmation()}});
+ form.onsubmit=e=>{
+  e.preventDefault();if(busy||!mode||pending)return;
+  const work=mode==='work',sameAbsence=!!initial&&initial===code;
+  const o={...(work?asDayEditValues($('asDayMain')):{job:'',service:'',start:'',destination:'',end:'',work:sameAbsence?r.work||'':'',rr:sameAbsence?r.rr||'':'',pay:sameAbsence?r.pay||'':''}),driver:$('asDayDriver').value,date:$('asDayDate').value,status:work?'':code,segments:work?Array.from($('asDaySegments').children).map(asDayEditValues):[],notes:original?realNote(original):'',source:'Saisie web'};
+  if(!canEdit(o.driver)||!o.date)return;
+  const error=asDayEditValidate(o);if(error){err.textContent=error;return}
+  if(records.some(x=>x.driver===o.driver&&x.date===o.date&&(!original||x.id!==original.id))){err.textContent='Une journée existe déjà pour ce chauffeur et cette date.';return}
+  const moved=original&&(o.date!==original.date||o.driver!==original.driver);
+  $('asDayConfirmTitle').textContent=original?(moved?'Êtes-vous sûr de déplacer et de modifier votre journée ?':'Êtes-vous sûr de modifier votre journée ?'):'Êtes-vous sûr d’enregistrer cette journée ?';
+  pending=o;confirmBox.hidden=false;$('asDayYes').focus();
+ };
+ $('asDayYes').onclick=async()=>{
+  if(!pending||busy)return;const o=pending;pending=null;confirmBox.hidden=true;busy=true;paint();err.textContent='';
+  try{const saved=await call('saveData',o);if(original&&saved?.id&&original.id!==saved.id)await call('deleteData',original.id);close();await load(false)}
+  catch(e){if($('asDayError'))$('asDayError').textContent='Erreur : '+e.message;busy=false;paint()}
+ };
 }
 async function remove(id){if(!confirm('Supprimer ce service et sa note ?'))return;try{await call('deleteData',id);close();await load(false)}catch(e){alert(e.message)}}
 function download(name,text,type){var url=URL.createObjectURL(new Blob([text],{type:type}));var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},10000)}
@@ -3531,5 +3545,26 @@ html[data-mode]:not(.as-mail-mode) body:has(#planningMain:not(.hidden)){min-heig
 #asPlanPdfPreview .as-day-edit .detailgrid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 #asPlanPdfPreview .as-day-edit .segment-list{display:grid;gap:8px}
 #asPlanPdfPreview .as-day-edit .as-day-four input{padding:7px 2px!important}
+</style>
+
+<style id="as-day-compact-picker-v1">
+#editForm.as-day-compact [hidden]{display:none!important}
+#editForm .as-day-type{display:grid;gap:9px}
+#editForm #asDayCodes{border:1px solid #9fb8d5;border-radius:11px;background:#f7faff;color:#193650;overflow:hidden}
+#editForm #asDayCodes>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:10px 13px;font-weight:750;font-size:16px}
+#editForm #asDayCodes>summary::-webkit-details-marker{display:none}
+#editForm #asDayCodes[open] .as-day-chevron{transform:rotate(180deg)}
+#editForm .as-day-code-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:7px;max-height:220px;overflow:auto}
+#editForm .as-day-code-grid button{padding:7px 2px!important;min-width:0;font-size:12px;min-height:33px;border:1px solid #b6cbe1!important;border-radius:7px;background:#e9f1fa!important;color:#23415e!important}
+#editForm .as-day-code-grid button[aria-pressed=true]{background:#2b6eb5!important;color:white!important;border-color:#2b6eb5!important}
+#editForm #asDayWork{width:100%;padding:10px;border:1px solid #9fb8d5!important;border-radius:11px;background:#f7faff!important;color:#193650!important}
+#editForm #asDayCodes.as-day-selected,#editForm #asDayWork.as-day-selected{background:#d6e9fc!important;color:#163d65!important;border-color:#6295c6!important}
+#editForm #asDayWorkArea{display:grid;gap:9px}
+#editForm #asDayConfirm{position:fixed;inset:0;z-index:12;display:grid;place-items:center;padding:14px;background:#12243a88;border-radius:16px}
+#editForm .as-day-confirm-card{width:min(100%,320px);padding:18px;background:#f4f8fd;color:#172b45;border:1px solid #9bb7d4;border-radius:14px;box-shadow:0 12px 34px #0004;text-align:center}
+#editForm .as-day-confirm-card h3{margin:0 0 16px;font-size:16px;line-height:1.4}
+#editForm .as-day-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#editForm .as-day-confirm-actions button{background:#e2ecf8!important;color:#1b3e62!important;border:1px solid #a8bed6!important}
+#editForm .as-day-confirm-actions #asDayYes{background:#2669b0!important;color:#fff!important;border-color:#2669b0!important}
 </style>
 </body></html>
