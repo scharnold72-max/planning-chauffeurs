@@ -1930,27 +1930,25 @@ function asOpenPlanningPdf(){
  const codes={C:'Congé',R:'Repos',RR:'Repos récupéré',VAP:'Vacances',M:'Malade'};
  const field=(k,l,v,t='text')=>'<label>'+l+'<input data-k="'+k+'" type="'+t+'" value="'+esc(v||'')+'"></label>';
  const timeOK=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
- function segment(t,i){return '<fieldset class="as-plan-seg"><legend>Tranche '+(i+1)+'</legend><div class="as-plan-grid">'+'<input type="hidden" data-k="line" value="'+esc(t.line||'')+'">'+field('vehicle','Voiture',t.vehicle)+field('from','Départ',t.from)+field('to','Arrivée',t.to)+field('start','Début',t.start,'time')+field('end','Fin',t.end,'time')+'</div><button type="button" data-remove>Retirer la tranche</button></fieldset>'}
+ function segment(t,i){return asDayEditSegment(t,i)}
  function invalidate(){check.checked=false;btn.disabled=true}
  function dirty(){return !!preview.querySelector('[data-dirty]')}
  function render(){
   if(!result)return;
   const shown=result.rows.map((r,i)=>({r,i})).filter(({r})=>(!date.value||r.date===date.value)&&(filter.value==='all'||(filter.value==='work'&&!r.status)||(filter.value==='off'&&r.status)));
-  preview.innerHTML='<p class="muted">'+shown.length+' / '+result.rows.length+' journées</p>'+shown.map(({r,i})=>'<details class="as-plan-day" data-i="'+i+'"><summary><span><strong>'+esc(new Date(r.date+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))+'</strong><small>'+esc(r.status?(r.status+' · '+codes[r.status]):('JT '+r.job+' · '+r.start+' – '+r.end))+'</small></span><b>'+esc(r.status||r.segments.length+' tr.')+'</b></summary><div class="as-plan-detail"><div class="as-plan-grid as-plan-main"><label>Type<select data-k="status"><option value="">Service</option>'+Object.entries(codes).map(([k,v])=>'<option value="'+k+'" '+(k===r.status?'selected':'')+'>'+k+' · '+v+'</option>').join('')+'</select></label>'+field('job','JT',r.job)+field('service','Lieu début',r.service)+field('destination','Lieu fin',r.destination)+field('start','Début service',r.start,'time')+field('end','Fin service',r.end,'time')+field('work','Temps de travail',r.work)+field('rr','Bonification / RR',r.rr)+field('pay','Indemnité CHF',r.pay)+'</div><label>Notes<textarea data-k="notes">'+esc(r.notes||'')+'</textarea></label><div data-segs>'+r.segments.map(segment).join('')+'</div><button type="button" data-add>+ Ajouter une tranche</button><details><summary>Texte original du PDF</summary><pre>'+esc((rawByDate[r.date]||[]).join('\n'))+'</pre></details><p data-error role="status"></p><button type="button" class="primary" data-save>Enregistrer la correction</button></div></details>').join('');
+  preview.innerHTML='<p class="muted">'+shown.length+' / '+result.rows.length+' journées</p>'+shown.map(({r,i})=>'<details class="as-plan-day" data-i="'+i+'"><summary><span><strong>'+esc(new Date(r.date+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))+'</strong><small>'+esc(r.status?(r.status+' · '+codes[r.status]):('JT '+r.job+' · '+r.start+' – '+r.end))+'</small></span><b>'+esc(r.status||r.segments.length+' tr.')+'</b></summary><div class="as-plan-detail as-day-edit"><div class="as-plan-main as-day-edit"><label>Type<select data-k="status"><option value="">Service</option>'+Object.entries(codes).map(([k,v])=>'<option value="'+k+'" '+(k===r.status?'selected':'')+'>'+k+' · '+v+'</option>').join('')+'</select></label>'+'<div class="as-day-workfields">'+asDayEditField('job','JT',r.job)+asDayEditMain(r)+'</div>'+'</div><label>Notes<textarea data-k="notes">'+esc(r.notes||'')+'</textarea></label><h3 data-tranche-title>Tranches du service</h3><div data-segs class="segment-list">'+r.segments.map(segment).join('')+'</div><button type="button" data-add>+ Ajouter une tranche</button><details><summary>Texte original du PDF</summary><pre>'+esc((rawByDate[r.date]||[]).join('\n'))+'</pre></details><p data-error role="status"></p><button type="button" class="primary" data-save>Enregistrer la correction</button></div></details>').join('');
   preview.querySelectorAll('.as-plan-day').forEach(card=>{
    const i=+card.dataset.i,root=card.querySelector('.as-plan-detail'),segs=card.querySelector('[data-segs]'),err=card.querySelector('[data-error]');
    const mark=()=>{card.dataset.dirty='1';invalidate();err.textContent='Correction non enregistrée.'};
-   const visibility=()=>{const off=!!root.querySelector('[data-k="status"]').value;segs.hidden=off;root.querySelector('[data-add]').hidden=off};
+   const visibility=()=>{const off=!!root.querySelector('[data-k="status"]').value;segs.hidden=off;root.querySelector('[data-add]').hidden=off;root.querySelector('[data-tranche-title]').hidden=off;root.querySelector('.as-day-workfields').classList.toggle('as-day-off',off)};
    root.oninput=mark;root.onchange=visibility;visibility();
    root.onclick=e=>{const el=e.target.closest('button');if(!el)return;
     if(el.hasAttribute('data-add')){segs.insertAdjacentHTML('beforeend',segment({},segs.children.length));mark()}
-    if(el.hasAttribute('data-remove')){el.closest('fieldset').remove();Array.from(segs.children).forEach((x,j)=>x.querySelector('legend').textContent='Tranche '+(j+1));mark()}
+    if(el.hasAttribute('data-remove')){el.closest('.as-day-segment').remove();asDayEditRenumber(segs);mark()}
     if(el.hasAttribute('data-save')){
      const vals=x=>Object.fromEntries(Array.from(x.querySelectorAll('[data-k]')).map(v=>[v.dataset.k,v.value.trim()]));
      const r={...result.rows[i],...vals(root.querySelector('.as-plan-main')),notes:root.querySelector('textarea').value.trim(),segments:Array.from(segs.children).map(vals)};
-     if(r.status){r.job=r.service=r.destination=r.start=r.end='';r.segments=[]}
-     else if(!r.job||!r.service||!r.destination||!timeOK(r.start)||!timeOK(r.end)||!r.segments.length||r.segments.some(t=>!t.from||!t.to||!timeOK(t.start)||!timeOK(t.end))){err.textContent='Vérifiez le JT, les lieux et les heures.';return}
-     if(!/^-?\d+h[0-5]\d$/i.test(r.work)||(r.rr&&!/^-?\d+h[0-5]\d$/i.test(r.rr))){err.textContent='Durée : format 7h22.';return}
+     const error=asDayEditValidate(r);if(error){err.textContent=error;return}
      result.rows[i]=r;delete card.dataset.dirty;invalidate();err.textContent='Correction enregistrée.';card.querySelector('summary small').textContent=r.status?(r.status+' · '+codes[r.status]):('JT '+r.job+' · '+r.start+' – '+r.end);card.querySelector('summary b').textContent=r.status||r.segments.length+' tr.';
     }
    };
@@ -2069,7 +2067,73 @@ function pdfInit(r){
  refresh();
 }
 
-function editor(id,date){var original=id?records.find(function(r){return r.id===id}):null;var r=original||{driver:personalDriver,date:date||selected,segments:[]};var f=function(k,l){return '<label>'+l+'<input name="'+k+'" value="'+esc(r[k]||'')+'"></label>'};modal(original?'Modifier le service':'Ajouter un service','<form id="editForm"><div class="formgrid"><label>Chauffeur<select name="driver">'+PEOPLE.map(function(p){return '<option '+(p===r.driver?'selected':'')+'>'+p+'</option>'}).join('')+'</select></label><label>Date<input name="date" type="date" required value="'+esc(r.date)+'"></label>'+'<label>Code journée SelfService<select name="status" id="tlDayStatus"><option value="">Service normal</option>'+Object.keys(TL_DAY_CODES).map(function(code){return '<option value="'+esc(code)+'" '+(tlDayCode(r.status||absenceCode(r))===code?'selected':'')+'>'+esc(code+' — '+TL_DAY_CODES[code].label)+'</option>'}).join('')+((r.status&&!tlDayCode(r.status))?'<option selected value="'+esc(r.status)+'">'+esc(r.status)+'</option>':'')+'</select><small id="tlDayMeaning" class="muted" aria-live="polite"></small></label>'+f('job','JT')+f('service','Début / Service')+f('start','Heure début')+f('destination','Fin / Destination')+f('end','Heure fin')+f('work','Temps de travail')+f('rr','Bonif.')+f('pay','CHS')+'</div><h3>Tranches du service</h3><p class="muted">Véhicule / départ / heure début / heure fin / arrivée</p><textarea name="segments" rows="5">'+esc((r.segments||[]).map(function(s){return [s.vehicle||s.line,s.from,s.start,s.end,s.to].join(' / ')}).join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Enregistrer</button><button type="button" id="cancelEdit">Annuler</button></div></form>');$('cancelEdit').onclick=close;var statusField=$('tlDayStatus'),meaning=$('tlDayMeaning');function refreshTLDayMeaning(){var code=tlDayCode(statusField.value);meaning.textContent=code?code+' — '+TL_DAY_CODES[code].label:(statusField.value.trim()?'Code non répertorié dans SelfService':'Choisissez un code pour afficher sa définition.')}statusField.addEventListener('change',refreshTLDayMeaning);refreshTLDayMeaning();$('editForm').onsubmit=async function(e){e.preventDefault();var o=Object.fromEntries(new FormData(e.target).entries());o.notes=original?original.notes||'':'';o.segments=o.segments.split('\n').filter(function(x){return x.trim()}).map(function(x){var a=x.split('/').map(function(v){return v.trim()});return {vehicle:a[0]||'',from:a[1]||'',start:a[2]||'',end:a[3]||'',to:a[4]||''}});o.source='Saisie web';try{var saved=await call('saveData',o);if(original&&original.id!==saved.id)await call('deleteData',original.id);close();await load(false)}catch(err){alert('Erreur : '+err.message)}}}
+function asDayEditField(k,label,value,kind){
+ const time=kind==='hour',v=value==null?'':String(value);
+ return '<label class="as-day-field"><small>'+esc(label)+'</small><input data-k="'+k+'" aria-label="'+esc(label)+'" type="text" '+(time?'inputmode="numeric" placeholder="00:00" maxlength="5" ':'')+'value="'+esc(v)+'"></label>';
+}
+function asDayEditHour(v){
+ const m=/^(\d{1,2})[:hH]([0-5]\d)$/.exec(String(v||'').trim());
+ return m&&+m[1]<=47?String(+m[1]).padStart(2,'0')+':'+m[2]:'';
+}
+function asDayEditMain(r){
+ const f=asDayEditField;
+ return '<div class="detailgrid"><div class="detailbox"><small>Début</small><div class="as-day-pair">'+f('service','Lieu',r.service)+f('start','Heure',r.start,'hour')+'</div></div><div class="detailbox"><small>Fin</small><div class="as-day-pair">'+f('destination','Lieu',r.destination)+f('end','Heure',r.end,'hour')+'</div></div></div><div class="detailgrid three"><div class="detailbox">'+f('work','Temps de travail',r.work)+'</div><div class="detailbox">'+f('rr','Bonif.',r.rr)+'</div><div class="detailbox">'+f('pay','CHS',r.pay)+'</div></div>';
+}
+function asDayEditSegment(t,i){
+ const f=asDayEditField;
+ return '<div class="segment-card segment-tone-'+(i%3+1)+' as-day-segment"><input type="hidden" data-k="line" value="'+esc(t.line||'')+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div>'+f('vehicle','Voiture',t.vehicle||t.line||'')+'</div></div><button type="button" class="as-day-remove" data-remove aria-label="Retirer cette tranche">×</button></div><div class="segment-body"><div class="as-day-four">'+f('from','Départ',t.from)+f('start','Début',t.start,'hour')+f('end','Fin',t.end,'hour')+f('to','Arrivée',t.to)+'</div></div></div>';
+}
+function asDayEditRenumber(segs){
+ Array.from(segs.children).forEach((el,i)=>{el.classList.remove('segment-tone-1','segment-tone-2','segment-tone-3');el.classList.add('segment-tone-'+(i%3+1));el.querySelector('.segment-title').textContent='Tranche '+(i+1)});
+}
+function asDayEditValues(root){
+ return Object.fromEntries(Array.from(root.querySelectorAll('[data-k]')).map(el=>[el.dataset.k,el.value.trim()]));
+}
+function asDayEditValidate(r){
+ if(r.status){r.job=r.service=r.destination=r.start=r.end='';r.segments=[];return ''}
+ r.start=asDayEditHour(r.start);r.end=asDayEditHour(r.end);
+ if(!r.service||!r.destination||!r.start||!r.end)return 'Vérifiez les lieux et les heures de début et de fin.';
+ if(!r.segments.length)return 'Ajoutez au moins une tranche.';
+ for(const t of r.segments){t.start=asDayEditHour(t.start);t.end=asDayEditHour(t.end);if(!t.from||!t.to||!t.start||!t.end)return 'Vérifiez les quatre cases de chaque tranche.';const m=/^(\d+)\s*[-:]\s*\d+$/.exec(t.vehicle||'');if(m)t.line=m[1]}
+ return '';
+}
+function editor(id,date){
+ const original=id?records.find(x=>x.id===id):null;
+ if(id&&!original)return;
+ const r=original||{driver:personalDriver,date:date||selected,segments:[]};
+ if(!canEdit(r.driver))return;
+ const initial=absenceCode(r)||r.status||'';
+ const title=original?'Modifier la journée':'Ajouter une journée';
+ const heading=()=>{$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span><span class="detail-title-job">'+title+'</span>';document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()))};
+ modal(title,'<div class="as-day-choose"><h3>Est-ce une journée de travail ?</h3><div class="as-day-choice-buttons"><button type="button" class="primary" id="asDayWork">Oui · Service</button><button type="button" id="asDayOff">Non · Congé / repos</button></div><button type="button" id="asDayCancel">Annuler</button></div>');heading();
+ $('asDayCancel').onclick=()=>original?detail(original.id):close();
+ $('asDayWork').onclick=()=>openForm(true);$('asDayOff').onclick=()=>openForm(false);
+ function openForm(work){
+  const statuses=Object.keys(TL_DAY_CODES),code=tlDayCode(initial)||initial||'R';
+  if(!statuses.includes(code))statuses.push(code);
+  const people=personalDriver==='Arnold'?PEOPLE:[personalDriver];
+  const ss=work?(original&&!absenceCode(original)?serviceTranches(original):[]):[];
+  const base=work&&!initial?r:{...r,job:'',service:'',start:'',destination:'',end:'',work:work?'':r.work,rr:work?'':r.rr,pay:work?'':r.pay};
+  modal(title,'<form id="editForm" class="as-day-edit"><div class="as-day-context"><label>Chauffeur<select id="asDayDriver">'+people.map(p=>'<option '+(p===r.driver?'selected':'')+'>'+esc(p)+'</option>').join('')+'</select></label><label>Date<input id="asDayDate" type="date" required value="'+esc(r.date)+'"></label></div><div id="asDayMain">'+(work?asDayEditField('job','JT',base.job)+asDayEditMain(base):'<label>Code journée SelfService<select data-k="status">'+statuses.map(c=>'<option value="'+esc(c)+'" '+(c===code?'selected':'')+'>'+esc(c+' — '+(TL_DAY_CODES[c]?.label||c))+'</option>').join('')+'</select></label><div class="detailgrid three"><div class="detailbox">'+asDayEditField('work','Temps de travail',base.work)+'</div><div class="detailbox">'+asDayEditField('rr','Bonif.',base.rr)+'</div><div class="detailbox">'+asDayEditField('pay','CHS',base.pay)+'</div></div>')+'</div>'+(work?'<h3>Tranches du service</h3><div class="segment-list" id="asDaySegments">'+(ss.length?ss:[{}]).map(asDayEditSegment).join('')+'</div><button type="button" id="asDayAdd">+ Ajouter une tranche</button>':'')+'<p id="asDayError" role="status"></p><div class="service-actions"><button type="submit" id="asDaySave">Enregistrer</button><button type="button" id="asDayBack">Type de journée</button><button type="button" id="cancelEdit">Annuler</button></div></form>');heading();
+  const form=$('editForm'),segs=$('asDaySegments'),save=$('asDaySave');let changed=false;
+  form.oninput=()=>{changed=true};
+  const abandon=()=>!changed||confirm('Abandonner les modifications non enregistrées ?');
+  $('cancelEdit').onclick=()=>{if(abandon())original?detail(original.id):close()};
+  $('asDayBack').onclick=()=>{if(abandon())editor(id,date)};
+  if(segs){$('asDayAdd').onclick=()=>{segs.insertAdjacentHTML('beforeend',asDayEditSegment({},segs.children.length));changed=true};segs.onclick=e=>{const b=e.target.closest('[data-remove]');if(b){b.closest('.as-day-segment').remove();asDayEditRenumber(segs);changed=true}}}
+  form.onsubmit=async e=>{
+   e.preventDefault();if(save.disabled)return;
+   const o={...asDayEditValues($('asDayMain')),driver:$('asDayDriver').value,date:$('asDayDate').value,status:work?'':$('asDayMain').querySelector('[data-k="status"]').value,segments:segs?Array.from(segs.children).map(asDayEditValues):[],notes:original?realNote(original):'',source:'Saisie web'};
+   if(!canEdit(o.driver)||!o.date)return;
+   const error=asDayEditValidate(o);if(error){$('asDayError').textContent=error;return}
+   if(original&&(o.date!==original.date||o.driver!==original.driver)&&!confirm('Déplacer cette journée vers la nouvelle date / le nouveau chauffeur ?'))return;
+   if(records.some(x=>x.driver===o.driver&&x.date===o.date&&(!original||x.id!==original.id))){$('asDayError').textContent='Une journée existe déjà pour ce chauffeur et cette date.';return}
+   save.disabled=true;$('asDayError').textContent='';
+   try{const saved=await call('saveData',o);if(original&&saved?.id&&original.id!==saved.id)await call('deleteData',original.id);close();await load(false)}
+   catch(err){if($('asDayError'))$('asDayError').textContent='Erreur : '+err.message;save.disabled=false}
+  };
+ }
+}
 async function remove(id){if(!confirm('Supprimer ce service et sa note ?'))return;try{await call('deleteData',id);close();await load(false)}catch(e){alert(e.message)}}
 function download(name,text,type){var url=URL.createObjectURL(new Blob([text],{type:type}));var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},10000)}
 function ie(x){return String(x==null?'':x).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;')}
@@ -3436,5 +3500,36 @@ html[data-mode]:not(.as-mail-mode) body:has(#planningMain:not(.hidden)){min-heig
 #asPlanConfirm input{width:18px;height:18px;flex:none}
 #asPlanPdfPreview [hidden],#asPlanFilters[hidden],#asPlanConfirm[hidden]{display:none!important}
 #overlay .dialog:has(#asPlanPdfPreview){width:min(96vw,760px);max-width:760px}
+</style>
+
+<style id="as-day-edit-card-v1">
+#editForm,.as-plan-detail.as-day-edit{display:grid;gap:12px;min-width:0}
+.as-day-edit .as-day-context,.as-day-edit .as-day-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.as-day-edit .as-day-four{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.8fr);gap:5px}
+.as-day-edit .as-day-field{display:grid;gap:4px;min-width:0;font-size:12px}
+.as-day-edit .as-day-field small{font-size:11px;font-weight:600;color:inherit}
+.as-day-edit input,.as-day-edit select,.as-day-edit textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px 5px!important;border:1px solid #9bb3cf!important;border-radius:8px;background:#f8fbff!important;color:#172b45!important;-webkit-text-fill-color:#172b45!important;color-scheme:light;font-size:clamp(12px,3.5vw,16px)}
+.as-day-edit .as-day-four input,.as-day-edit .as-day-pair input{text-align:center;font-weight:700}
+.as-day-edit .detailgrid{margin:8px 0;gap:6px}
+.as-day-edit .detailgrid .detailbox{min-width:0;padding:9px 7px;background:#d6e5f7;color:#172b45;border-radius:10px}
+.as-day-edit .segment-meta{min-width:0}.as-day-edit .segment-meta input{max-width:120px;font-size:18px;font-weight:800}
+.as-day-edit .segment-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.as-day-edit .as-day-remove{width:28px;height:28px;padding:0!important;font-size:20px;line-height:1;align-self:flex-start;color:#963447!important;background:#ffffff99!important;border:1px solid #b6c6da!important}
+.as-day-edit .segment-body{padding:10px}
+.as-day-edit .segment-card{color:#172b45!important}
+.as-day-edit .segment-tone-1{background:#d1eff0!important;border-color:#88cdd0!important}
+.as-day-edit .segment-tone-2{background:#e0e5fb!important;border-color:#b4bdf1!important}
+.as-day-edit .segment-tone-3{background:#f8e8ca!important;border-color:#e1c28b!important}
+.as-day-edit .segment-title{color:#415a75!important}
+.as-day-edit .segment-bus{background:#ffffff80!important}
+.as-day-edit #asDayError{font-size:13px;color:#a52a36;margin:0}
+.as-day-edit #asDayError:empty{display:none}
+.as-day-choose{display:grid;gap:12px;text-align:center}
+.as-day-choice-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.as-day-edit .as-day-off>.as-day-field,.as-day-edit .as-day-off>.detailgrid:not(.three){display:none}
+#asPlanPdfPreview .as-day-edit .detailgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#asPlanPdfPreview .as-day-edit .detailgrid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#asPlanPdfPreview .as-day-edit .segment-list{display:grid;gap:8px}
+#asPlanPdfPreview .as-day-edit .as-day-four input{padding:7px 2px!important}
 </style>
 </body></html>
