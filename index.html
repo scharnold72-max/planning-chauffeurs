@@ -2127,7 +2127,7 @@ function editor(id,date){
   if(!workBuilt){const base=wasWork?r:{},ss=wasWork?serviceTranches(r):[];area.innerHTML='<div id="asDayMain">'+asDayEditField('job','JT',base.job)+asDayEditMain(base)+'</div><h3>Tranches du service</h3><div class="segment-list" id="asDaySegments">'+(ss.length?ss:[{}]).map(asDayEditSegment).join('')+'</div><button type="button" id="asDayAdd">+ Ajouter une tranche</button>';workBuilt=true;const segs=$('asDaySegments');$('asDayAdd').onclick=()=>{segs.insertAdjacentHTML('beforeend',asDayEditSegment({},segs.children.length));changed=true};segs.onclick=e=>{const btn=e.target.closest('[data-remove]');if(btn){btn.closest('.as-day-segment').remove();asDayEditRenumber(segs);changed=true}}}
   paint();
  };
- if(wasWork){service.onclick();changed=false}else paint();
+ paint();
  function hideConfirmation(){pending=null;confirmBox.hidden=true;save.focus()}
  $('asDayNo').onclick=hideConfirmation;
  confirmBox.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hideConfirmation()}});
