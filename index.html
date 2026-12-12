@@ -1884,7 +1884,7 @@ function asParsePlanningRows(rows){
  const duration=/\s+(-?\d+h\d{2})(?:\s+(-?\d+h\d{2}))?(?:\s+(\d+[.,]\d{2}))?$/i;
  const tranche=/^(?:(\d+)\s+)?(?:(\d+\s*-\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i;
  const main=/^(.*?)\s+([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)(?:\s+(.+))?$/i;
- const time=t=>{const a=t.split(':').map(Number);if(a[0]>23||a[1]>59)throw Error('Heure non reconnue : '+t);return t.padStart(5,'0')};
+ const time=t=>{const a=t.split(':').map(Number);if(a[0]>47||a[1]>59)throw Error('Heure non reconnue : '+t);return t.padStart(5,'0')};
  function add(s,r){let m=tranche.exec(s);if(!m)throw Error('Tranche à vérifier ('+r.date+') : '+s);r.segments.push({line:m[1]||'',vehicle:(m[2]||'').replace(/\s/g,''),from:m[3],start:time(m[4]),end:time(m[5]),to:m[6]})}
  for(let raw of rows){
   const s=raw.trim().replace(/\s+/g,' ');if(!s||/^(?:HASTUS|tl\b|Jour de Travail|En vigueur|Division:|Agt\b)/i.test(s))continue;
@@ -2072,7 +2072,7 @@ function asDayEditField(k,label,value,kind){
  return '<label class="as-day-field"><small>'+esc(label)+'</small><input data-k="'+k+'" aria-label="'+esc(label)+'" type="text" '+(time?'inputmode="numeric" placeholder="00:00" maxlength="5" ':'')+'value="'+esc(v)+'"></label>';
 }
 function asDayEditHour(v){
- const m=/^(\d{1,2})[:hH]([0-5]\d)$/.exec(String(v||'').trim());
+ const raw=String(v||'').trim();const m=/^(\d{1,2})[:hH]([0-5]\d)$/.exec(raw)||/^(\d{1,2})([0-5]\d)$/.exec(raw);
  return m&&+m[1]<=47?String(+m[1]).padStart(2,'0')+':'+m[2]:'';
 }
 function asDayEditMain(r){
