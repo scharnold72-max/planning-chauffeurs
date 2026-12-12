@@ -1653,7 +1653,27 @@ function asPrintFavorites(items){
  win.document.open();
  win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Journées favorites</title><style>'+css+'</style></head><body>'+
  '<div class="toolbar"><strong>AS Calendrier · '+items.length+' journée(s)</strong><button type="button" id="printFavPDF">🖨️ Imprimer / Enregistrer en PDF</button></div>'+
- pages+'</body></html>');
+ pages+'
+<style id="as-planning-header-theme-v2">
+/* La barre supérieure suit le mode choisi, sans changer les cartes ni les menus. */
+html[data-mode="light"]{--as-head-bg:#e8eef5;--as-head-bar:linear-gradient(180deg,#fff,#e1e9f2);--as-head-ink:#24364b;--as-head-icon:#34516c;--as-head-edge:#aabacc;--as-head-active:#cbd9e7}
+html[data-mode="dark"]{--as-head-bg:#15171b;--as-head-bar:linear-gradient(180deg,#30343b,#202329);--as-head-ink:#f1f3f5;--as-head-icon:#e0e3e7;--as-head-edge:#626870;--as-head-active:#4a5059}
+html[data-mode="swiss"]{--as-head-bg:#981b30;--as-head-bar:linear-gradient(180deg,#c32139,#a9182d);--as-head-ink:#fff;--as-head-icon:#fff;--as-head-edge:#ffb9c1;--as-head-active:#ffffff30}
+html[data-mode="colombian"]{--as-head-bg:#785500;--as-head-bar:linear-gradient(180deg,#ffe079,#edbb26);--as-head-ink:#172c55;--as-head-icon:#172c55;--as-head-edge:#a47b12;--as-head-active:#a178183d}
+html[data-mode="ecuadorian"]{--as-head-bg:#112b55;--as-head-bar:linear-gradient(180deg,#244f95,#17366c);--as-head-ink:#fff;--as-head-icon:#ffe082;--as-head-edge:#f1c63a;--as-head-active:#ffffff30}
+html[data-mode="kosovo"]{--as-head-bg:#233d77;--as-head-bar:linear-gradient(180deg,#31569b,#243d79);--as-head-ink:#fff;--as-head-icon:#ffe2a1;--as-head-edge:#d6af58;--as-head-active:#ffffff30}
+html[data-mode="dominican"]{--as-head-bg:#142d58;--as-head-bar:linear-gradient(115deg,#173d78 0%,#25375f 48%,#9e2339 100%);--as-head-ink:#fff;--as-head-icon:#fff;--as-head-edge:#e5d8df;--as-head-active:#ffffff30}
+html[data-mode="grillos"]{--as-head-bg:#315e40;--as-head-bar:linear-gradient(180deg,#477c50,#315e40);--as-head-ink:#fff;--as-head-icon:#e8f6d8;--as-head-edge:#add1a3;--as-head-active:#ffffff30}
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader.top{background:var(--as-head-bg)!important}
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader .header-toolbar{background:var(--as-head-bar)!important;border-color:var(--as-head-edge)!important;box-shadow:inset 0 1px #ffffff26,0 2px 7px #0002!important}
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.profile-pill,.toolbar-identity){color:var(--as-head-ink)!important}
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity) .tl-icon,
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader #asLogo{color:var(--as-head-icon)!important}
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader #asSwitch{border-inline-end-color:var(--as-head-edge)!important}
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity):is([aria-pressed="true"],[aria-expanded="true"]){background:var(--as-head-active)!important;color:var(--as-head-ink)!important}
+html[data-mode]:not([data-mode="natural"]):not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity):focus-visible{outline-color:var(--as-head-icon)!important}
+</style>
+</body></html>');
  win.document.close();
  win.document.getElementById('printFavPDF').onclick=function(){win.focus();win.print()};
 }
