@@ -3032,4 +3032,23 @@ html #asMailMain #asMailFolderContent .as-mail-context{max-width:calc(100vw - 24
 html #asMailMain #asMailFolderContent .as-mail-reader{padding:7px!important;overflow-wrap:anywhere}
 html #asMailMain #asMailFolderContent select,html #asMailMain #asMailFolderContent button{max-width:100%;overflow-wrap:anywhere}
 }
+</style><style id="as-flat-agenda-style">
+/* Une seule surface par date. L'en-tête, les couleurs et le contenu restent inchangés. */
+#planningMain #agenda .agenda-day{box-shadow:none}
+#planningMain #agenda .agenda-day > .service{
+ background:transparent!important;
+ border:0!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+ margin:0;
+ padding:10px 10px;
+}
+#planningMain #agenda .agenda-day > .service + .service{
+ border-top:1px solid #dce3ed!important;
+}
+html[data-theme="dark"] #planningMain #agenda .agenda-day > .service + .service{
+ border-top-color:#40516b!important;
+}
+@media(hover:hover){#planningMain #agenda .agenda-day > .service:hover{background:#2878d008!important}}
+#planningMain #agenda .agenda-day > .service:active{background:#2878d012!important}
 </style></body></html>
