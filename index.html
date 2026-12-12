@@ -854,7 +854,7 @@ body.as-session-resuming #demoLogin{display:none!important}
 #asFavEntries .as-fav-actions button{padding:7px 9px;white-space:nowrap;font-size:12px}
 </style><style id="as-tl-day-codes-style">
 #tlDayMeaning{display:block;margin-top:5px;line-height:1.4;overflow-wrap:anywhere}
-</style><style id="as-heures-reelles-style">.segment-times:has(.as-real-end){display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;font-size:clamp(11px,3vw,16px)}.as-real-end{display:inline-flex;align-items:center;gap:3px;margin-left:auto;vertical-align:middle;white-space:nowrap;flex:none}.segment-times .as-real-end label{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700}.segment-times:has(.as-real-end){align-items:end}.as-real-end label{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12px;white-space:nowrap}.as-real-end input{width:84px;min-width:0;padding:4px 2px;font-size:12px;background:white;color:#172b45;border:1px solid #7b9bbb;border-radius:8px}.as-real-result{display:none;font-size:12px;font-weight:700;color:#175b87}.as-real-report{margin-top:12px;padding:11px;border:1px solid #b5c9df;border-radius:12px;background:#f0f5fc;color:#152a45}.as-real-fields{display:flex;gap:7px;flex-wrap:wrap;align-items:end}.as-real-fields label{font-size:12px;display:flex;flex-direction:column;gap:4px}.as-real-fields input{padding:8px;border:1px solid #a5b9d1;border-radius:8px;background:white;color:#172b45}.as-real-dot{background:#ed8b22!important}</style><style>.as-doc-panel{display:grid;gap:18px}.as-doc-option+.as-doc-option{border-top:1px solid #8293ac66;padding-top:18px}.as-doc-option p{margin:10px 0}.as-doc-line{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.as-doc-line label{display:grid;gap:5px;flex:1;min-width:120px}.as-doc-line label[hidden]{display:none!important}.as-doc-line input,.as-doc-line select{padding:9px;border:1px solid #8293ac88;border-radius:8px;background:transparent;color:inherit;max-width:100%}.as-doc-line select option{background:Canvas;color:CanvasText}.as-doc-option button{max-width:100%;white-space:normal}<style id="as-login-code-visibility-v1">
+</style><style id="as-heures-reelles-style">.segment-times:has(.as-real-end){display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;font-size:clamp(11px,3vw,16px)}.as-real-end{display:inline-flex;align-items:center;gap:3px;margin-left:auto;vertical-align:middle;white-space:nowrap;flex:none}.segment-times .as-real-end label{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700}.segment-times:has(.as-real-end){align-items:end}.as-real-end label{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12px;white-space:nowrap}.as-real-end input{width:84px;min-width:0;padding:4px 2px;font-size:12px;background:white;color:#172b45;border:1px solid #7b9bbb;border-radius:8px}.as-real-result{display:none;font-size:12px;font-weight:700;color:#175b87}.as-real-report{margin-top:12px;padding:11px;border:1px solid #b5c9df;border-radius:12px;background:#f0f5fc;color:#152a45}.as-real-fields{display:flex;gap:7px;flex-wrap:wrap;align-items:end}.as-real-fields label{font-size:12px;display:flex;flex-direction:column;gap:4px}.as-real-fields input{padding:8px;border:1px solid #a5b9d1;border-radius:8px;background:white;color:#172b45}.as-real-dot{background:#ed8b22!important}</style><style>.as-doc-panel{display:grid;gap:18px}.as-doc-option+.as-doc-option{border-top:1px solid #8293ac66;padding-top:18px}.as-doc-option p{margin:10px 0}.as-doc-line{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.as-doc-line label{display:grid;gap:5px;flex:1;min-width:120px}.as-doc-line label[hidden]{display:none!important}.as-doc-line input,.as-doc-line select{padding:9px;border:1px solid #8293ac88;border-radius:8px;background:transparent;color:inherit;max-width:100%}.as-doc-line select option{background:Canvas;color:CanvasText}.as-doc-option button{max-width:100%;white-space:normal}.as-doc-option[hidden],#settingsMenu .as-settings-submenu[hidden]{display:none!important}#settingsMenu .as-settings-submenu{margin:0 0 5px 12px;padding-left:7px;border-left:2px solid #789bc777}#settingsMenu .as-settings-submenu button{font-size:13px;padding:10px 7px;line-height:1.35}#settingsMenu .as-settings-chevron{margin-left:auto;font-size:15px;flex:none}#settingsMenu .as-settings-group[aria-expanded="true"] .as-settings-chevron{transform:rotate(90deg)}</style><style id="as-login-code-visibility-v1">
 #demoLogin .as-login-code{display:flex;align-items:stretch;gap:7px}
 #demoLogin .as-login-code #demoCode{flex:1;min-width:0}
 #demoLogin .as-login-code #demoCodeToggle{flex:none;min-width:84px;padding:9px 11px;margin:0;border-radius:10px;border:1px solid #64748b;background:#edf4fc;color:#173b68;font-size:13px;font-weight:700}
@@ -1114,7 +1114,7 @@ function choixOpen(eventId,adminDriver,returnToPlanning){
  var canAssign=!found&&personalDriver==='Arnold'&&PEOPLE.includes(adminDriver);
  var picker=canAssign?'<label>Chauffeur<select name="assignedDriver">'+PEOPLE.map(function(p){return '<option'+(p===driver?' selected':'')+'>'+esc(p)+'</option>'}).join('')+'</select></label>':'';
  modal(found?'Modifier le jour de planification':canAssign?'Ajouter un jour de planification':'Ajouter votre jour de planification','<form id="choixForm" class="choix-form">'+picker+'<label>Date<input type="date" name="date" required value="'+esc(found?found.date:selected)+'"></label><label>Heure<input type="time" name="time" required value="'+esc(found?choixTime(found.time):'')+'"></label><div class="actions"><button class="primary" type="submit">Enregistrer</button>'+(found?'<button type="button" id="choixDelete">Supprimer</button>':'')+'</div><p id="choixStatus" class="muted"></p></form>');
- if(returnToPlanning)addProfileNavigation('planning');
+ if(returnToPlanning)
  $('choixForm').onsubmit=async function(e){e.preventDefault();var f=e.target,btn=f.querySelector('[type=submit]');btn.disabled=true;try{await call('choixSave',{id:found?found.id:'',driver:canAssign?f.elements.assignedDriver.value:driver,date:f.elements.date.value,time:f.elements.time.value});if(!returnToPlanning)close();await choixLoad();if(returnToPlanning&&f.isConnected)returnToPlanning();}catch(err){$('choixStatus').textContent='Erreur : '+err.message}finally{btn.disabled=false}};
  if(found)$('choixDelete').onclick=async function(){if(!confirm('Supprimer ce choix des horaires ?'))return;try{await call('choixDelete',found.id);var previous=$('choixForm');if(!returnToPlanning)close();await choixLoad();if(returnToPlanning&&previous.isConnected)returnToPlanning()}catch(e){$('choixStatus').textContent='Erreur : '+e.message}};
 }
@@ -1506,7 +1506,7 @@ function asFavoriteJob(r){
 function asOpenFavorites(){
  if(!sessionToken)return;
  modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. 30 favoris maximum. Les J’aime non protégés expirent après 6 mois.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">⬇ Créer PDF de favoris</button></div>');
- addProfileNavigation('favorites');
+ 
  var fav=asFavRead(),items=records.filter(r=>fav.includes(asFavIdentity(r))).sort((a,b)=>a.date.localeCompare(b.date));
  var list=$('asFavEntries');
  list.innerHTML=items.length?items.map((r,i)=>
@@ -1847,10 +1847,12 @@ function dayBalance(){
  $('asBalanceStatus').textContent='Total : '+total+' jours';
  printPage('AS Calendrier · Bilan des journées',driver+' · Du '+european(from)+' au '+european(to),['Code','Catégorie','Jours'],body,'<tr><td colspan="2">Total</td><td>'+total+'</td></tr>','');
 }
-function open(){
+function open(kind){
  if(!sessionToken)return;
+ if(kind==='favorites')return asOpenFavorites();
+ var titles={hours:'PDF des heures supplémentaires',bonus:'PDF des bonifications',balance:'Bilan des journées'};
  var today=new Date(),first=iso(new Date(today.getFullYear(),today.getMonth(),1)),last=iso(today);
- modal('Documents PDF','<div class="as-doc-panel">'+
+ modal(titles[kind]||'Documents PDF','<div class="as-doc-panel">'+
  '<div class="as-doc-option"><strong>⭐ PDF des favoris</strong><p>Vos journées J’aime et leurs détails, avec protection des favoris.</p><button type="button" id="asDocFavorites">Créer PDF de favoris</button></div>'+
  '<div class="as-doc-option"><strong>⏱ PDF des heures supplémentaires</strong><p>Calcul par mois civil : écarts par tranche, pauses comptabilisées et total mensuel.</p><div class="as-doc-line"><label>Mois<input type="month" id="asDocMonth" value="'+first.slice(0,7)+'"></label></div><button type="button" id="asDocHours">Créer PDF des heures supplémentaires</button><p class="as-doc-info">Les heures réelles enregistrées sur cet appareil seulement.</p></div>'+
  '<div class="as-doc-option"><strong>💰 PDF des bonifications</strong><p>Calcul CHS en CHF pour les journées travaillées durant la période choisie.</p><div class="as-doc-line"><label>Année<input type="number" id="asDocYear" min="2020" max="2100" value="'+today.getFullYear()+'"></label><label>Période<select id="asDocMode"><option value="month">Un mois</option><option value="range">Plusieurs mois</option><option value="year">Année entière</option></select></label><label id="asDocFromLabel">Du mois<select id="asDocFrom">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label><label id="asDocToLabel" hidden>Au mois<select id="asDocTo">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label></div><button type="button" id="asDocBonus">Créer PDF des bonifications</button><p id="asDocStatus" class="as-doc-info" role="status"></p></div></div>');
@@ -1869,14 +1871,25 @@ function open(){
  function updateRange(){document.getElementById('asDocFromLabel').hidden=mode.value==='year';document.getElementById('asDocToLabel').hidden=mode.value!=='range';if(+to.value<+from.value)to.value=from.value;Array.from(to.options).forEach(o=>o.disabled=+o.value<+from.value)}
  mode.onchange=from.onchange=updateRange;updateRange();
  document.getElementById('asDocBonus').onclick=bonifications;
+ if(titles[kind]){
+  var chosen={hours:'asDocHours',bonus:'asDocBonus',balance:'asBalancePdf'}[kind];
+  document.querySelectorAll('.as-doc-panel .as-doc-option').forEach(function(section){section.hidden=!section.querySelector('#'+chosen);if(!section.hidden){section.style.borderTop='0';section.style.paddingTop='0';}});
+ }
 }
 var original=profileLinks;
 profileLinks=function(){
  var arr=original();
- arr.splice(1,0,['documents','Documents PDF','<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h8"/>',open]);
+ arr.splice(1,0,['documents','Documents PDF','<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h8"/>',open,[
+  ['PDF des favoris',function(){open('favorites')}],
+  ['PDF des heures supplémentaires',function(){open('hours')}],
+  ['PDF des bonifications',function(){open('bonus')}],
+  ['Bilan des journées',function(){open('balance')}]
+ ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
- if(planning&&att){planning[1]='Planification ATT';planning[3]=function(){modal('Planification ATT','<div class="as-doc-panel"><div class="as-doc-option"><button type="button" id="asPlanDays">Jours de votre planification ATT</button><p>Pour choisir vos horaires de travail.</p></div><div class="as-doc-option"><button type="button" id="asPlanCalendar">Calendrier ATT</button><p>Pour planifier vos horaires de travail à l’avance.</p></div></div>');document.getElementById('asPlanDays').onclick=function(){openProfilePlanning()};document.getElementById('asPlanCalendar').onclick=att[3];};}
+ if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planification ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]]];}
+ var ics=arr.find(x=>x[0]==='ics');
+ if(ics)ics[4]=[['Importer un fichier ICS',openProfileImport],['Télécharger un fichier ICS',openProfileExportICS]];
  var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
 };
 })()
@@ -2055,7 +2068,7 @@ function attHoliday(k){var y=+k.slice(0,4);var fixed={'01-01':'Nouvel An','01-02
 function attSchool(k){for(var i=0;i<attState.school.length;i++){var p=attState.school[i];if(p.start<=k&&k<p.end)return p.label}return ''}
 function attBusSvg(){return '<svg class="att-bus" viewBox="0 0 130 46" xmlns="http://www.w3.org/2000/svg" aria-label="Bus"><rect x="5" y="5" width="120" height="32" rx="8" fill="#eaf5ff" stroke="#73a6d5" stroke-width="2"/><rect x="13" y="10" width="86" height="15" rx="3" fill="#3a87b7"/><path d="M101 10h15v15h-15z" fill="#8bc5e6"/><path d="M6 29h118v5H6z" fill="#e32636"/><circle cx="30" cy="37" r="7" fill="#142c4c"/><circle cx="105" cy="37" r="7" fill="#142c4c"/><circle cx="30" cy="37" r="3" fill="#d6e4f1"/><circle cx="105" cy="37" r="3" fill="#d6e4f1"/><text x="56" y="22" font-size="11" font-weight="bold" fill="white">TL</text></svg>'}
 function attStatus(msg){if($('attStatus'))$('attStatus').textContent=msg}
-function attOpen(){attState.driver=personalDriver;attState.year=2027;attState.period=2;attState.free=[];attState.dirty=false;modal('Calendrier de planification','<div class="att-panel"><div class="att-toolbar"><label>Chauffeur<span class="att-driver-name">'+esc(attState.driver)+'</span></label><input id="attYear" type="hidden" value="'+attState.year+'"><label>Période<select id="attPeriod">'+[1,2,3,4,5].map(function(i){return '<option value="'+i+'">ATT'+i+'</option>'}).join('')+'<option value="libre">Dates libres</option></select></label><label>Du<input id="attFrom" type="date"></label><label>Au<input id="attTo" type="date"></label></div><div class="att-period-controls"><button id="attToggleEdit" type="button">✎ Modifier les cinq périodes</button><button id="attSavePeriods" class="att-save-periods" type="button" style="display:none">Enregistrer les périodes</button></div><div id="attPeriodEdit" class="att-period-edit" style="display:none"></div><p id="attStatus" class="muted att-status">Chargement…</p><div id="attList" class="att-list"></div><div class="att-legend"><span><i class="att-dot" style="background:#dcecd2"></i>Samedi</span><span><i class="att-dot" style="background:#fae0ce"></i>Dimanche</span><span><i class="att-dot" style="background:#ffe37a"></i>Férié</span><span><i class="att-dot" style="background:#e8ebef"></i>Vacances scolaires</span></div><div id="attCount" class="muted"></div><div class="att-actions"><button class="primary" id="attSave">Enregistrer les congés</button><button id="attPdf">Exporter PDF</button><button id="attReload">Recharger</button></div></div>');document.querySelector('.dialog').classList.add('att-dialog');addProfileNavigation('att');$('attPeriod').value='2';$('attPeriod').onchange=attSwitch;$('attFrom').onchange=attManualDates;$('attTo').onchange=attManualDates;$('attSave').onclick=attSave;$('attPdf').onclick=attPDF;$('attReload').onclick=function(){attLoadPeriods();attFetchSchool()};$('attToggleEdit').onclick=function(){var e=$('attPeriodEdit'),open=e.style.display==='none';e.style.display=open?'grid':'none';$('attSavePeriods').style.display=open?'inline-block':'none'};$('attSavePeriods').onclick=attSavePeriods;attFetchSchool();attLoadPeriods()}
+function attOpen(){attState.driver=personalDriver;attState.year=2027;attState.period=2;attState.free=[];attState.dirty=false;modal('Calendrier de planification','<div class="att-panel"><div class="att-toolbar"><label>Chauffeur<span class="att-driver-name">'+esc(attState.driver)+'</span></label><input id="attYear" type="hidden" value="'+attState.year+'"><label>Période<select id="attPeriod">'+[1,2,3,4,5].map(function(i){return '<option value="'+i+'">ATT'+i+'</option>'}).join('')+'<option value="libre">Dates libres</option></select></label><label>Du<input id="attFrom" type="date"></label><label>Au<input id="attTo" type="date"></label></div><div class="att-period-controls"><button id="attToggleEdit" type="button">✎ Modifier les cinq périodes</button><button id="attSavePeriods" class="att-save-periods" type="button" style="display:none">Enregistrer les périodes</button></div><div id="attPeriodEdit" class="att-period-edit" style="display:none"></div><p id="attStatus" class="muted att-status">Chargement…</p><div id="attList" class="att-list"></div><div class="att-legend"><span><i class="att-dot" style="background:#dcecd2"></i>Samedi</span><span><i class="att-dot" style="background:#fae0ce"></i>Dimanche</span><span><i class="att-dot" style="background:#ffe37a"></i>Férié</span><span><i class="att-dot" style="background:#e8ebef"></i>Vacances scolaires</span></div><div id="attCount" class="muted"></div><div class="att-actions"><button class="primary" id="attSave">Enregistrer les congés</button><button id="attPdf">Exporter PDF</button><button id="attReload">Recharger</button></div></div>');document.querySelector('.dialog').classList.add('att-dialog');$('attPeriod').value='2';$('attPeriod').onchange=attSwitch;$('attFrom').onchange=attManualDates;$('attTo').onchange=attManualDates;$('attSave').onclick=attSave;$('attPdf').onclick=attPDF;$('attReload').onclick=function(){attLoadPeriods();attFetchSchool()};$('attToggleEdit').onclick=function(){var e=$('attPeriodEdit'),open=e.style.display==='none';e.style.display=open?'grid':'none';$('attSavePeriods').style.display=open?'inline-block':'none'};$('attSavePeriods').onclick=attSavePeriods;attFetchSchool();attLoadPeriods()}
 async function attFetchSchool(){try{var data=await call('attSchoolCalendar');if(!data||!Array.isArray(data.periods)||!data.periods.length)throw Error('Aucune période reçue');attState.school=data.periods;attState.schoolReady=true;render();attPaint();if(data.warning)attStatus('Vacances VD : dates de secours. '+data.warning)}catch(e){attState.schoolReady=false;attStatus('Vacances scolaires non chargées : '+e.message)}}
 async function attLoadPeriods(){var year=Number($('attYear').value);if(!Number.isInteger(year)||year<2020||year>2100){attStatus('Année invalide');return}attState.year=year;attStatus('Chargement des périodes…');try{var data=await call('attPeriodsLoad',year);if(!$('attYear')||Number($('attYear').value)!==year)return;attState.periods=data.periods;attRenderPeriodEditor();attSwitch();}catch(e){attStatus('Erreur des périodes : '+e.message+' — déployez le nouveau Code.gs')}}
 function attRenderPeriodEditor(){if(!$('attPeriodEdit'))return;$('attPeriodEdit').innerHTML=attState.periods.map(function(p,i){return '<div class="att-period-card"><strong>ATT'+(i+1)+'-'+attState.year+'</strong><label>Du<input type="date" data-p="'+i+'" data-side="from" value="'+esc(p.from)+'"></label><label>Au<input type="date" data-p="'+i+'" data-side="to" value="'+esc(p.to)+'"></label></div>'}).join('');$('attPeriodEdit').querySelectorAll('input').forEach(function(el){el.onchange=function(){var i=Number(el.dataset.p),side=el.dataset.side;attState.periods[i][side]=el.value;if(attState.period===i+1){$('attFrom').value=attState.periods[i].from;$('attTo').value=attState.periods[i].to;attSetDates(false)}attStatus('Dates modifiées : cliquez sur « Enregistrer les périodes » pour les conserver.')}})}
@@ -2288,7 +2301,7 @@ $('addPersonalChoice').onclick=function(){closeHeaderMenus();editPersonal('',sel
 async function openProfileUsers(){
  if(personalDriver!=='Arnold')return;
  modal('Utilisateurs','<section id="userAdmin"><p role="status">Chargement…</p></section>');
- addProfileNavigation('users');
+ 
  const panel=$('userAdmin');
  let groups=[];
  const emoji={person:'👤',group:'👥',shield:'🛡️',key:'🔑',edit:'✏️',trash:'🗑️'};
@@ -2421,18 +2434,6 @@ function profileLinks(){
  if(personalDriver==='Arnold')links.push(['users','Utilisateurs','<circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',openProfileUsers]);
  return links;
 }
-function addProfileNavigation(active){
- var nav=document.createElement('nav');nav.className='profile-links';nav.setAttribute('aria-label','Navigation du profil');
- profileLinks().forEach(function(link){
-  var current=link[0]===active;
-  var item=document.createElement(current?'span':'button');item.className='profile-link';
-  if(current)item.setAttribute('aria-current','page');else{item.type='button';item.onclick=link[3]}
-  item.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+link[2]+'</svg><span>'+link[1]+'</span>';
-  nav.append(item);
- });
- $('dialogTitle').before(nav);
- document.querySelector('.dialog').scrollTop=0;
-}
 function planningDriverOptions(defaultDriver){
  return PEOPLE.map(function(person){return '<option'+(person===defaultDriver?' selected':'')+'>'+esc(person)+'</option>'}).join('');
 }
@@ -2440,9 +2441,16 @@ function openProfileImport(){
  if(!PEOPLE.includes(personalDriver))return;
  var owner=personalDriver,isAdmin=owner==='Arnold';
  modal('Importer un fichier ICS','<div class="choix-form">'+(isAdmin?'<select id="adminIcsDriver" aria-label="Nom">'+planningDriverOptions(owner)+'</select>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="actions"><button type="button" class="primary" id="adminChooseIcs">Choisir un fichier ICS</button></div><input id="adminIcsFile" type="file" accept=".ics,text/calendar" class="hidden"></div>');
- addProfileNavigation('ics');
+ 
  $('adminChooseIcs').onclick=function(){$('adminIcsFile').click()};
  $('adminIcsFile').onchange=function(){if(this.files[0]&&personalDriver===owner)importICS(this.files[0],isAdmin?$('adminIcsDriver').value:owner)};
+}
+function openProfileExportICS(){
+ if(!sessionToken||!PEOPLE.includes(personalDriver))return;
+ var owner=personalDriver,isAdmin=owner==='Arnold';
+ var a=key(new Date(current.getFullYear(),current.getMonth(),1,12)),b=key(new Date(current.getFullYear(),current.getMonth()+1,0,12));
+ modal('Télécharger un fichier ICS','<form id="asIcsExport" class="choix-form">'+(isAdmin?'<label>Chauffeur<select name="driver">'+planningDriverOptions(owner)+'</select></label>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="formgrid"><label>Du<input name="from" type="date" required value="'+a+'"></label><label>Au<input name="to" type="date" required value="'+b+'"></label></div><div class="actions"><button type="submit" class="primary">Télécharger ICS</button></div></form>');
+ $('asIcsExport').onsubmit=function(e){e.preventDefault();var d=isAdmin?this.elements.driver.value:owner,from=this.elements.from.value,to=this.elements.to.value;if(personalDriver!==owner||!sessionToken||!PEOPLE.includes(d)||!canEdit(d))return;if(!from||!to||from>to){alert('Choisissez une période valide.');return}exportICS(d,from,to)};
 }
 function openProfilePlanning(defaultDriver){
  if(!PEOPLE.includes(personalDriver))return;
@@ -2450,7 +2458,7 @@ function openProfilePlanning(defaultDriver){
  var entries=choixEvents.filter(function(event){return PEOPLE.includes(event.driver)}).sort(function(a,b){return a.date.localeCompare(b.date)||String(a.time).localeCompare(String(b.time))});
  var options=planningDriverOptions(PEOPLE.includes(defaultDriver)?defaultDriver:'Patricio');
  modal('Jours de planification','<form id="adminPlanForm" class="choix-form">'+(isAdmin?'<select name="driver" aria-label="Nom">'+options+'</select>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="formgrid"><label>Date<input name="date" type="date" required value="'+esc(selected)+'"></label><label>Heure<input name="time" type="time" required></label></div><div class="actions"><button type="submit" class="primary">Enregistrer</button></div><p id="adminPlanStatus" role="status"></p></form>'+(entries.length?'<h3>Jours enregistrés</h3>':'')+'<div class="admin-planning-list">'+entries.map(function(event,index){return '<button type="button" data-choice-index="'+index+'">'+esc(event.driver)+' · '+esc(european(event.date))+' · '+esc(choixTime(event.time))+'</button>'}).join('')+'</div>');
- addProfileNavigation('planning');
+ 
  var form=$('adminPlanForm'),status=$('adminPlanStatus');
  form.onsubmit=async function(event){
   event.preventDefault();
@@ -2484,7 +2492,7 @@ function openProfile(section){
  var reminders=section==='reminders';
  $('profilePhotoPane').hidden=reminders;
  $('reminderPrefs').hidden=!reminders;
- addProfileNavigation(reminders?'reminders':'photo');
+ 
  $('profilePhoto').onchange=async function(){
   var file=this.files[0];if(!file)return;
   try{
@@ -2509,8 +2517,14 @@ $('profileButton').onclick=function(){
    const button=document.createElement('button');
    button.type='button';
    button.innerHTML='<svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+link[2]+'</svg><span>'+link[1]+'</span>';
-   button.onclick=function(){closeHeaderMenus();link[3]()};
-   return button;
+   if(!link[4]||!link[4].length){button.onclick=function(){closeHeaderMenus();link[3]()};return button}
+    const group=document.createElement('div'),submenu=document.createElement('div'),chevron=document.createElement('span');
+    button.className='as-settings-group';button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','asSettingsSub-'+link[0]);
+    chevron.className='as-settings-chevron';chevron.textContent='›';chevron.setAttribute('aria-hidden','true');button.appendChild(chevron);
+    submenu.className='as-settings-submenu';submenu.id='asSettingsSub-'+link[0];submenu.hidden=true;
+    link[4].forEach(function(choice){const item=document.createElement('button');item.type='button';item.textContent=choice[0];item.onclick=function(){closeHeaderMenus();choice[1]()};submenu.appendChild(item)});
+    button.onclick=function(){var expand=submenu.hidden;panel.querySelectorAll('.as-settings-submenu').forEach(function(el){el.hidden=true});panel.querySelectorAll('.as-settings-group').forEach(function(el){el.setAttribute('aria-expanded','false')});submenu.hidden=!expand;button.setAttribute('aria-expanded',String(expand));positionHeaderMenu('settingsMenu','profileButton')};
+    group.append(button,submenu);return group;
   }));
  }
  toggleHeaderMenu('settingsMenu','profileButton');
