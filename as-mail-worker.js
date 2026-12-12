@@ -37,22 +37,32 @@ async function exchange(env,c,params){if(!env[c.secret])throw new Fault("Fournis
  const t=await r.json();if(!r.ok||!t.access_token)throw new Fault(t.error==="invalid_grant"?"Autorisation expirée ou révoquée.":"Connexion fournisseur indisponible.",t.error==="invalid_grant"?409:502);
  if(!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0)throw new Fault("Réponse fournisseur invalide.",502);return t
 }
-function resultPage(ok){return new Response("<!doctype html><html lang='fr'><meta charset='utf-8'><title>AS Mail</title><p>"+(ok?"Compte connecté. Revenez à AS Mail.":"Connexion non terminée. Revenez à AS Mail et réessayez.")+"</p></html>",{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff"}})}
+function resultPage(ok,p){return new Response("<!doctype html><html lang='fr'><meta charset='utf-8'><title>AS Mail</title><p>"+(ok?"Compte connecté. Revenez à AS Mail.":"Connexion non terminée. Revenez à AS Mail et réessayez.")+"</p></html>",{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff",...(p?{"Set-Cookie":"__Host-asmail_"+p+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0"}:{})}})}
 async function start(env,i,p){const c=provider(p),state=random(),verifier=random(),expires=Date.now()+600000;
  if(!env[c.secret])throw new Fault("Fournisseur non configuré.",503);
  await env.DB.batch([
   env.DB.prepare("DELETE FROM mail_flows WHERE expires < ? OR (owner=? AND device=? AND provider=?)").bind(Date.now(),i.owner,i.device,p),
   env.DB.prepare("INSERT INTO mail_flows VALUES (?,?,?,?,?,?,?)").bind(state,i.owner,i.device,p,await seal(env,verifier,state),expires,"pending")
  ]);
- const u=new URL(c.auth);u.search=new URLSearchParams({client_id:c.id,redirect_uri:redirect(c),response_type:"code",scope:c.scope,state,code_challenge:await hash(verifier),code_challenge_method:"S256",...(p==="gmail"?{access_type:"offline",prompt:"consent select_account"}:{response_mode:"form_post",prompt:"select_account"})}).toString();
- return {url:u.href,state}
+ return {url:BASE+"/oauth/"+c.slug+"/launch?state="+state,state}
+}
+async function launch(req,env,p){
+ const c=provider(p),state=new URL(req.url).searchParams.get("state")||"";
+ if(!/^[A-Za-z0-9_-]{43}$/.test(state))return resultPage(false,p);
+ const row=await env.DB.prepare("SELECT verifier FROM mail_flows WHERE state=? AND provider=? AND expires>? AND status='pending'").bind(state,p,Date.now()).first();
+ if(!row)return resultPage(false,p);
+ const changed=await env.DB.prepare("UPDATE mail_flows SET status='launched' WHERE state=? AND status='pending' AND expires>?").bind(state,Date.now()).run();
+ if(changed.meta.changes!==1)return resultPage(false,p);
+ const verifier=await open(env,row.verifier,state),u=new URL(c.auth);
+ u.search=new URLSearchParams({client_id:c.id,redirect_uri:redirect(c),response_type:"code",scope:c.scope,state,code_challenge:await hash(verifier),code_challenge_method:"S256",...(p==="gmail"?{access_type:"offline",prompt:"consent select_account"}:{response_mode:"query",prompt:"select_account"})}).toString();
+ return new Response(null,{status:302,headers:{Location:u.href,"Cache-Control":"no-store","Referrer-Policy":"no-referrer","Set-Cookie":"__Host-asmail_"+p+"="+state+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600"}})
 }
 async function callback(req,env,p){
- const c=provider(p),params=p==="outlook"?new URLSearchParams(await req.text()):new URL(req.url).searchParams,state=params.get("state")||"";
+ const c=provider(p),params=new URL(req.url).searchParams,state=params.get("state")||"";const cookie=(req.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("__Host-asmail_"+p+"="));if(cookie!=="__Host-asmail_"+p+"="+state)return resultPage(false,p);
  if(!/^[A-Za-z0-9_-]{43}$/.test(state))return resultPage(false);
- const row=await env.DB.prepare("SELECT * FROM mail_flows WHERE state=? AND provider=? AND expires>? AND status='pending'").bind(state,p,Date.now()).first();
- if(!row)return resultPage(false);
- const claimed=await env.DB.prepare("UPDATE mail_flows SET status='processing' WHERE state=? AND status='pending' AND expires>?").bind(state,Date.now()).run();
+ const row=await env.DB.prepare("SELECT * FROM mail_flows WHERE state=? AND provider=? AND expires>? AND status='launched'").bind(state,p,Date.now()).first();
+ if(!row)return resultPage(false,p);
+ const claimed=await env.DB.prepare("UPDATE mail_flows SET status='processing' WHERE state=? AND status='launched' AND expires>?").bind(state,Date.now()).run();
  if(claimed.meta.changes!==1)return resultPage(false);
  try{
   if(params.get("error")||!params.get("code"))throw new Fault("Autorisation refusée.");
@@ -67,8 +77,8 @@ async function callback(req,env,p){
    env.DB.prepare("INSERT INTO mail_accounts (owner,device,provider,secret,expires,version,lease) SELECT owner,device,provider,?,?,?,0 FROM mail_flows WHERE state=? AND status='processing' AND expires>? ON CONFLICT(owner,device,provider) DO UPDATE SET secret=excluded.secret,expires=excluded.expires,version=excluded.version,lease=0").bind(secret,Date.now()+Number(t.expires_in)*1000,random(),state,Date.now()),
    env.DB.prepare("UPDATE mail_flows SET status='done',verifier='' WHERE state=? AND status='processing' AND expires>?").bind(state,Date.now())
   ]);
-  return resultPage(results[0].meta.changes===1)
- }catch{await env.DB.prepare("UPDATE mail_flows SET status='failed',verifier='' WHERE state=? AND status='processing'").bind(state).run();return resultPage(false)}
+  return resultPage(results[0].meta.changes===1,p)
+ }catch{await env.DB.prepare("UPDATE mail_flows SET status='failed',verifier='' WHERE state=? AND status='processing'").bind(state).run();return resultPage(false,p)}
 }
 async function token(env,i,p){
  const c=provider(p),args=[i.owner,i.device,p],db=env.DB;
@@ -95,7 +105,8 @@ export default {async fetch(req,env){
  try{
   if(path==="/health"&&req.method==="GET"){await key(env);await schema(env);return json({ok:true,version:1,google:!!env.GOOGLE_CLIENT_SECRET,microsoft:!!env.MICROSOFT_CLIENT_SECRET})}
   const cb=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/callback");
-  if(cb&&req.method===(cb==="gmail"?"GET":"POST"))return await callback(req,env,cb);
+  if(cb&&req.method==="GET")return await callback(req,env,cb);
+  const lp=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/launch");if(lp&&req.method==="GET")return await launch(req,env,lp);
   if(req.headers.get("Origin")!==ORIGIN)return json({ok:false,error:"Origine non autorisée."},403);
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(req.method!=="POST"||!["/start","/flow","/status","/token","/disconnect"].includes(path))return json({ok:false,error:"Route inconnue."},404);
