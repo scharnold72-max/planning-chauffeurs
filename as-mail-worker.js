@@ -43,10 +43,17 @@ function safeFlowMessage(code){
  if(code.includes("AADSTS65001")||code.includes("consent_required")||code.includes("access_denied"))return "Autorisation non accordée ("+code+").";
  return "Connexion AS Mail : "+code;
 }
-async function exchange(env,c,params){if(!env[c.secret])throw new Fault("Fournisseur non configuré.",503);
- const r=await fetch(c.token,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:c.id,client_secret:env[c.secret],...params}),redirect:"error"});
- const t=await r.json();if(!r.ok||!t.access_token){const e=new Fault(safeFlowMessage(safeProviderError(t)),t.error==="invalid_grant"?409:502);e.flowCode="token_"+safeProviderError(t);throw e}
- if(!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0)throw new Fault("Réponse fournisseur invalide.",502);return t
+function tokenFault(code){const e=new Fault(safeFlowMessage(code),502);e.flowCode=code;return e}
+async function exchange(env,c,params){
+ if(!env[c.secret])throw tokenFault("token_secret_missing");
+ const body=new URLSearchParams({client_id:c.id,client_secret:env[c.secret],...(c.slug==="microsoft"?{scope:c.scope}:{}),...params}).toString();
+ let r;try{r=await fetch(c.token,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},body,redirect:"manual"})}catch(e){throw tokenFault(/redirect/i.test(String(e?.message||""))?"token_transport_redirect":"token_transport")}
+ if(r.status>=300&&r.status<400)throw tokenFault("token_redirect_http_"+r.status);
+ let t;try{t=await r.json()}catch{throw tokenFault("token_non_json_http_"+r.status)}
+ if(!t||typeof t!=="object")throw tokenFault("token_invalid_response");
+ if(!r.ok||!t.access_token){const code="token_"+safeProviderError(t);const e=new Fault(safeFlowMessage(code),t.error==="invalid_grant"?409:502);e.flowCode=code;throw e}
+ if(typeof t.access_token!=="string"||!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0)throw tokenFault("token_invalid_expiry");
+ return t
 }
 function resultPage(ok,p){return new Response("<!doctype html><html lang='fr'><meta charset='utf-8'><title>AS Mail</title><p>"+(ok?"Compte connecté. Revenez à AS Mail.":"Connexion non terminée. Revenez à AS Mail et réessayez.")+"</p></html>",{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff",...(p?{"Set-Cookie":"__Host-asmail_"+p+"=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0"}:{})}})}
 async function start(env,i,p){const c=provider(p),state=random(),verifier=random(),expires=Date.now()+600000;
@@ -80,7 +87,7 @@ async function callback(req,env,p){
   stage="pkce";const verifier=await open(env,row.verifier,state);
   stage="token";const t=await exchange(env,c,{grant_type:"authorization_code",code:params.get("code"),redirect_uri:redirect(c),code_verifier:verifier});
   stage="refresh_token";if(!t.refresh_token)throw new Fault("Autorisation durable non accordée.");
-  stage="profile";const prof=await fetch(c.profile,{headers:{Authorization:"Bearer "+t.access_token},redirect:"error"});
+  stage="profile";const prof=await fetch(c.profile,{headers:{Authorization:"Bearer "+t.access_token},redirect:"manual"});if(prof.status>=300&&prof.status<400){const e=new Fault("Redirection fournisseur refusée.");e.flowCode="profile_redirect_http_"+prof.status;throw e}
   const data=await prof.json(),email=p==="gmail"?data.emailAddress:data.mail||data.userPrincipalName;
   if(!prof.ok||typeof email!=="string"||!email){const e=new Fault("Compte non identifié.");e.flowCode="profile_http_"+prof.status;throw e}
   stage="encryption";const secret=await seal(env,{refresh:t.refresh_token,access:t.access_token,email},aad(row,p));
@@ -114,7 +121,7 @@ async function token(env,i,p){
 export default {async fetch(req,env){
  const path=new URL(req.url).pathname;
  try{
-  if(path==="/health"&&req.method==="GET"){await key(env);await schema(env);return json({ok:true,version:1,revision:3,google:!!env.GOOGLE_CLIENT_SECRET,microsoft:!!env.MICROSOFT_CLIENT_SECRET})}
+  if(path==="/health"&&req.method==="GET"){await key(env);await schema(env);return json({ok:true,version:1,revision:4,google:!!env.GOOGLE_CLIENT_SECRET,microsoft:!!env.MICROSOFT_CLIENT_SECRET})}
   const cb=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/callback");
   if(cb&&req.method==="GET")return await callback(req,env,cb);
   const lp=Object.keys(P).find(x=>path==="/oauth/"+P[x].slug+"/launch");if(lp&&req.method==="GET")return await launch(req,env,lp);
