@@ -1900,14 +1900,14 @@ function asParsePlanningRows(rows){
    if(m){
     const j=/(?:^|\s)(\d+[A-Z0-9_-]*)(?=\s|$)/i.exec(m[1]);if(!j)throw Error('JT non reconnu : '+date);
     r.job=j[1];r.service=m[2];r.start=time(m[3]);r.end=time(m[4]);r.destination=m[5];
-    const note=(m[1].slice(0,j.index)+' '+m[1].slice(j.index+j[0].length)).trim();if(note)r.notes='Note TL : '+note;
+    // Les notes personnelles restent vides lors de l'import PDF.
     if(m[6])add(m[6],r);
    }else{
     const a=/^([A-Z][A-Z0-9_-]{0,9})(?:\s+(.+))?$/.exec(tail);
     if(!a||!['C','R','RR','VAP','M'].includes(a[1]))throw Error('Journée à vérifier ('+date+') : '+tail);
-    r.status=a[1];if(a[2])r.notes='Note TL : '+a[2];
+    r.status=a[1];
    }
-   if(holiday)r.notes=[r.notes,'Fête TL'].filter(Boolean).join('\n');
+   // Les mentions de fête restent dans le PDF original, pas dans Notes.
    output.push(r);current=r;
   }else if(/\d{1,2}:\d{2}/.test(s)){
    if(!current||current.status)throw Error('Tranche sans service : '+s);
