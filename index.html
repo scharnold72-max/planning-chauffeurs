@@ -1093,15 +1093,9 @@ function asTLTimingText(r,ss){
  return 'Tps Trav. TL : '+r.work+' · Concordance : '+(t.calculated===t.official?'OK':'à vérifier')+' · Pause non comptabilisée : '+t.unpaid+' min';
 }
 function asDepotNotes(r,ss,i){
- var t=asTLTiming(r,ss),g=t.gaps.find(function(x){return x.index===i}),notes=[],s=ss[i];
- if(!s)return notes;
- if(g&&g.known){
-  if(g.transfer)notes.push('Temps de trajet : '+g.transfer+' min · '+g.from+' → '+g.to);
-  if(g.prep)notes.push('Préparation bus · '+s.from+' '+asDepotClock(trancheMinutes(s.start)-g.prep));
-  notes.push('Pause prévue : '+g.pause+' min');
- }else if(g){if(g.prep)notes.push('Préparation bus · '+s.from+' '+asDepotClock(trancheMinutes(s.start)-g.prep));notes.push('Pause / déplacement à vérifier')}
- if(i<ss.length-1&&asDepotCode(s.to)&&!t.known)notes.push('Rangement bus : à confirmer');
- return notes;
+ var segment=ss[i],prep=asDepotPrep(ss,i);
+ if(i<1||!segment||!prep)return [];
+ return ['Préparation bus · '+segment.from+' '+asDepotClock(trancheMinutes(segment.start)-prep)];
 }
 function asDepotNotesHTML(r,ss,i){return asDepotNotes(r,ss,i).map(function(n){return '<span class="as-depot-note">'+esc(n)+'</span>'}).join('')}
 function trancheBreaks(r){
