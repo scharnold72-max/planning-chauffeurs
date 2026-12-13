@@ -1755,6 +1755,7 @@ function report(from,to,driver){
  w.document.open();w.document.write(html);w.document.close();
 }
 window.asRealHoursReport=report;
+window.asLedgerActualDelta=function(r){return items().filter(x=>x.r===r).reduce((n,x)=>n+x.c.total,0)};
 var oldDetail=detail;
 detail=function(id){oldDetail(id);var r=records.find(x=>x.id===id);if(r)attach(r)};
 var oldCalendar=renderCalendarGrid;
@@ -1849,8 +1850,58 @@ function dayBalance(){
  $('asBalanceStatus').textContent='Total : '+total+' jours';
  printPage('AS Calendrier · Bilan des journées',driver+' · Du '+european(from)+' au '+european(to),['Code','Catégorie','Jours'],body,'<tr><td colspan="2">Total</td><td>'+total+'</td></tr>','');
 }
+
+function asHoursLedger(){
+ if(!sessionToken||!personalDriver)return;
+ var owner=personalDriver, today=iso(new Date()), initial=today.slice(0,7)+'-01';
+ var storageKey='as-hours-rate-v1:'+encodeURIComponent(owner),saved='';
+ try{saved=localStorage.getItem(storageKey)||''}catch(e){}
+ modal('Décompte des heures','<div class="as-doc-panel"><div class="as-doc-option"><strong>'+h(owner)+'</strong><div class="as-doc-line"><label>Taux d’activité (%)<input id="asLedgerRate" type="number" min="40" max="100" step="1" value="'+h(saved)+'" placeholder="80"></label><label>Période<select id="asLedgerPeriod"><option value="day">Jour</option><option value="week">Semaine</option><option value="month" selected>Mois</option><option value="year">Année</option><option value="custom">Dates libres</option></select></label><label>Du<input type="date" id="asLedgerFrom" value="'+initial+'"></label><label>Au<input type="date" id="asLedgerTo" value="'+today+'"></label></div><p class="as-doc-info">Le taux est mémorisé sur cet appareil. Calcul indicatif arrêté à aujourd’hui. C, R, RR et STP : référence zéro provisoire ; les règles de compensation doivent être vérifiées.</p><button type="button" id="asLedgerCalc">Calculer</button><button type="button" id="asLedgerPrint" disabled>PDF</button><div id="asLedgerResult" role="status"></div></div><div class="as-doc-option"><strong>CAP · Simulation annuelle</strong><div class="as-doc-line"><label>Seuil annuel à 100 % (heures)<input type="number" min="0" step="0.01" id="asCapTarget" placeholder="Décompte TL"></label><label>Heures annuelles déjà retenues avant CAP<input type="number" min="0" step="0.01" id="asCapBefore"></label><label>Heures CAP à payer<input type="number" min="0" step="0.01" id="asCapHours"></label></div><button type="button" id="asCapCalc">Simuler le paiement</button><p id="asCapResult" role="status"></p><p class="as-doc-info">Saisir les heures décimales du décompte officiel. Simulation selon le seuil annuel indiqué ; méthode annuelle et solde positif à vérifier. Aucun paiement effectué.</p></div></div>');
+ var reportData=null;
+ function duration(v){var m=String(v||'').trim().match(/^(\d+)\s*[hH:]\s*([0-5]\d)$/);return m?+m[1]*60+ +m[2]:null}
+ function fmt(n,signed){if(n===null)return '—';var t=Math.round(Math.abs(n)*60);return (n<0?'−':signed&&n>0?'+':'')+Math.floor(t/3600)+'h'+String(Math.floor(t%3600/60)).padStart(2,'0')+(t%60?':'+String(t%60).padStart(2,'0'):'')}
+ function bounds(){var mode=$('asLedgerPeriod').value,k=$('asLedgerFrom').value;if(!k)return null;var d=fromKey(k),a=k,b=$('asLedgerTo').value;if(mode==='day')b=a;if(mode==='week'){d.setDate(d.getDate()-((d.getDay()+6)%7));a=iso(d);d.setDate(d.getDate()+6);b=iso(d)}if(mode==='month'){a=k.slice(0,7)+'-01';b=iso(new Date(d.getFullYear(),d.getMonth()+1,0))}if(mode==='year'){a=k.slice(0,4)+'-01-01';b=k.slice(0,4)+'-12-31'}return [a,b]}
+ function calculate(){
+  reportData=null;$('asLedgerPrint').disabled=true;if(!sessionToken||owner!==personalDriver)return;
+  var rate=Number($('asLedgerRate').value),range=bounds(),out=$('asLedgerResult');
+  if(!Number.isInteger(rate)||rate<40||rate>100||!range||!range[1]||range[0]>range[1]||range[0]>today){out.textContent='Vérifiez le taux et les dates.';return}
+  var a=range[0],b=range[1]<today?range[1]:today;if(Date.parse(b)-Date.parse(a)>366*86400000){out.textContent='Choisissez une période de 366 jours au maximum.';return}
+  try{localStorage.setItem(storageKey,String(rate))}catch(e){}
+  var ref=405*rate/100, map=new Map();records.filter(r=>r.driver===owner&&r.date<=b).forEach(r=>{if(!map.has(r.date))map.set(r.date,[]);map.get(r.date).push(r)});
+  var rows=[],total=0,theory=0,bonus=0,vac=0,holiday=0,rr=0,csid=0,cap=0,issues=0,missing=0,adjust=0,rest=0,comp=0;
+  var sick=0,d=fromKey(a);d.setDate(d.getDate()-5);
+  for(;iso(d)<=b;d.setDate(d.getDate()+1)){
+   var k=iso(d),rs=map.get(k)||[],r=rs.length===1?rs[0]:null,code=r?(absenceCode(r)||tlDayCode(r.status)||'WORK'):'',isSick=['M','ANP','AP','MAT'].includes(code);
+   sick=isSick?sick+1:0;if(k<a)continue;
+   var w=null,t=null,att=null,delta=0,note='',f=!!attHoliday(k)||k.slice(5)==='05-01';
+   if(!r){note=rs.length?'Doublon à vérifier':'Journée manquante';missing++}
+   else if(code==='WORK'||code==='CSID'||code==='CAP'){
+    w=duration(r.work);att=duration(r.rr);t=code==='WORK'?ref:0;
+    if(code==='CSID'){csid++;note='CSID · 10 CHF si service confirmé'}
+    if(code==='CAP'){if(w!==null)cap+=w;w=0;note='CAP · hors compteur, paiement à vérifier';issues++}
+    else if(w!==null&&typeof window.asLedgerActualDelta==='function'){delta=window.asLedgerActualDelta(r);w+=delta;adjust+=delta}
+    if(w===null){note+=' Durée manquante';missing++}
+   }else if(code==='VAC'||code==='VAP'){w=t=ref;if(f){holiday++;note='Férié pendant vacances · jour préservé (règle déclarée)'}else vac++}
+   else if(isSick){t=ref;if(sick>=6){w=ref;note='Absence dès le 6e jour · art. 28'}else{note='1er–5e jour : durée prévue à confirmer';w=null;missing++}}
+   else if(['R','C','RR','STP'].includes(code)){w=t=0;note='Référence zéro provisoire';issues++;if(code==='RR')rr++;if(code==='R')rest++;if(code==='C')comp++}
+   else{note='Règle non confirmée';missing++}
+   if(w!==null&&t!==null){total+=w;theory+=t}if(att!==null&&code!=='CAP')bonus+=att;
+   rows.push([k,code||'—',t,w,att,w===null||t===null?null:w-t,note]);
+  }
+  var summary='Temps retenu : '+fmt(total)+' · Référence des jours calculables : '+fmt(theory)+' · Solde partiel : '+fmt(total-theory,true)+' · Bonif. ATT connues : '+fmt(bonus)+' · Écarts réels : '+fmt(adjust,true);
+  var detail='Vacances : '+vac+' j · Fériés pendant vacances : '+holiday+' j · R : '+rest+' · C : '+comp+' · RR : '+rr+' · CSID : '+csid+' · CAP : '+fmt(cap);
+  var warning='INDICATIF — '+missing+' journée(s) non calculable(s), '+issues+' à vérifier. Les absences non résolues sont exclues des deux totaux. La balance officielle TL, le traitement des RR/C et les bonifications doivent être rapprochés du décompte. Les heures de travail importées comprennent déjà les bonifications LDT ; ATT est séparé.';
+  out.innerHTML='<div style="margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+[['Temps théorique / jour',fmt(ref)],['Temps théorique / semaine',fmt(ref*6)],['Temps retenu',fmt(total)],['Solde partiel',fmt(total-theory,true)],['Bonif. ATT connues',fmt(bonus)],['Écarts réels',fmt(adjust,true)]].map(x=>'<div style="border:1px solid currentColor;border-radius:9px;padding:9px"><small>'+h(x[0])+'</small><br><strong>'+h(x[1])+'</strong></div>').join('')+'</div><p>'+h(detail)+'</p><p class="as-doc-info">'+h(warning)+'</p><div style="overflow:auto"><table style="width:100%;font-size:12px;text-align:left"><thead><tr><th>Date</th><th>Code</th><th>Retenu</th><th>Solde</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+h(european(x[0]))+'</td><td>'+h(x[1])+'</td><td>'+h(fmt(x[3]))+'</td><td title="'+h(x[6])+'">'+h(fmt(x[5],true))+'</td></tr>').join('')+'</tbody></table></div>';
+  reportData={a,b,rate,rows,summary,detail,warning,total,theory,bonus};$('asLedgerPrint').disabled=false;
+ }
+ $('asLedgerCalc').onclick=calculate;
+ $('asLedgerPrint').onclick=function(){if(!reportData||owner!==personalDriver||!sessionToken)return;var q=reportData;printPage('AS Calendrier · Décompte des heures indicatif',owner+' · '+q.rate+' % · '+european(q.a)+' – '+european(q.b),['Date','Code','Référence','Retenu','ATT','Solde','Observation'],q.rows.map(x=>'<tr>'+[european(x[0]),x[1],fmt(x[2]),fmt(x[3]),fmt(x[4]),fmt(x[5],true),x[6]].map(v=>'<td>'+h(v)+'</td>').join('')+'</tr>').join(''),'<tr><td colspan="2">Total partiel</td><td>'+fmt(q.theory)+'</td><td>'+fmt(q.total)+'</td><td>'+fmt(q.bonus)+'</td><td>'+fmt(q.total-q.theory,true)+'</td><td></td></tr>',q.detail+' · '+q.warning)};
+ $('asCapCalc').onclick=function(){var fields=['asCapTarget','asCapBefore','asCapHours'].map(id=>$(id)),nums=fields.map(x=>Number(x.value));if(fields.some(x=>!x.value)||nums.some(n=>!Number.isFinite(n)||n<0)||nums[0]<=0){$('asCapResult').textContent='Renseignez les trois valeurs.';return}var normal=Math.min(nums[2],Math.max(0,nums[0]-nums[1]));$('asCapResult').textContent='À 100 % : '+normal.toFixed(2)+' h · À 125 % : '+(nums[2]-normal).toFixed(2)+' h'};
+}
+
 function open(kind){
  if(!sessionToken)return;
+ if(kind==='ledger')return asHoursLedger();
  if(kind==='favorites')return asOpenFavorites();
  var titles={hours:'PDF des heures supplémentaires',bonus:'PDF des bonifications',balance:'Bilan des journées'};
  var today=new Date(),first=iso(new Date(today.getFullYear(),today.getMonth(),1)),last=iso(today);
@@ -2011,7 +2062,8 @@ profileLinks=function(){
   ['Favoris',function(){open('favorites')}],
   ['Heures sup.',function(){open('hours')}],
   ['Bonifications',function(){open('bonus')}],
-  ['Bilan des journées',function(){open('balance')}]
+  ['Bilan des journées',function(){open('balance')}],
+  ['Décompte des heures',function(){open('ledger')}]
  ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
