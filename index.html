@@ -899,7 +899,7 @@ body.as-session-resuming #demoLogin{display:none!important}
 
 <div id="asMailFolderContent" role="status"></div><div id="asMailComposePanel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="asMailComposeTitle"><div class="as-compose-card"><div class="as-compose-heading"><h3 id="asMailComposeTitle">Nouveau message</h3><button type="button" id="asMailComposeClose" aria-label="Fermer">×</button></div><label>De<select id="asMailFrom"></select></label><label>À<input type="email" id="asMailTo" placeholder="adresse@exemple.com" multiple></label><div class="as-compose-copy"><label>Cc<input type="text" id="asMailCc"></label><label>Cci<input type="text" id="asMailBcc"></label></div><label>Objet<input id="asMailSubject" placeholder="Objet"></label><label>Message<textarea id="asMailBody" rows="8"></textarea></label><label>Pièces jointes<input id="asMailAttachments" type="file" multiple></label><p id="asMailSendStatus" role="status"></p><div class="as-compose-actions"><button type="button" id="asMailComposeCancel">Annuler</button><button type="button" id="asMailSend">Envoyer</button></div></div></div>
 </div></section></main>
-<main id="planningMain" class="hidden"><section id="personalReminder" class="personal-reminder hidden" aria-live="polite"></section><section id="birthdayBanner" class="birthday-banner hidden" aria-live="polite"></section><section id="choixBanner" class="choix-banner hidden"></section><div id="notice" class="notice hidden"></div><div id="swipeArea" class="panel"><div class="nav compact-nav calendar-nav"><button id="todayButton" class="today" type="button">Aujourd’hui</button><div class="month-navigation"><button id="prevButton" type="button" aria-label="Précédent">‹</button><button id="periodButton" type="button" aria-expanded="false"><span id="period" class="period"></span><span id="viewDateLabel" class="view-date-label"></span></button><button id="nextButton" type="button" aria-label="Suivant">›</button><div id="navDatePicker" class="nav-date-picker hidden"></div></div></div><div class="weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div><div id="calendar" class="calendar"></div><div id="liveTimers" class="no-active-timers" aria-label="Comptes à rebours actifs"><section id="shiftCountdown" class="shift-countdown hidden" aria-label="Départs de service à venir"><div id="shiftCountdownRows"></div></section><section id="breakCountdown" class="break-countdown hidden" aria-label="Temps de pause et avant la prochaine tranche" aria-live="off"><div id="breakCountdownRows"></div></section></div></div><section id="agenda"></section></main>
+<main id="planningMain" class="hidden"><section id="personalReminder" class="personal-reminder hidden" aria-live="polite"></section><section id="birthdayBanner" class="birthday-banner hidden" aria-live="polite"></section><section id="choixBanner" class="choix-banner hidden"></section><div id="notice" class="notice hidden"></div><div id="swipeArea" class="panel"><div class="nav compact-nav calendar-nav"><button id="todayButton" class="today" type="button">Aujourd’hui</button><div class="month-navigation"><button id="prevButton" type="button" aria-label="Précédent">‹</button><button id="periodButton" type="button" aria-expanded="false"><span id="period" class="period"></span><span id="viewDateLabel" class="view-date-label"></span></button><button id="nextButton" type="button" aria-label="Suivant">›</button><div id="navDatePicker" class="nav-date-picker hidden"></div></div></div><div class="weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div><div id="calendar" class="calendar"></div><div id="liveTimers" class="no-active-timers" aria-label="Comptes à rebours actifs"><section id="shiftCountdown" class="shift-countdown hidden" aria-label="Départs de service à venir"><div id="shiftCountdownRows"></div></section><section id="breakCountdown" class="break-countdown hidden" aria-label="Temps avant reprise du service" aria-live="off"><div id="breakCountdownRows"></div></section></div></div><section id="agenda"></section></main>
 <div id="overlay" class="overlay hidden"><div id="asBackdropWall" aria-hidden="true"><span id="asBackdropDate"></span></div><div class="dialog"><div class="dialoghead"><strong id="dialogTitle"></strong><button id="closeButton">✕</button></div><div id="dialogBody" class="dialogbody"></div></div></div>
 <div id="birthdayPopup" class="birthday-popup hidden" role="dialog" aria-label="Feliz cumpleaños"><div class="birthday-popup-card"><div class="birthday-emoji">🎉🎂🎈</div><strong id="birthdayPopupText"></strong></div></div>
 <script>
@@ -1096,7 +1096,7 @@ function asDepotNotes(r,ss,i){
  var t=asTLTiming(r,ss),g=t.gaps.find(function(x){return x.index===i}),notes=[],s=ss[i];
  if(!s)return notes;
  if(g&&g.known){
-  if(g.transfer)notes.push('Déplacement '+g.from+' → '+g.to+' · '+asDepotClock(trancheMinutes(s.start)-g.prep-g.transfer)+' – '+asDepotClock(trancheMinutes(s.start)-g.prep)+' ('+g.transfer+' min)');
+  if(g.transfer)notes.push('Temps de trajet : '+g.transfer+' min · '+g.from+' → '+g.to);
   if(g.prep)notes.push('Préparation bus · '+s.from+' '+asDepotClock(trancheMinutes(s.start)-g.prep));
   notes.push('Pause prévue : '+g.pause+' min');
  }else if(g){if(g.prep)notes.push('Préparation bus · '+s.from+' '+asDepotClock(trancheMinutes(s.start)-g.prep));notes.push('Pause / déplacement à vérifier')}
@@ -1114,7 +1114,7 @@ function trancheBreaks(r){
   while(end<start)end+=1440;
   if(i&&previousEnd!==null&&start>previousEnd){
    var g=timing.gaps.find(function(v){return v.index===i}),known=!!(g&&g.known),prep=g?g.prep:asDepotPrep(segments,i),transfer=known?g.transfer:0;
-   breaks.push({from:i,to:i+1,start:shiftInstant(r.date,previousEnd),end:shiftInstant(r.date,start-prep-transfer),next:shiftInstant(r.date,start),segment:segments[i],prep:prep,transfer:transfer,known:known,gap:g,departure:start-prep-transfer});
+   breaks.push({from:i,to:i+1,start:shiftInstant(r.date,previousEnd),end:shiftInstant(r.date,start-prep),next:shiftInstant(r.date,start),segment:segments[i],prep:prep,transfer:transfer,known:known,gap:g});
   }
   previousStart=start;previousEnd=end;
  }
@@ -1124,9 +1124,9 @@ function updateBreakCountdown(){
  var panel=$('breakCountdown'),host=$('breakCountdownRows');if(!panel||!host)return;
  var now=Date.now(),driver=personalDriver,dates=[key(new Date(now)),key(new Date(now-86400000))],active=[];
  records.filter(function(r){return dates.indexOf(r.date)!==-1&&r.driver===driver}).forEach(function(r){
-  trancheBreaks(r).forEach(function(b){if(now>=b.start&&now<b.next)active.push({r:r,b:b})});
+  trancheBreaks(r).forEach(function(b){if(now>=b.start&&now<b.end)active.push({r:r,b:b})});
  });
- active.sort(function(a,b){return a.b.next-b.b.next});
+ active.sort(function(a,b){return a.b.end-b.b.end});
  if(!active.length){host.innerHTML='';panel.classList.add('hidden');return}
  function row(x,label,icon,target,meta){
   var sec=Math.max(0,Math.ceil((target-now)/1000)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),v=sec%60;
@@ -1134,11 +1134,9 @@ function updateBreakCountdown(){
   return '<div class="shift-countdown-row'+(sec<=reminderLead('break')*60?' break-reprise':'')+'"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><strong class="shift-countdown-driver">'+esc(label)+'</strong><span class="shift-countdown-meta">'+esc(meta)+'</span><strong class="shift-countdown-time" aria-label="'+esc(label)+'">'+remaining+'</strong></div>';
  }
  host.innerHTML=active.map(function(x){
-  var b=x.b,loc=b.segment.from||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)),out='';
-  if(b.known&&now<b.end)out+=row(x,'Temps de pause','☕',b.end,'Fin · '+asDepotClock(b.departure));
-  if(b.transfer)out+=row(x,'Temps avant tranche','🚶',b.next,next+' · Déplacement '+b.transfer+' min');
-  else if(b.prep||!b.known)out+=row(x,'Temps avant tranche','🚌',b.next,next+(!b.known?' · Pause à vérifier':''));
-  return out;
+  var b=x.b,loc=b.segment.from||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
+  var meta=next+(b.prep?' · Préparation bus':'')+(b.transfer?' · Temps de trajet : '+b.transfer+' min':'')+(!b.known?' · Temps payé à vérifier':'');
+  return row(x,'Temps avant reprise',b.prep?'🚌':'☕',b.end,meta);
  }).join('');
  panel.classList.toggle('hidden',!host.innerHTML);
 }
