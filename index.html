@@ -859,7 +859,7 @@ body.as-session-resuming #demoLogin{display:none!important}
 #demoLogin .as-login-code #demoCode{flex:1;min-width:0}
 #demoLogin .as-login-code #demoCodeToggle{flex:none;min-width:84px;padding:9px 11px;margin:0;border-radius:10px;border:1px solid #64748b;background:#edf4fc;color:#173b68;font-size:13px;font-weight:700}
 #demoLogin #demoLoginError{min-height:1.2em}
-</style></head><body>
+</style><style id="as-real-visible-delta">.segment-times .as-real-end{display:flex;flex-direction:column;align-items:center;gap:4px}.segment-times .as-real-end .as-real-result{order:-1;display:block;font-size:clamp(10px,2.7vw,13px);font-weight:750;line-height:1.25;padding:3px 7px;border-radius:6px;white-space:normal;text-align:center;max-width:125px}.segment-times .as-real-end .as-real-result[hidden]{display:none!important}.as-real-positive{background:#dcfce7;color:#166534!important}.as-real-negative,.as-real-error{background:#fee2e2;color:#991b1b!important}.as-real-neutral{background:#e2e8f0;color:#334155!important}</style></head><body>
 <script>document.body.classList.add('as-session-resuming')</script>
 <section id="asWelcome" class="as-welcome" aria-live="polite" aria-label="Ouverture de Planning TL">
   <div class="as-welcome-content">
@@ -1714,18 +1714,25 @@ function markers(){
 }
 function display(r,ss,i,host){
  var input=host.querySelector('input'),result=host.querySelector('.as-real-result');
+ function show(c,error){
+  result.classList.remove('as-real-positive','as-real-negative','as-real-neutral','as-real-error');
+  if(error){result.hidden=false;result.textContent=error;result.title=error;result.classList.add('as-real-error');return}
+  if(!c){result.hidden=true;result.textContent='';result.title='';return}
+  result.hidden=false;result.textContent=format(c.delta)+(c.credited?' · Total '+format(c.total):'');
+  result.title='Écart réel : '+format(c.delta)+(c.credited?' · Pause '+c.credited+' min comptabilisée · Total '+format(c.total):'');
+  result.classList.add(c.delta>0?'as-real-positive':c.delta<0?'as-real-negative':'as-real-neutral');
+ }
  function update(){
   var v=input.value.trim();
-  if(v&&!valid(v)){result.textContent='Heure invalide (HH:MM)';return}
-  if(!put(r,i,v)){result.textContent='Enregistrement impossible sur cet appareil';return}
-  if(!v){result.textContent='Aucun retard enregistré';markers();return}
-  var c=evaluate(r,ss,i,v);
-  result.textContent=c?'Écart '+format(c.delta)+(c.credited?' · Pause '+c.credited+' min comptabilisée':'')+' · Total '+format(c.total):'Vérifiez les horaires';
-  markers();
+  if(v&&!valid(v)){show(null,'Heure invalide');return}
+  if(!put(r,i,v)){show(null,'Non enregistré');return}
+  if(!v){show(null);markers();return}
+  var c=evaluate(r,ss,i,v);show(c,c?'':'À vérifier');markers();
  }
  input.addEventListener('change',update);
  input.addEventListener('blur',update);
- if(input.value) {var c=evaluate(r,ss,i,input.value);result.textContent=c?'Écart '+format(c.delta)+(c.credited?' · Pause '+c.credited+' min comptabilisée':'')+' · Total '+format(c.total):'Vérifiez les horaires'}
+ var c=input.value?evaluate(r,ss,i,input.value):null;
+ show(c,input.value&&!c?'À vérifier':'');
 }
 function attach(r){
  if(!r||r.driver!==personalDriver||absenceCode(r))return;
