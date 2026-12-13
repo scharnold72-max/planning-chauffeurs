@@ -1135,7 +1135,7 @@ function updateBreakCountdown(){
  }
  host.innerHTML=active.map(function(x){
   var b=x.b,loc=b.segment.from||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
-  var meta=next+(b.prep?' · Préparation bus':'')+(b.transfer?' · Temps de trajet : '+b.transfer+' min':'')+(!b.known?' · Temps payé à vérifier':'');
+  var meta=next+(b.prep?' · Préparation bus':'')+(b.transfer?' · '+b.transfer+' min de déplacement':'')+(!b.known?' · Temps payé à vérifier':'');
   return row(x,'Temps avant reprise',b.prep?'🚌':'☕',b.end,meta);
  }).join('');
  panel.classList.toggle('hidden',!host.innerHTML);
