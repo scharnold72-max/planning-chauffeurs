@@ -2222,27 +2222,12 @@ function asOpenPlanningPdf(){
    if(!Array.isArray(remote)||!active())throw Error('Impossible de vérifier les journées existantes.');
    if(driver===owner)await asFlushNotes(remote);
    if(!active())throw Error('La session a changé.');
-   const existing=new Map(asOverlayNotes(remote).filter(r=>r.driver===driver).map(r=>[r.date,r]));
-   const payload=[];let protectedDays=0,already=0;
-   for(const day of result.rows){
-    const old=existing.get(day.date);
-    if(old&&String(old.status).toUpperCase()==='M'){protectedDays++;continue}
-    if(old)already++;
-    const notes=old&&String(old.notes||'').trim()?old.notes:day.notes||'';
-    payload.push({...day,driver,notes,source:'Import PDF TL',segments:day.segments.map(t=>({...t}))});
-   }
-   // Les fins réelles sont stockées séparément par date/JT/tranche : ne jamais effacer ni déplacer ces clés.
-   // Si une journée avec fin réelle change de JT, demander une vérification plutôt que masquer sa valeur.
-   if(driver===owner){
-    const sync=await call('syncLoad');if(!Array.isArray(sync))throw Error('Impossible de vérifier les fins réelles.');
-    const remoteKeys=sync.filter(x=>x.value!=null&&x.value!=='').map(x=>x.key);
-    const localKeys=Object.keys(localStorage).filter(k=>k.startsWith(asSyncPrefix)&&localStorage.getItem(k)).map(k=>'fin:'+k.slice(asSyncPrefix.length));
-    const keys=new Set([...remoteKeys,...localKeys]);
-    for(const n of payload){const old=existing.get(n.date);if(!old)continue;const prefix='fin:'+encodeURIComponent(driver)+':'+n.date+':'+encodeURIComponent(String(old.job||''))+':';if([...keys].some(k=>k.startsWith(prefix)&&(String(old.job||'')!==String(n.job||'')||Number(k.slice(prefix.length))>=n.segments.length)))throw Error('Une fin réelle est liée au JT du '+european(n.date)+'. Vérifiez cette journée avant de remplacer son JT.')}
-   }
-   if(!active())throw Error('La session a changé.');
-   if(!payload.length){if(withIcs){setBusy(false);createIcs();return}message('Aucune journée à modifier. '+protectedDays+' journée(s) de maladie conservée(s).','success');return}
-   if(!confirm('Enregistrer '+payload.length+' journées pour '+driver+' ?'+(already?'\n'+already+' journées existantes seront actualisées.':'')+(protectedDays?'\n'+protectedDays+' journée(s) de maladie conservée(s).':'')+'\nLes notes existantes sont conservées.')){progress.hidden=true;return}
+   const payload=result.rows.map(day=>({...day,driver,notes:day.notes||'',source:'Import PDF TL',segments:day.segments.map(t=>({...t}))}));
+   if(!payload.length)throw Error('PDF vide.');
+   const dates=payload.map(d=>d.date).sort(),first=dates[0],last=dates[dates.length-1];
+   if(new Set(dates).size!==dates.length||dates.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)))throw Error('Dates invalides ou doublons dans le PDF.');
+   const previous=remote.filter(r=>r.driver===driver&&r.date>=first&&r.date<=last);
+   if(!confirm('Remplacer intégralement le planning de '+driver+' du '+european(first)+' au '+european(last)+' ?\n'+previous.length+' anciennes journées concernées, notes et absences comprises. Les autres périodes restent intactes.')){progress.hidden=true;return}
    phase='write';
    const failures=[];
    for(const day of payload){
@@ -2262,7 +2247,14 @@ function asOpenPlanningPdf(){
    const refreshed=new Map(records.filter(r=>r.driver===driver).map(r=>[r.date,r]));
    const timeValue=v=>String(v||'').replace(/^(\d):/,'0$1:');
    if(!payload.every(n=>{const x=refreshed.get(n.date);return x&&String(x.status||'')===String(n.status||'')&&String(x.job||'')===String(n.job||'')&&timeValue(x.start)===timeValue(n.start)&&timeValue(x.end)===timeValue(n.end)}))throw Error('Certaines journées ne sont pas encore confirmées par le serveur.');
-   if(withIcs){setBusy(false);createIcs();message('Importation confirmée : '+sent+' journée(s). Vérifiez le téléchargement ICS.','success');return}message('Importation terminée. '+sent+' journée(s) enregistrée(s) dans AS Calendrier.'+(protectedDays?' '+protectedDays+' journée(s) de maladie conservée(s).':''),'success');
+   const expected=new Set(dates);
+   const obsolete=records.filter(r=>r.driver===driver&&r.date>=first&&r.date<=last&&!expected.has(r.date));
+   for(const old of obsolete){if(!active()||!canEdit(driver))throw Error('Session modifiée.');if(!old.id)throw Error('Identifiant manquant pour '+old.date);await call('deleteData',old.id);}
+   await load(false);
+   if(!active()||asOfflineState!=='online')throw Error('Vérification finale impossible.');
+   const finalRows=records.filter(r=>r.driver===driver&&r.date>=first&&r.date<=last);
+   if(finalRows.length!==payload.length||!payload.every(n=>finalRows.some(x=>x.date===n.date&&String(x.status||'')===String(n.status||'')&&String(x.job||'')===String(n.job||'')&&String(x.notes||'')===String(n.notes||'')&&timeValue(x.start)===timeValue(n.start)&&timeValue(x.end)===timeValue(n.end))))throw Error('Remplacement incomplet : '+finalRows.length+' / '+payload.length+' journées. Vérifiez les dates et les notes.');
+   if(withIcs){setBusy(false);createIcs();message('Importation confirmée : '+sent+' journée(s). Vérifiez le téléchargement ICS.','success');return}message('Importation terminée. '+sent+' journée(s) enregistrée(s) dans AS Calendrier.','success');
   }catch(e){if(active())message(phase==='prepare'?'Importation impossible : '+e.message:'Enregistrement à vérifier : '+sent+' journée(s) envoyée(s). '+e.message+' Actualisez le calendrier avant de réessayer.','error')}
   finally{if(active())setBusy(false)}
  };
