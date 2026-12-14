@@ -1432,7 +1432,7 @@ function bringSelectedDayIntoView(){
  });
 }
 function modal(title,html){$('overlay').classList.remove('as-detail-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
-function close(){if(!asCheckNote(function(){close()}))return;document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog')}
+function close(){if(document.querySelector('#asPlanPdfRoot[data-busy="true"]'))return;if(!asCheckNote(function(){close()}))return;document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog')}
 function asCheckNote(next){var field=$('noteText'),btn=$('saveNoteButton');if($('overlay').classList.contains('hidden')||!field||!btn||field.value===field.defaultValue)return true;if(btn.disabled||$('asNoteConfirm'))return false;var panel=document.createElement('div');panel.id='asNoteConfirm';panel.setAttribute('role','alertdialog');panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0008;padding:20px';panel.innerHTML='<div style="background:var(--panel,#fff);color:#172b45;border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 8px 30px #0005"><h3 style="margin:0 0 12px">Note non enregistrée</h3><p>Souhaitez-vous enregistrer votre note avant de quitter ?</p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" id="asNoteDiscard">Annuler</button><button type="button" class="primary" id="asNoteSave">Enregistrer</button></div></div>';document.body.appendChild(panel);$('asNoteDiscard').onclick=function(){field.value=field.defaultValue;panel.remove();next()};$('asNoteSave').onclick=async function(){panel.remove();if(await btn.onclick.call(btn))next()};return false}
 function box(label,val){return '<div class="detailbox"><small>'+esc(label)+'</small><strong>'+esc(val||'—')+'</strong></div>'}
 var agentPhotoSession=null,agentPhotoPromise=null;
@@ -2033,7 +2033,7 @@ function open(kind){
  }
 }
 function asParsePlanningRows(rows){
- const output=[];let current=null,agent='';
+ const output=[];let current=null,agent='';const modern=rows.some(raw=>/\bNom\s+No\.\s+Id JT\b/i.test(raw));
  const day=/^(\d+)\s+\S+\.?\s+(\d{2})\/(\d{2})\/(\d{4})\s+(.+)$/;
  const duration=/\s+(-?\d+h\d{2})(?:\s+(-?\d+h\d{2}))?(?:\s+(\d+[.,]\d{2}))?$/i;
  const tranche=/^(?:(\d+)\s+)?(?:(\d+\s*-\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i;
@@ -2052,13 +2052,13 @@ function asParsePlanningRows(rows){
    const r={date,status:'',service:'',start:'',end:'',destination:'',work:dur[1],rr:dur[2]||'',pay:dur[3]&&Number(dur[3].replace(',','.'))!==0?dur[3].replace(',','.')+' CHF':'',job:'',notes:'',segments:[],source:'Import ICS · PDF planif.'};
    const m=main.exec(tail);
    if(m){
-    const j=/(?:^|\s)(\d+[A-Z0-9_-]*)(?=\s|$)/i.exec(m[1]);if(!j)throw Error('JT non reconnu : '+date);
+    const j=(modern&&/(?:^|\s)[A-Z]{2,4}\s+\d+\s+(\d+[A-Z0-9_-]*)(?=\s|$)/i.exec(m[1]))||/(?:^|\s)(\d+[A-Z0-9_-]*|Noc\d+|Pal\d+|OACP_\d+)(?=\s|$)/i.exec(m[1]);if(!j)throw Error('JT non reconnu : '+date);
     r.job=j[1];r.service=m[2];r.start=time(m[3]);r.end=time(m[4]);r.destination=m[5];
     // Les notes personnelles restent vides lors de l'import PDF.
     if(m[6])add(m[6],r);
    }else{
     const a=/^([A-Z][A-Z0-9_-]{0,9})(?:\s+(.+))?$/.exec(tail);
-    if(!a||!['C','R','RR','VAP','M'].includes(a[1]))throw Error('Journée à vérifier ('+date+') : '+tail);
+    if(!a||!['C','R','RR','VAP','VAC','FP','M'].includes(a[1]))throw Error('Journée à vérifier ('+date+') : '+tail);
     r.status=a[1];
    }
    // Les mentions de fête restent dans le PDF original, pas dans Notes.
@@ -2078,14 +2078,19 @@ function asParsePlanningRows(rows){
 }
 function asOpenPlanningPdf(){
  const owner=personalDriver;if(!owner||!PEOPLE.includes(owner))return;
- modal('Importer PDF planif.','<div style="display:grid;gap:12px"><p class="muted" style="margin:0">Version test · aucune modification du calendrier. PDF TL « Jour de Travail ».</p><label>Document PDF<input type="file" id="asPlanPdfFile" accept=".pdf,application/pdf"></label><div id="asPlanPdfStatus" role="status" aria-live="polite"></div><div id="asPlanFilters" hidden><label>Rechercher une date<input type="date" id="asPlanDate"></label><label>Afficher<select id="asPlanFilter"><option value="all">Toutes les journées</option><option value="work">Services</option><option value="off">Congés / repos</option></select></label><button type="button" id="asPlanOriginal">Ouvrir le PDF original</button></div><div id="asPlanPdfPreview"></div><label id="asPlanConfirm" hidden><input type="checkbox" id="asPlanCheck"> J’ai vérifié les journées et les horaires.</label><div class="actions"><button type="button" class="primary" id="asPlanPdfIcs" disabled>Télécharger ICS</button><button type="button" id="asPlanPdfClose">Fermer</button></div><small class="muted">Après vérification, utilisez le menu ICS habituel pour importer. Le PDF est lu dans votre navigateur.</small></div>');
- const input=$('asPlanPdfFile'),status=$('asPlanPdfStatus'),preview=$('asPlanPdfPreview'),btn=$('asPlanPdfIcs');let result=null,driver='',sourceFile=null,rawByDate={};
+ modal('Importer PDF planif.','<div id="asPlanPdfRoot"><div class="as-pdf-hero"><div class="as-pdf-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5h17l9 9v28H12zM29 5v10h9"/><path d="M18 26h14M18 32h14"/></svg><span>PDF</span></div><h2>Importez votre PDF Planning ATT</h2><p>Sélectionnez votre document « Jour de Travail » TL pour ajouter vos journées au calendrier ou créer un fichier ICS.</p><input type="file" id="asPlanPdfFile" accept=".pdf,application/pdf" hidden><button type="button" id="asPlanPdfPick">＋ Choisir un PDF</button><span id="asPlanPdfName">Aucun fichier sélectionné</span></div><div id="asPlanPdfStatus" role="status" aria-live="polite"></div><div id="asPlanFilters" hidden><label>Rechercher une date<input type="date" id="asPlanDate"></label><label>Afficher<select id="asPlanFilter"><option value="all">Toutes les journées</option><option value="work">Services</option><option value="off">Congés / repos</option></select></label><button type="button" id="asPlanOriginal">Ouvrir le PDF original</button></div><div id="asPlanPdfPreview"></div><label id="asPlanConfirm" hidden><input type="checkbox" id="asPlanCheck"> J’ai vérifié les journées et les horaires.</label><div id="asPlanPdfProgress" role="status" aria-live="polite" hidden></div><div class="as-pdf-actions"><button type="button" class="primary" id="asPlanPdfSave" disabled>Enregistrer dans le calendrier</button><button type="button" id="asPlanPdfIcs" disabled>Créer un fichier ICS</button><button type="button" id="asPlanPdfClose">Fermer</button></div><small class="as-pdf-hint">Le PDF est lu sur votre appareil. Le fichier ICS est destiné à un autre calendrier.</small></div>');
+ const input=$('asPlanPdfFile'),status=$('asPlanPdfStatus'),preview=$('asPlanPdfPreview'),btn=$('asPlanPdfIcs'),save=$('asPlanPdfSave'),pick=$('asPlanPdfPick'),root=$('asPlanPdfRoot'),progress=$('asPlanPdfProgress'),token=sessionToken;let result=null,driver='',sourceFile=null,rawByDate={},busy=false;
+ pick.onclick=()=>input.click();
+ function actions(){const disabled=busy||!result||!check.checked||dirty();btn.disabled=save.disabled=disabled;pick.disabled=busy;input.disabled=busy;$('asPlanPdfClose').disabled=busy;$('closeButton').disabled=busy;}
+ function message(text,kind){progress.hidden=false;progress.dataset.kind=kind||'info';progress.textContent=text;}
+ function setBusy(value){busy=value;root.dataset.busy=String(value);root.setAttribute('aria-busy',String(value));actions();}
+ function active(){return sessionToken===token&&personalDriver===owner&&$('asPlanPdfRoot')===root;}
  const check=$('asPlanCheck'),filters=$('asPlanFilters'),date=$('asPlanDate'),filter=$('asPlanFilter'),confirmBox=$('asPlanConfirm');
- const codes={C:'Congé',R:'Repos',RR:'Repos récupéré',VAP:'Vacances',M:'Malade'};
+ const codes={C:'Congé',R:'Repos',RR:'Repos récupéré',VAP:'Vacances',VAC:'Vacances',FP:'Férié',M:'Malade'};
  const field=(k,l,v,t='text')=>'<label>'+l+'<input data-k="'+k+'" type="'+t+'" value="'+esc(v||'')+'"></label>';
  const timeOK=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
  function segment(t,i){return asDayEditSegment(t,i)}
- function invalidate(){check.checked=false;btn.disabled=true}
+ function invalidate(){check.checked=false;actions()}
  function dirty(){return !!preview.querySelector('[data-dirty]')}
  function render(){
   if(!result)return;
@@ -2097,11 +2102,11 @@ function asOpenPlanningPdf(){
    const visibility=()=>{const off=!!root.querySelector('[data-k="status"]').value;segs.hidden=off;root.querySelector('[data-add]').hidden=off;root.querySelector('[data-tranche-title]').hidden=off;root.querySelector('.as-day-workfields').classList.toggle('as-day-off',off)};
    root.oninput=mark;root.onchange=visibility;visibility();
    root.onclick=e=>{const el=e.target.closest('button');if(!el)return;
-    if(el.hasAttribute('data-add')){segs.insertAdjacentHTML('beforeend',segment({},segs.children.length));mark()}
+    if(el.hasAttribute('data-add')){segs.insertAdjacentHTML('beforeend',segment({},segs.querySelectorAll(':scope > .as-day-segment').length));mark()}
     if(el.hasAttribute('data-remove')){el.closest('.as-day-segment').remove();asDayEditRenumber(segs);mark()}
     if(el.hasAttribute('data-save')){
      const vals=x=>Object.fromEntries(Array.from(x.querySelectorAll('[data-k]')).map(v=>[v.dataset.k,v.value.trim()]));
-     const r={...result.rows[i],...vals(root.querySelector('.as-plan-main')),notes:root.querySelector('textarea').value.trim(),segments:Array.from(segs.children).map(vals)};
+     const r={...result.rows[i],...vals(root.querySelector('.as-plan-main')),notes:root.querySelector('textarea').value.trim(),segments:Array.from(segs.querySelectorAll(':scope > .as-day-segment')).map(vals)};
      const error=asDayEditValidate(r);if(error){err.textContent=error;return}
      result.rows[i]=r;delete card.dataset.dirty;invalidate();root.querySelector('[data-tl-check]').textContent=r.status?'':asTLTimingText(r,r.segments);err.textContent='Correction enregistrée.';card.querySelector('summary small').textContent=r.status?(r.status+' · '+codes[r.status]):('JT '+r.job+' · '+r.start+' – '+r.end);card.querySelector('summary b').textContent=r.status||r.segments.length+' tr.';
     }
@@ -2110,12 +2115,12 @@ function asOpenPlanningPdf(){
  }
  function changeFilter(){if(dirty()){alert('Enregistrez les corrections avant de changer le filtre.');date.value=date.dataset.last||'';filter.value=filter.dataset.last||'all';return}date.dataset.last=date.value;filter.dataset.last=filter.value;render()}
  date.onchange=filter.onchange=changeFilter;
- check.onchange=()=>{btn.disabled=!result||!check.checked||dirty()};
+ check.onchange=actions;
  $('asPlanOriginal').onclick=()=>{if(!sourceFile)return;const url=URL.createObjectURL(sourceFile);const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)};
- $('asPlanPdfClose').onclick=()=>{if(!dirty()||confirm('Fermer sans enregistrer les corrections en cours ?'))close()};
+ $('asPlanPdfClose').onclick=()=>{if(!busy&&(!dirty()||confirm('Fermer sans enregistrer les corrections en cours ?')))close()};
  input.onchange=async function(){
-  if(dirty()&&!confirm('Abandonner les corrections en cours ?')){input.value='';return}result=null;driver='';sourceFile=null;rawByDate={};invalidate();filters.hidden=confirmBox.hidden=true;date.value='';filter.value='all';date.dataset.last='';filter.dataset.last='all';preview.replaceChildren();const file=input.files[0];if(!file)return;
-  input.disabled=true;status.textContent='Analyse du PDF…';
+  if(busy)return;if(dirty()&&!confirm('Abandonner les corrections en cours ?')){input.value='';return}progress.hidden=true;result=null;driver='';sourceFile=null;rawByDate={};invalidate();filters.hidden=confirmBox.hidden=true;date.value='';filter.value='all';date.dataset.last='';filter.dataset.last='all';preview.replaceChildren();const file=input.files[0];$('asPlanPdfName').textContent=file?file.name:'Aucun fichier sélectionné';if(!file)return;
+  setBusy(true);status.textContent='Analyse du PDF…';
   let doc=null;
   try{
    if(file.size>20*1024*1024)throw Error('PDF maximum 20 Mo.');
@@ -2142,12 +2147,13 @@ function asOpenPlanningPdf(){
    result=parsed;let works=0,seg=0,abs={};for(const r of parsed.rows){if(r.status)abs[r.status]=(abs[r.status]||0)+1;else works++;seg+=r.segments.length}
    status.textContent=driver+' · Agent '+parsed.agent+' · '+european(parsed.rows[0].date)+' – '+european(parsed.rows.at(-1).date)+' · '+parsed.rows.length+' journées · '+works+' services · '+seg+' tranches · '+Object.entries(abs).map(([k,v])=>k+' : '+v).join(' · ');
    sourceFile=file;date.min=parsed.rows[0].date;date.max=parsed.rows.at(-1).date;filters.hidden=confirmBox.hidden=false;render();
-  }catch(e){result=null;btn.disabled=true;status.textContent='Impossible de convertir : '+e.message}
-  finally{if(doc)try{await doc.destroy()}catch(e){}input.disabled=false}
+  }catch(e){result=null;status.textContent='Impossible de convertir : '+e.message}
+  finally{if(doc)try{await doc.destroy()}catch(e){}if(active())setBusy(false)}
  };
  btn.onclick=function(){
-  if(!result||!check.checked||dirty()||personalDriver!==owner||!canEdit(driver))return;
-  const ls=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AS Calendrier//PDF planif test//FR','CALSCALE:GREGORIAN'];
+  if(busy||!result||!check.checked||dirty()||!active()||!canEdit(driver))return;
+  message('Création du fichier ICS…','info');
+  const ls=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AS Calendrier//PDF Planning ATT//FR','CALSCALE:GREGORIAN'];
   const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
   for(const d of result.rows){
    const r={...d,driver};const date=r.date.replace(/-/g,''),next=new Date(Date.parse(r.date)+86400000).toISOString().slice(0,10).replace(/-/g,'');
@@ -2155,7 +2161,59 @@ function asOpenPlanningPdf(){
    const description=r.segments.map(t=>[t.vehicle,t.from+' '+t.start+' - '+t.end+' '+t.to].filter(Boolean).join(' / ')).join('\n');
    ls.push('BEGIN:VEVENT','UID:pdf-planif-'+result.agent+'-'+date+'@as-calendrier','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date,'DTEND;VALUE=DATE:'+next,'SUMMARY:'+ie(title),'DESCRIPTION:'+ie(description),'X-GRILLOS-JSON:'+ie(JSON.stringify(r)),'END:VEVENT');
   }
-  ls.push('END:VCALENDAR');download('Planning_'+driver+'_'+result.rows[0].date+'.ics',ls.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');
+  ls.push('END:VCALENDAR');const filename='Planning_'+driver+'_'+result.rows[0].date+'.ics';try{download(filename,ls.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');message('Téléchargement lancé : '+filename+'. Vérifiez votre dossier Téléchargements ou l’emplacement choisi dans votre navigateur.','success')}catch(e){message('Création du fichier impossible : '+e.message,'error')}
+ };
+ save.onclick=async function(){
+  if(busy||!result||!check.checked||dirty()||!active()||!canEdit(driver))return;
+  if(!navigator.onLine){message('Connexion Internet nécessaire pour enregistrer dans AS Calendrier.','error');return}
+  setBusy(true);let sent=0,phase='prepare';
+  try{
+   message('Préparation de votre calendrier…','loading');
+   if(loadingPromise)await loadingPromise;
+   if(!active())throw Error('La session a changé.');
+   const remote=await call('listData');
+   if(!Array.isArray(remote)||!active())throw Error('Impossible de vérifier les journées existantes.');
+   if(driver===owner)await asFlushNotes(remote);
+   if(!active())throw Error('La session a changé.');
+   const existing=new Map(asOverlayNotes(remote).filter(r=>r.driver===driver).map(r=>[r.date,r]));
+   const payload=[];let protectedDays=0,already=0;
+   for(const day of result.rows){
+    const old=existing.get(day.date);
+    if(old&&String(old.status).toUpperCase()==='M'){protectedDays++;continue}
+    if(old)already++;
+    const notes=old&&String(old.notes||'').trim()?old.notes:day.notes||'';
+    payload.push({...day,driver,notes,source:'Import PDF TL',segments:day.segments.map(t=>({...t}))});
+   }
+   // Les fins réelles sont stockées séparément par date/JT/tranche : ne jamais effacer ni déplacer ces clés.
+   // Si une journée avec fin réelle change de JT, demander une vérification plutôt que masquer sa valeur.
+   if(driver===owner){
+    const sync=await call('syncLoad');if(!Array.isArray(sync))throw Error('Impossible de vérifier les fins réelles.');
+    const remoteKeys=sync.filter(x=>x.value!=null&&x.value!=='').map(x=>x.key);
+    const localKeys=Object.keys(localStorage).filter(k=>k.startsWith(asSyncPrefix)&&localStorage.getItem(k)).map(k=>'fin:'+k.slice(asSyncPrefix.length));
+    const keys=new Set([...remoteKeys,...localKeys]);
+    for(const n of payload){const old=existing.get(n.date);if(!old)continue;const prefix='fin:'+encodeURIComponent(driver)+':'+n.date+':'+encodeURIComponent(String(old.job||''))+':';if([...keys].some(k=>k.startsWith(prefix)&&(String(old.job||'')!==String(n.job||'')||Number(k.slice(prefix.length))>=n.segments.length)))throw Error('Une fin réelle est liée au JT du '+european(n.date)+'. Vérifiez cette journée avant de remplacer son JT.')}
+   }
+   if(!active())throw Error('La session a changé.');
+   if(!payload.length){message('Aucune journée à modifier. '+protectedDays+' journée(s) de maladie conservée(s).','success');return}
+   if(!confirm('Enregistrer '+payload.length+' journées pour '+driver+' ?'+(already?'\n'+already+' journées existantes seront actualisées.':'')+(protectedDays?'\n'+protectedDays+' journée(s) de maladie conservée(s).':'')+'\nLes notes existantes sont conservées.')){progress.hidden=true;return}
+   phase='write';
+   for(let i=0;i<payload.length;i+=100){
+    if(!active())throw Error('La session a changé.');
+    message('Votre calendrier est en cours de mise à jour… '+sent+' / '+payload.length+' journées. Veuillez patienter.','loading');
+    const chunk=payload.slice(i,i+100);await call('importData',chunk);sent+=chunk.length;
+   }
+   phase='verify';
+   message('Votre calendrier est en cours de chargement. Veuillez patienter un instant…','loading');
+   if(loadingPromise)await loadingPromise;
+   if(!active())throw Error('La session a changé.');
+   await load(false);
+   if(!active()||asOfflineState!=='online')throw Error('Synchronisation non confirmée.');
+   const refreshed=new Map(records.filter(r=>r.driver===driver).map(r=>[r.date,r]));
+   const timeValue=v=>String(v||'').replace(/^(\d):/,'0$1:');
+   if(!payload.every(n=>{const x=refreshed.get(n.date);return x&&String(x.status||'')===String(n.status||'')&&String(x.job||'')===String(n.job||'')&&timeValue(x.start)===timeValue(n.start)&&timeValue(x.end)===timeValue(n.end)}))throw Error('Certaines journées ne sont pas encore confirmées par le serveur.');
+   message('Importation terminée. '+sent+' journée(s) enregistrée(s) dans AS Calendrier.'+(protectedDays?' '+protectedDays+' journée(s) de maladie conservée(s).':''),'success');
+  }catch(e){if(active())message(phase==='prepare'?'Importation impossible : '+e.message:'Enregistrement à vérifier : '+sent+' journée(s) envoyée(s). '+e.message+' Actualisez le calendrier avant de réessayer.','error')}
+  finally{if(active())setBusy(false)}
  };
 }
 var original=profileLinks;
@@ -2170,7 +2228,7 @@ profileLinks=function(){
  ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
- if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planification ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importer PDF planif.',asOpenPlanningPdf]];}
+ if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planif. ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importer PDF planif.',asOpenPlanningPdf]];}
  var ics=arr.find(x=>x[0]==='ics');
  if(ics)ics[4]=[['Importer un fichier ICS',openProfileImport],['Télécharger un fichier ICS',openProfileExportICS]];
  var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
@@ -3782,6 +3840,37 @@ html[data-mode]:not(.as-mail-mode) body:has(#planningMain:not(.hidden)){min-heig
 #asPlanConfirm input{width:18px;height:18px;flex:none}
 #asPlanPdfPreview [hidden],#asPlanFilters[hidden],#asPlanConfirm[hidden]{display:none!important}
 #overlay .dialog:has(#asPlanPdfPreview){width:min(96vw,760px);max-width:760px}
+
+/* Import Planning ATT — carte claire indépendante du thème. */
+#overlay .dialog:has(#asPlanPdfRoot){width:min(94vw,650px)!important;max-width:650px!important;background:#fff!important;color:#172f4b!important;color-scheme:light!important;border:1px solid #d5e1ee!important;border-radius:22px!important;box-shadow:0 20px 70px #07172b66!important;overflow:auto;max-height:92dvh}
+#overlay .dialog:has(#asPlanPdfRoot) .dialoghead{background:#fff!important;color:#172f4b!important;box-shadow:none!important;border-bottom:1px solid #e2e9f1!important;padding:14px 20px!important}
+#overlay .dialog:has(#asPlanPdfRoot) #closeButton{background:#edf2f8!important;color:#203c5a!important;border:0!important;border-radius:12px!important}
+#overlay .dialog:has(#asPlanPdfRoot) .dialogbody{background:#fff!important;color:#172f4b!important;padding:clamp(12px,3vw,24px)!important}
+#asPlanPdfRoot{display:grid;gap:12px;color:#172f4b!important;color-scheme:light!important}
+#asPlanPdfRoot [hidden]{display:none!important}
+#asPlanPdfRoot .as-pdf-hero{display:grid;justify-items:center;text-align:center;gap:10px;padding:22px 14px;background:linear-gradient(160deg,#f5faff,#fff);border:1px solid #d6e4f2;border-radius:18px;box-shadow:0 4px 16px #163b6410}
+#asPlanPdfRoot .as-pdf-hero h2{font-size:clamp(18px,4.8vw,23px);line-height:1.25;margin:0;color:#183d66!important}
+#asPlanPdfRoot .as-pdf-hero p{font-size:13px;line-height:1.5;color:#516981!important;margin:0;max-width:400px}
+#asPlanPdfRoot .as-pdf-icon{position:relative;display:grid;place-items:center;width:64px;height:64px;background:#e4effd;border-radius:18px;color:#2563a9}
+#asPlanPdfRoot .as-pdf-icon svg{width:42px;height:42px}
+#asPlanPdfRoot .as-pdf-icon span{position:absolute;bottom:7px;right:1px;background:#c63e4c;color:white;font-size:10px;font-weight:800;border-radius:4px;padding:2px 5px}
+#asPlanPdfRoot #asPlanPdfPick{background:#e7f0fc!important;color:#164c91!important;border:1px solid #a7c5e8!important;border-radius:12px!important;min-height:44px;padding:10px 18px;font-weight:700}
+#asPlanPdfName{max-width:100%;overflow-wrap:anywhere;font-size:12px;color:#536980}
+#asPlanPdfStatus:empty{display:none}
+#asPlanPdfStatus{font-size:13px;line-height:1.5;background:#edf5fe;border:1px solid #d4e5f6;border-radius:10px;padding:10px;overflow-wrap:anywhere}
+#asPlanPdfRoot .muted,#asPlanPdfRoot .as-pdf-hint{color:#50657c!important}
+#asPlanPdfRoot .as-pdf-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#asPlanPdfRoot .as-pdf-actions button{min-height:44px;margin:0!important;padding:10px 8px;border-radius:12px!important;font-size:14px;font-weight:700;background:#eef3f9!important;color:#234465!important;border:1px solid #cbd9e8!important;white-space:normal}
+#asPlanPdfRoot #asPlanPdfSave{grid-column:1/-1;background:#2266b7!important;color:white!important;border-color:#2266b7!important}
+#asPlanPdfRoot button:disabled{opacity:.48!important;cursor:not-allowed}
+#asPlanPdfRoot #asPlanPdfProgress{padding:12px 14px;border-radius:12px;background:#edf5ff;color:#194c87;font-size:13px;line-height:1.5;white-space:normal}
+#asPlanPdfProgress[data-kind="success"]{background:#e7f6eb!important;color:#24643d!important}
+#asPlanPdfProgress[data-kind="error"]{background:#fff0ef!important;color:#a62f31!important}
+#asPlanPdfProgress[data-kind="loading"]::before{content:'';display:inline-block;width:12px;height:12px;border:2px solid #b2cae5;border-top-color:#2266b7;border-radius:50%;margin-right:8px;vertical-align:-2px;animation:asPdfSpin .8s linear infinite}
+@keyframes asPdfSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#asPlanPdfProgress[data-kind="loading"]::before{animation:none}}
+#asPlanPdfRoot #asPlanFilters label,#asPlanPdfRoot .as-plan-detail label{color:#193c61!important}
+#asPlanPdfRoot #asPlanConfirm{color:#225633!important}
 </style>
 
 <style id="as-day-edit-card-v1">
