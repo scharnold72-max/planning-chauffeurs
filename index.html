@@ -2243,12 +2243,16 @@ function asOpenPlanningPdf(){
    if(mode==='modify'){const oldByDate=new Map(previous.map(r=>[r.date,r]));for(const day of payload){const old=oldByDate.get(day.date);if(old){day.notes=old.notes||day.notes;if(String(old.status||'').toUpperCase()==='M'){Object.assign(day,old);}}}}
    phase='write';
    const failures=[];
-   for(const day of payload){
+   const saveOne=async day=>{if(!active())throw Error('La session a changé.');try{await call('saveData',day);sent++;}catch(err){failures.push(european(day.date)+' : '+err.message);}};
+   for(let i=0;i<payload.length;i+=10){
     if(!active())throw Error('La session a changé.');
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(day.date)||!canEdit(day.driver)){failures.push(day.date+' : date ou agent invalide');continue}
-    message('Enregistrement progressif… '+sent+' / '+payload.length+' journées confirmées · '+european(day.date),'loading');
-    try{await call('saveData',day);sent++;}
-    catch(err){failures.push(european(day.date)+' : '+err.message);if(/524|connexion|HTTP 5/i.test(err.message))break;}
+    const chunk=payload.slice(i,i+10);
+    message('Enregistrement progressif… '+sent+' / '+payload.length+' journées confirmées · '+european(chunk[0].date),'loading');
+    try{await call('importData',chunk);sent+=chunk.length;}
+    catch(err){
+     if(/chauffeur ou date invalide/i.test(err.message)){for(const day of chunk)await saveOne(day);}
+     else{failures.push(european(chunk[0].date)+' – '+european(chunk[chunk.length-1].date)+' : '+err.message);break;}
+    }
    }
    if(failures.length){await load(false);throw Error(failures.slice(0,5).join(' ; ')+(failures.length>5?' ; autres erreurs : '+(failures.length-5):''));}
    phase='refresh';
