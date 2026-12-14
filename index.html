@@ -2123,10 +2123,10 @@ function asParsePlanningRows(rows){
 }
 function asOpenPlanningPdf(){
  const owner=personalDriver;if(!owner||!PEOPLE.includes(owner))return;
- modal('Importer PDF planif.','<div id="asPlanPdfRoot"><div class="as-pdf-hero"><div class="as-pdf-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5h17l9 9v28H12zM29 5v10h9"/><path d="M18 26h14M18 32h14"/></svg><span>PDF</span></div><h2>Importez votre PDF Planning ATT</h2><p>Sélectionnez votre document « Jour de Travail » TL pour ajouter vos journées au calendrier ou créer un fichier ICS.</p><input type="file" id="asPlanPdfFile" accept=".pdf,application/pdf" hidden><button type="button" id="asPlanPdfPick">＋ Choisir un PDF</button><span id="asPlanPdfName">Aucun fichier sélectionné</span></div><div id="asPlanPdfStatus" role="status" aria-live="polite"></div><div id="asPlanFilters" hidden><label>Rechercher une date<input type="date" id="asPlanDate"></label><label>Afficher<select id="asPlanFilter"><option value="all">Toutes les journées</option><option value="work">Services</option><option value="off">Congés / repos</option></select></label><button type="button" id="asPlanOriginal">Ouvrir le PDF original</button></div><div id="asPlanPdfPreview"></div><label id="asPlanConfirm" hidden><input type="checkbox" id="asPlanCheck"> J’ai vérifié les journées et les horaires.</label><div id="asPlanPdfProgress" role="status" aria-live="polite" hidden></div><div class="as-pdf-actions"><button type="button" class="primary" id="asPlanPdfSave" disabled>Enregistrer dans le calendrier</button><button type="button" id="asPlanPdfIcs" disabled>Créer un fichier ICS</button><button type="button" id="asPlanPdfClose">Fermer</button></div><small class="as-pdf-hint">Le PDF est lu sur votre appareil. Le fichier ICS est destiné à un autre calendrier.</small></div>');
+ modal('Importation du planning','<div id="asPlanPdfRoot"><div class="as-pdf-hero"><div class="as-pdf-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5h17l9 9v28H12zM29 5v10h9"/><path d="M18 26h14M18 32h14"/></svg><span>PDF</span></div><h2>Importez votre PDF Planning ATT</h2><p>Sélectionnez votre document « Jour de Travail » TL pour ajouter vos journées au calendrier ou créer un fichier ICS.</p><input type="file" id="asPlanPdfFile" accept=".pdf,application/pdf" hidden><button type="button" id="asPlanPdfPick">＋ Choisir un PDF</button><span id="asPlanPdfName">Aucun fichier sélectionné</span></div><label class="as-import-agent">Agent concerné<select id="asPlanAgent">'+(owner==='Arnold'?'<option value="">Sélectionner un agent</option>':'')+(owner==='Arnold'?PEOPLE:[owner]).map(p=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join('')+'</select></label><div id="asPlanPdfStatus" role="status" aria-live="polite"></div><div id="asPlanFilters" hidden><label>Rechercher une date<input type="date" id="asPlanDate"></label><label>Afficher<select id="asPlanFilter"><option value="all">Toutes les journées</option><option value="work">Services</option><option value="off">Congés / repos</option></select></label><button type="button" id="asPlanOriginal">Ouvrir le PDF original</button></div><div id="asPlanPdfPreview"></div><label id="asPlanConfirm" hidden><input type="checkbox" id="asPlanCheck"> J’ai vérifié les journées et les horaires.</label><div id="asPlanPdfProgress" role="status" aria-live="polite" hidden></div><div class="as-pdf-actions"><button type="button" class="primary" id="asPlanPdfSave" disabled>Enregistrer dans le calendrier</button><button type="button" id="asPlanPdfIcs" disabled>Créer un fichier ICS</button><button type="button" id="asPlanPdfBoth" disabled>Importer et convertir en ICS</button><button type="button" id="asPlanPdfClose">Fermer</button></div><small class="as-pdf-hint">Le PDF est lu sur votre appareil. Le fichier ICS est destiné à un autre calendrier.</small></div>');
  const input=$('asPlanPdfFile'),status=$('asPlanPdfStatus'),preview=$('asPlanPdfPreview'),btn=$('asPlanPdfIcs'),save=$('asPlanPdfSave'),pick=$('asPlanPdfPick'),root=$('asPlanPdfRoot'),progress=$('asPlanPdfProgress'),token=sessionToken;let result=null,driver='',sourceFile=null,rawByDate={},busy=false;
- pick.onclick=()=>input.click();
- function actions(){const disabled=busy||!result||!check.checked||dirty();btn.disabled=save.disabled=disabled;pick.disabled=busy;input.disabled=busy;$('asPlanPdfClose').disabled=busy;$('closeButton').disabled=busy;}
+ const agent=$('asPlanAgent'),both=$('asPlanPdfBoth');agent.disabled=owner!=='Arnold';pick.onclick=()=>input.click();agent.onchange=()=>{check.checked=false;actions()};
+ function actions(){const disabled=busy||!result||!check.checked||dirty();btn.disabled=save.disabled=both.disabled=disabled||agent.value!==driver||!canEdit(driver);agent.disabled=busy||owner!=='Arnold';pick.disabled=busy;input.disabled=busy;$('asPlanPdfClose').disabled=busy;$('closeButton').disabled=busy;}
  function message(text,kind){progress.hidden=false;progress.dataset.kind=kind||'info';progress.textContent=text;}
  function setBusy(value){busy=value;root.dataset.busy=String(value);root.setAttribute('aria-busy',String(value));actions();}
  function active(){return sessionToken===token&&personalDriver===owner&&$('asPlanPdfRoot')===root;}
@@ -2189,13 +2189,13 @@ function asOpenPlanningPdf(){
    driver=allowed.find(p=>String(agentNumber(p))===parsed.agent)||'';
    if(!driver)throw Error('Agent '+parsed.agent+' non associé à votre session. Aucun import possible.');
    if(personalDriver!==owner||$('asPlanPdfFile')!==input)return;
-   result=parsed;let works=0,seg=0,abs={};for(const r of parsed.rows){if(r.status)abs[r.status]=(abs[r.status]||0)+1;else works++;seg+=r.segments.length}
+   agent.value=driver;result=parsed;let works=0,seg=0,abs={};for(const r of parsed.rows){if(r.status)abs[r.status]=(abs[r.status]||0)+1;else works++;seg+=r.segments.length}
    status.textContent=driver+' · Agent '+parsed.agent+' · '+european(parsed.rows[0].date)+' – '+european(parsed.rows.at(-1).date)+' · '+parsed.rows.length+' journées · '+works+' services · '+seg+' tranches · '+Object.entries(abs).map(([k,v])=>k+' : '+v).join(' · ');
    sourceFile=file;date.min=parsed.rows[0].date;date.max=parsed.rows.at(-1).date;filters.hidden=confirmBox.hidden=false;render();
   }catch(e){result=null;status.textContent='Impossible de convertir : '+e.message}
   finally{if(doc)try{await doc.destroy()}catch(e){}if(active())setBusy(false)}
  };
- btn.onclick=function(){
+ function createIcs(){
   if(busy||!result||!check.checked||dirty()||!active()||!canEdit(driver))return;
   message('Création du fichier ICS…','info');
   const ls=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AS Calendrier//PDF Planning ATT//FR','CALSCALE:GREGORIAN'];
@@ -2208,7 +2208,7 @@ function asOpenPlanningPdf(){
   }
   ls.push('END:VCALENDAR');const filename='Planning_'+driver+'_'+result.rows[0].date+'.ics';try{download(filename,ls.map(fold).join('\r\n')+'\r\n','text/calendar;charset=utf-8');message('Téléchargement lancé : '+filename+'. Vérifiez votre dossier Téléchargements ou l’emplacement choisi dans votre navigateur.','success')}catch(e){message('Création du fichier impossible : '+e.message,'error')}
  };
- save.onclick=async function(){
+ btn.onclick=createIcs;both.onclick=()=>savePlanning(true);save.onclick=()=>savePlanning(false);async function savePlanning(withIcs){
   if(busy||!result||!check.checked||dirty()||!active()||!canEdit(driver))return;
   if(!navigator.onLine){message('Connexion Internet nécessaire pour enregistrer dans AS Calendrier.','error');return}
   setBusy(true);let sent=0,phase='prepare';
@@ -2239,7 +2239,7 @@ function asOpenPlanningPdf(){
     for(const n of payload){const old=existing.get(n.date);if(!old)continue;const prefix='fin:'+encodeURIComponent(driver)+':'+n.date+':'+encodeURIComponent(String(old.job||''))+':';if([...keys].some(k=>k.startsWith(prefix)&&(String(old.job||'')!==String(n.job||'')||Number(k.slice(prefix.length))>=n.segments.length)))throw Error('Une fin réelle est liée au JT du '+european(n.date)+'. Vérifiez cette journée avant de remplacer son JT.')}
    }
    if(!active())throw Error('La session a changé.');
-   if(!payload.length){message('Aucune journée à modifier. '+protectedDays+' journée(s) de maladie conservée(s).','success');return}
+   if(!payload.length){if(withIcs){setBusy(false);createIcs();return}message('Aucune journée à modifier. '+protectedDays+' journée(s) de maladie conservée(s).','success');return}
    if(!confirm('Enregistrer '+payload.length+' journées pour '+driver+' ?'+(already?'\n'+already+' journées existantes seront actualisées.':'')+(protectedDays?'\n'+protectedDays+' journée(s) de maladie conservée(s).':'')+'\nLes notes existantes sont conservées.')){progress.hidden=true;return}
    phase='write';
    for(let i=0;i<payload.length;i+=100){
@@ -2256,7 +2256,7 @@ function asOpenPlanningPdf(){
    const refreshed=new Map(records.filter(r=>r.driver===driver).map(r=>[r.date,r]));
    const timeValue=v=>String(v||'').replace(/^(\d):/,'0$1:');
    if(!payload.every(n=>{const x=refreshed.get(n.date);return x&&String(x.status||'')===String(n.status||'')&&String(x.job||'')===String(n.job||'')&&timeValue(x.start)===timeValue(n.start)&&timeValue(x.end)===timeValue(n.end)}))throw Error('Certaines journées ne sont pas encore confirmées par le serveur.');
-   message('Importation terminée. '+sent+' journée(s) enregistrée(s) dans AS Calendrier.'+(protectedDays?' '+protectedDays+' journée(s) de maladie conservée(s).':''),'success');
+   if(withIcs){setBusy(false);createIcs();message('Importation confirmée : '+sent+' journée(s). Vérifiez le téléchargement ICS.','success');return}message('Importation terminée. '+sent+' journée(s) enregistrée(s) dans AS Calendrier.'+(protectedDays?' '+protectedDays+' journée(s) de maladie conservée(s).':''),'success');
   }catch(e){if(active())message(phase==='prepare'?'Importation impossible : '+e.message:'Enregistrement à vérifier : '+sent+' journée(s) envoyée(s). '+e.message+' Actualisez le calendrier avant de réessayer.','error')}
   finally{if(active())setBusy(false)}
  };
@@ -2458,7 +2458,7 @@ profileLinks=function(){
  ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
- if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planif. ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importer PDF planif.',asOpenPlanningPdf],['Assistant Choix ATT',asOpenChoiceAssistant]];}
+ if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planif. ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importation du planning',asOpenPlanningPdf],['Assistant Choix ATT',asOpenChoiceAssistant]];}
  var ics=arr.find(x=>x[0]==='ics');
  if(ics)ics[4]=[['Importer un fichier ICS',openProfileImport],['Télécharger un fichier ICS',openProfileExportICS]];
  var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
