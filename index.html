@@ -2244,10 +2244,13 @@ function asOpenPlanningPdf(){
    if(!payload.length){if(withIcs){setBusy(false);createIcs();return}message('Aucune journée à modifier. '+protectedDays+' journée(s) de maladie conservée(s).','success');return}
    if(!confirm('Enregistrer '+payload.length+' journées pour '+driver+' ?'+(already?'\n'+already+' journées existantes seront actualisées.':'')+(protectedDays?'\n'+protectedDays+' journée(s) de maladie conservée(s).':'')+'\nLes notes existantes sont conservées.')){progress.hidden=true;return}
    phase='write';
-   for(let i=0;i<payload.length;i+=100){
+   const batchSize=5;
+   for(let i=0;i<payload.length;i+=batchSize){
     if(!active())throw Error('La session a changé.');
-    message('Votre calendrier est en cours de mise à jour… '+sent+' / '+payload.length+' journées. Veuillez patienter.','loading');
-    const chunk=payload.slice(i,i+100);await call('importData',chunk);sent+=chunk.length;
+    const chunk=payload.slice(i,i+batchSize);
+    message('Enregistrement progressif… '+sent+' / '+payload.length+' journées confirmées.','loading');
+    try{await call('importData',chunk);sent+=chunk.length;}
+    catch(err){throw Error('Lot '+(i+1)+'–'+(i+chunk.length)+' : réponse non confirmée. '+err.message);}
    }
    phase='verify';
    message('Votre calendrier est en cours de chargement. Veuillez patienter un instant…','loading');
