@@ -1,5 +1,35 @@
-const CACHE='planning-grillos-v13';
+// AS Calendrier: local app shell first, refresh static files without blocking.
+const CACHE='planning-grillos-v15';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})));await self.skipWaiting()})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith('planning-grillos-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||!r.url.startsWith(self.registration.scope))return;const u=new URL(r.url);const allowed=FILES.some(p=>new URL(p,self.registration.scope).pathname===u.pathname);if(!allowed&&r.mode!=='navigate')return;e.respondWith((async()=>{const c=await caches.open(CACHE);try{const res=await fetch(r,{cache:'no-cache'});if(res.ok&&allowed)await c.put(r,res.clone());if(res.status>=500)throw Error('server');return res}catch(err){const cached=await c.match(r,{ignoreSearch:true})||(r.mode==='navigate'&&await c.match('./index.html'));if(cached)return cached;throw err}})())});
+const SCOPE=self.registration.scope;
+const urls=FILES.map(p=>new URL(p,SCOPE));
+const indexUrl=new URL('./index.html',SCOPE).href;
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const c=await caches.open(CACHE);
+ await c.addAll(urls.map(u=>new Request(u.href,{cache:'reload'})));
+ await self.skipWaiting();
+})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ await Promise.all((await caches.keys()).filter(k=>k.startsWith('planning-grillos-')&&k!==CACHE).map(k=>caches.delete(k)));
+ await self.clients.claim();
+})()));
+self.addEventListener('fetch',e=>{
+ const r=e.request;
+ if(r.method!=='GET'||!r.url.startsWith(SCOPE))return;
+ const u=new URL(r.url);
+ const known=urls.find(p=>p.pathname===u.pathname);
+ if(!known)return; // Never cache API, private documents, or unrelated URLs.
+ const isPage=known.pathname===urls[0].pathname||known.pathname===urls[1].pathname;
+ const key=isPage?indexUrl:known.href;
+ const cache=caches.open(CACHE);
+ const cached=cache.then(c=>c.match(key));
+ const update=cache.then(async c=>{
+  const res=await fetch(r,{cache:'no-cache'});
+  if(res.ok&&(!isPage||(res.headers.get('content-type')||'').includes('text/html'))){
+   await c.put(key,res.clone());
+  }
+  return res;
+ });
+ e.waitUntil(update.then(()=>{},()=>{}));
+ e.respondWith(cached.then(hit=>hit||update));
+});
