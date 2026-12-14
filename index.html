@@ -2809,7 +2809,7 @@ function positionHeaderMenu(menuId,buttonId){
  var rect=button.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
  var width=Math.min(Math.max(panel.scrollWidth,menuId==='themeMenu'?218:185),vw-24);
  var x=Math.max(12,Math.min(rect.left,vw-width-12));
- if(menuId==='settingsMenu'){width=Math.min(235,Math.floor((vw-30)*0.53));x=vw-width-12;panel.style.minWidth='0';}
+ if(menuId==='settingsMenu'){width=Math.min(310,vw-24);x=vw-width-12;panel.style.minWidth='0';}
  var side=window.matchMedia('(orientation:landscape) and (max-height:650px) and (min-width:540px)').matches&&!document.documentElement.classList.contains('as-mail-mode');
  panel.style.maxHeight='none';
  if(side){width=Math.min(menuId==='settingsMenu'?250:Math.max(218,width),vw-84);x=Math.min(vw-width-8,Math.max(72,rect.right+8));panel.style.minWidth='0';}
@@ -2937,7 +2937,41 @@ window.addEventListener('online',asSyncRun);window.addEventListener('offline',fu
 window.addEventListener('focus',asSyncRun);
 setInterval(asSyncRun,30000);
 
-async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;let profile;try{profile=await call('getAccess');localStorage.setItem('as-offline-profile:'+driver,JSON.stringify({token,time:Date.now(),profile}));}catch(e){if(!/Connexion Cloudflare impossible|HTTP (502|503|504|524)|Erreur de connexion à Apps Script/i.test(e.message))throw e;asOfflineState='offline';let cached;try{cached=JSON.parse(localStorage.getItem('as-offline-profile:'+driver)||'null')}catch(_){}if(!cached||cached.token!==token||Date.now()-cached.time>86400000||Number(token.split('.')[1])<=Date.now()||!restoreCachedServices())throw e;profile={...cached.profile,people:[driver]};}displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));personalItems=[];call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');document.body.classList.remove('as-session-resuming');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool(),asSyncRun()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
+let asStartingAccount='';
+function asApplyStartupProfile(profile,token){displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));}
+function asShowStartup(driver,token,mode){
+ localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);
+ $('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');
+ document.body.classList.remove('as-session-resuming');setPlanningMode(mode);
+}
+async function enterAccount(driver,token){
+ setASMode(false);personalDriver=driver;sessionToken=token;asStartingAccount=token;personalItems=[];
+ let cached=null,fast=false;
+ try{
+  try{cached=JSON.parse(localStorage.getItem('as-offline-profile:'+driver)||'null')}catch(_){}
+  if(cached&&cached.token===token&&Number.isFinite(cached.time)&&Date.now()-cached.time>=0&&Date.now()-cached.time<=86400000&&Number(token.split('.')[1])>Date.now()&&cached.profile&&Array.isArray(cached.profile.people)&&cached.profile.people.includes(driver)&&restoreCachedServices()){
+   fast=true;asOfflineState='unknown';accountAccess='individual';setVisiblePeople([driver]);$('driver').replaceChildren(new Option('Tous','Tous'),new Option(driver,driver));choixEvents=[];asShowStartup(driver,token,'individual');asPaintOffline();notice('Dernières données enregistrées · vérification en cours…');
+  }
+  let profile;
+  try{profile=await call('getAccess')}catch(e){
+   if(sessionToken!==token)return;
+   if(fast&&/Connexion Cloudflare impossible|HTTP (502|503|504|524)|Erreur de connexion à Apps Script/i.test(e.message)){asOfflineState='offline';asPaintOffline();notice('Hors connexion · dernières données enregistrées.');return;}
+   if(fast){showLogin();$('demoLoginError').textContent='Vérification de la session impossible. Reconnectez-vous.';return;}
+   throw e;
+  }
+  if(sessionToken!==token)return;
+  if(!profile||!Array.isArray(profile.people)||!profile.people.includes(driver)){
+   showLogin();$('demoLoginError').textContent='Accès non autorisé. Reconnectez-vous.';return;
+  }
+  try{localStorage.setItem('as-offline-profile:'+driver,JSON.stringify({token,time:Date.now(),profile}));}catch(_){}
+  asApplyStartupProfile(profile,token);
+  if(!fast)restoreCachedServices();
+  asShowStartup(driver,token,planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');
+  call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});
+  await Promise.allSettled([refreshServices(!loaded,profile),choixLoad(),attFetchSchool(),asSyncRun()]);
+  if(sessionToken===token)try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}
+ }finally{if(asStartingAccount===token)asStartingAccount='';}
+}
 
 
 var asMailAccounts={gmail:null,outlook:null},asMailOwner='',asMailFolder='inbox',asMailGeneration=0,asMailFilter='all';
@@ -3136,7 +3170,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 
 showASMailFolder('inbox');
 function setASMode(mail){if(mail){asMailNavRestore();showASMailFolder('inbox');}else if(typeof asMailGeneration!=='undefined')asMailGeneration++;document.documentElement.classList.toggle('as-mail-mode',mail);$('asMailMain').classList.toggle('hidden',!mail);$('asLogo').innerHTML=mail?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"m3 7 9 6 9-6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 3v4m10-4v4M3 10h18m-12 5h2m3 0h2\"/></svg>";$('asCalendarCheck').classList.toggle('hidden',mail);$('asMailCheck').classList.toggle('hidden',!mail);$('asCalendarChoice').setAttribute('aria-current',String(!mail));$('asMailChoice').setAttribute('aria-current',String(mail));closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asMailChoice').onclick=function(){setASMode(true)};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=14').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=15').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -3396,13 +3430,13 @@ function restoreCachedServices(){
 function saveCachedServices(data){
  try{localStorage.setItem(CACHE_KEY+':'+personalDriver,JSON.stringify({time:Date.now(),records:data.filter(r=>r.driver===personalDriver)}))}catch(e){}
 }
-function refreshServices(show){
+function refreshServices(show,verifiedProfile){
  if(loadingPromise)return loadingPromise;
  if(show&&!loaded)notice('Chargement des services…');
  loadingPromise=(async function(){
   try{
    const token=sessionToken;
-   const [profile,x]=await Promise.all([call('getAccess'),call('listData')]);
+   const [profile,x]=await Promise.all([verifiedProfile?Promise.resolve(verifiedProfile):call('getAccess'),call('listData')]);
    if(token!==sessionToken)return;
    if(!Array.isArray(x)||!Array.isArray(profile.people))throw Error('Réponse serveur invalide');
    accountAccess=profile.access;
@@ -3466,7 +3500,7 @@ function updateBirthdays(){
  birthdayPopupTimeout=setTimeout(function(){popup.classList.add('hidden')},3000);
 }
 function resumeCalendar(){
- if(document.hidden||!sessionToken)return;
+ if(document.hidden||!sessionToken||asStartingAccount===sessionToken)return;
  checkCurrentDay();
  updateBirthdays();
  // Evite les requetes repetees quand on bascule rapidement entre applications.
@@ -4320,5 +4354,23 @@ html .as-reminder-light input{background:#fff!important;color:#203750!important;
 html .as-reminder-light .muted{color:#526c85!important}
 html .as-reminder-light .primary{width:100%!important;background:#286eb6!important;color:#fff!important;border-radius:12px!important}
 .as-welcome-loader[hidden]{display:none!important}
+</style>
+<style id="as-modern-navigation-v15">
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar{background:var(--as-head-bg,#132b43)!important;border:1px solid var(--as-head-edge,#6786a6)!important;border-radius:18px!important;box-shadow:0 2px 8px #0002!important;padding:5px 7px!important;gap:3px!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity){border-radius:12px!important;line-height:1.05!important;min-height:46px!important;height:46px!important;box-shadow:none!important;outline-offset:1px;gap:3px!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;width:clamp(34px,11vw,62px)!important;max-width:none!important;padding:3px!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick)::after{display:block;font-size:clamp(8px,2.3vw,11px);font-weight:600;line-height:1.1;white-space:nowrap;color:inherit}
+html:not(.as-mail-mode) #scopeButton::after{content:"Planning"}html:not(.as-mail-mode) #addQuick::after{content:"Ajouter"}html:not(.as-mail-mode) #menuButton::after{content:"Vue"}html:not(.as-mail-mode) #themeButton::after{content:"Thème"}html:not(.as-mail-mode) #profileButton::after{content:"Réglages"}html:not(.as-mail-mode) #logoutQuick::after{content:"Quitter"}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity):is([aria-expanded="true"],:hover,:focus-visible){background:var(--as-head-active,#ffffff26)!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asSwitch{border:0!important;min-width:39px!important;max-width:84px!important;padding:4px!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #profileName{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar .tl-icon{width:21px!important;height:21px!important}
+html:not(.as-mail-mode) #planningHeader .header-dropdown{background:#fff!important;color:#203750!important;border:1px solid #dce6ef!important;border-radius:18px!important;box-shadow:0 8px 24px #142b4730!important;padding:7px!important;overscroll-behavior:contain}
+html:not(.as-mail-mode) #planningHeader .header-dropdown button,html:not(.as-mail-mode) #planningHeader #settingsMenu button{min-height:42px!important;padding:9px 11px!important;border:0!important;border-radius:10px!important;font-size:13px!important;font-weight:600!important;line-height:1.25!important;color:#203750!important;background:transparent!important}
+html:not(.as-mail-mode) #planningHeader .header-dropdown button:is(:hover,:focus-visible,[aria-current="true"],[aria-pressed="true"],[aria-expanded="true"]){background:#eaf3fc!important;color:#17558c!important}
+html:not(.as-mail-mode) #planningHeader .header-dropdown .tl-icon{color:#347eb9!important}
+@media(max-width:360px){html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar{padding:4px!important;gap:1px!important}html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){width:clamp(30px,12vw,43px)!important}html[data-mode]:not(.as-mail-mode) #planningHeader #asSwitch{max-width:50px!important}}
+@media (orientation:landscape) and (max-height:650px) and (min-width:540px){html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar{height:calc(100vh - 8px)!important;padding:3px!important;gap:1px!important}html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(.quick-tool,.header-control,.toolbar-identity){min-height:30px!important;height:clamp(30px,11vh,46px)!important;max-height:none!important}html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){width:100%!important;padding:1px!important}html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar .tl-icon{width:18px!important;height:18px!important}html[data-mode]:not(.as-mail-mode) #planningHeader .header-toolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick)::after{font-size:9px}}
+@media(prefers-reduced-motion:reduce){#planningHeader *,#planningHeader *::before,#planningHeader *::after{animation:none!important;transition:none!important}}
 </style>
 </body></html>
