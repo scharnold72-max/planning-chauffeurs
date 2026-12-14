@@ -2244,14 +2244,15 @@ function asOpenPlanningPdf(){
    if(!payload.length){if(withIcs){setBusy(false);createIcs();return}message('Aucune journée à modifier. '+protectedDays+' journée(s) de maladie conservée(s).','success');return}
    if(!confirm('Enregistrer '+payload.length+' journées pour '+driver+' ?'+(already?'\n'+already+' journées existantes seront actualisées.':'')+(protectedDays?'\n'+protectedDays+' journée(s) de maladie conservée(s).':'')+'\nLes notes existantes sont conservées.')){progress.hidden=true;return}
    phase='write';
-   const batchSize=5;
-   for(let i=0;i<payload.length;i+=batchSize){
+   const failures=[];
+   for(const day of payload){
     if(!active())throw Error('La session a changé.');
-    const chunk=payload.slice(i,i+batchSize);
-    message('Enregistrement progressif… '+sent+' / '+payload.length+' journées confirmées.','loading');
-    try{await call('importData',chunk);sent+=chunk.length;}
-    catch(err){throw Error('Lot '+(i+1)+'–'+(i+chunk.length)+' : réponse non confirmée. '+err.message);}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day.date)||!canEdit(day.driver)){failures.push(day.date+' : date ou agent invalide');continue}
+    message('Enregistrement progressif… '+sent+' / '+payload.length+' journées confirmées · '+european(day.date),'loading');
+    try{await call('saveData',day);sent++;}
+    catch(err){failures.push(european(day.date)+' : '+err.message);if(/524|connexion|HTTP 5/i.test(err.message))break;}
    }
+   if(failures.length){await load(false);throw Error(failures.slice(0,5).join(' ; ')+(failures.length>5?' ; autres erreurs : '+(failures.length-5):''));}
    phase='verify';
    message('Votre calendrier est en cours de chargement. Veuillez patienter un instant…','loading');
    if(loadingPromise)await loadingPromise;
