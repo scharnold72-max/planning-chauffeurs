@@ -2216,6 +2216,133 @@ function asOpenPlanningPdf(){
   finally{if(active())setBusy(false)}
  };
 }
+
+/* Assistant Choix ATT — indépendant du calendrier officiel. */
+const asChoiceBaseLines='1 2 3 4 6 7 8 9 13 16 17 18 20 21 24 25 31 32 33 35 36 38 41 42 44 45 46 47 48 49 54 56 58 60 64 68 69 78 81 91 92 93 94 95 96'.split(' ');
+const asChoiceTypes=[['','À définir'],['weekday','Lundi à vendredi'],['mon','Lundi'],['tue','Mardi'],['wed','Mercredi'],['thu','Jeudi'],['fri','Vendredi'],['sat','Samedi'],['sun','Dimanche'],['holiday','Jour férié'],['all','Tous les jours']];
+const asChoiceWeights=[['early','Commencer tôt'],['finish','Terminer tôt'],['depot','Dépôt de départ'],['endPlace','Lieu de fin préféré'],['lines','Lignes préférées'],['simple','Nombre de tranches'],['work','Temps de travail reconnu'],['rr','Bonifications RR'],['pay','Bonifications CHF'],['efficiency','Temps reconnu / amplitude']];
+function asChoiceMinutes(v){const m=/^(\d{1,2})[:hH]([0-5]\d)(?:;\d{2})?$/.exec(String(v||'').trim());return m&&+m[1]<=47?+m[1]*60+ +m[2]:null}
+function asChoiceHM(n){return n==null||!Number.isFinite(n)?'—':Math.floor(n/60)+'h'+String(Math.round(n%60)).padStart(2,'0')}
+function asChoiceAmp(r){const a=asChoiceMinutes(r.start),b=asChoiceMinutes(r.end);return a==null||b==null?null:b>=a?b-a:b+1440-a}
+function asChoiceLine(t){return String(t.line||t.vehicle||'').match(/^\d+/)?.[0]||''}
+function asChoiceDefault(owner){return {rate:owner==='Arnold'?80:100,depot:owner==='Arnold'?'BO':'Tous',endPlace:'',start:'',finish:'',tranches:'Tous',lines:owner==='Arnold'?['9']:[],customLines:[],weights:{early:owner==='Arnold'?5:3,finish:owner==='Arnold'?5:3,depot:5,endPlace:3,lines:4,simple:3,work:4,rr:3,pay:2,efficiency:4},cycle:[1,1,1,0,0,1,1,1,0,0,1,1,0,0],mode:owner==='Arnold'?'fixed':'flex',weekend:owner==='Arnold'?'second':'none',anchor:'',from:'',to:'',long:3,target:'',att:'',datesOff:'',minRest:12,maxConsecutive:6}}
+function asChoiceLoadPrefs(owner){const d=asChoiceDefault(owner);try{const p=JSON.parse(localStorage.getItem('as-choice-prefs-v1:'+owner)||'{}');return {...d,...p,lines:(Array.isArray(p.lines)?p.lines:d.lines).map(String).filter(x=>x!=='19'),customLines:(Array.isArray(p.customLines)?p.customLines:[]).map(String).filter(x=>/^\d{1,3}$/.test(x)&&x!=='19'),weights:{...d.weights,...p.weights},cycle:Array.isArray(p.cycle)&&p.cycle.length===14?p.cycle:d.cycle}}catch(e){return d}}
+function asChoiceScore(r,p){
+ const a=asChoiceMinutes(r.start),b=asChoiceMinutes(r.end),amp=asChoiceAmp(r),end=a==null||amp==null?b:a+amp,work=asChoiceMinutes(r.work),rr=asChoiceMinutes(r.rr),pay=parseFloat(String(r.pay||'').replace(',','.')),ls=[...new Set((r.segments||[]).map(asChoiceLine).filter(Boolean))],clamp=x=>Math.max(0,Math.min(1,x));
+ const wantStart=asChoiceMinutes(p.start),wantEnd=asChoiceMinutes(p.finish);const f={
+ early:a==null?null:wantStart==null?clamp(1-a/1440):clamp(1-Math.abs(a-wantStart)/720),
+ finish:end==null?null:wantEnd==null?clamp(1-end/2160):clamp(1-Math.max(0,end-wantEnd)/480),
+ depot:p.depot==='Tous'?null:Number(r.service===p.depot),endPlace:p.endPlace?Number(String(r.destination||'').toUpperCase()===p.endPlace.toUpperCase()):null,
+ lines:p.lines.length?(ls.length?ls.filter(x=>p.lines.includes(x)).length/ls.length:0):null,
+ simple:p.tranches==='Tous'?1/Math.max(1,r.segments.length):Number(r.segments.length===Number(p.tranches)),
+ work:work==null?null:clamp(work/600),rr:rr==null?null:clamp(rr/120),pay:Number.isFinite(pay)?clamp(pay/60):null,efficiency:work==null||!amp?null:clamp(work/amp)};
+ let sum=0,n=0;for(const [k] of asChoiceWeights){const w=Number(p.weights[k])||0;if(f[k]==null)continue;sum+=w*f[k];n+=w}
+ return n?Math.round(sum/n*100):0
+}
+function asChoiceDayType(date){if(attHoliday(date))return 'holiday';return ['sun','mon','tue','wed','thu','fri','sat'][new Date(date+'T12:00:00').getDay()]}
+function asChoiceIndex(date,p){return ((Math.round((Date.parse(date)-Date.parse(p.anchor))/86400000)%14)+14)%14}
+function asChoiceFree(date,p){if(String(p.datesOff||'').split(/[\s,;]+/).includes(date))return true;if(!p.anchor)return false;const i=asChoiceIndex(date,p);if((p.weekend==='first'&&[5,6].includes(i))||(p.weekend==='second'&&[12,13].includes(i)))return true;return p.mode==='fixed'&&!p.cycle[i]}
+function asChoiceDates(p){if(!p.from||!p.to||p.from>p.to)return [];const n=Math.round((Date.parse(p.to)-Date.parse(p.from))/86400000)+1;if(!Number.isInteger(n)||n<1||n>180)return [];return Array.from({length:n},(_,i)=>new Date(Date.parse(p.from)+i*86400000).toISOString().slice(0,10))}
+function asChoiceId(r){return [r.type,r.job,r.service,r.start,r.end,r.destination,(r.segments||[]).map(t=>[t.vehicle,t.from,t.start,t.end,t.to].join('/')).join(';')].join('|')}
+function asChoiceRank(catalog,date,p,taken=[]){const t=asChoiceDayType(date),ids=new Set(taken);return catalog.filter(r=>(r.type==='all'||r.type===t||r.type==='weekday'&&['mon','tue','wed','thu','fri'].includes(t))&&!ids.has(date+'|'+asChoiceId(r))).map(r=>({...r,score:asChoiceScore(r,p)})).sort((a,b)=>b.score-a.score||asChoiceMinutes(a.start)-asChoiceMinutes(b.start)||String(a.job).localeCompare(String(b.job)))}
+function asChoiceParseCatalog(lines){
+ // Format initial : tableau JT sans date individuelle, une ligne principale et ses tranches.
+ // L'exactitude du format du catalogue Choix ATT reste à valider sur le premier fichier réel.
+ if(lines.some(x=>/^\s*\d{4}\s+\S+\.?\s+\d{2}\/\d{2}\/\d{4}\s+/.test(x)))throw Error('Planning individuel détecté : importez le catalogue des services proposés au Choix ATT.');
+ const dur=/\s+(\d+h\d{2}(?:;\d{2})?)(?:\s+(-?\d+h\d{2}(?:;\d{2})?))?(?:\s+(\d+[.,]\d{2}))?$/i;
+ const main=/^([A-Z0-9_-]+)\s+([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)(?:\s+(.+))?$/i;
+ const seg=/^(?:(\d+)\s+)?(?:(\d+\s*-\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)$/i;
+ const tm=s=>s.split(';')[0].padStart(5,'0');const rows=[],issues=[];let cur=null;
+ function add(raw,r){const m=seg.exec(raw);if(!m){issues.push('Tranche non reconnue : '+raw);return}r.segments.push({line:m[1]||'',vehicle:(m[2]||'').replace(/\s/g,''),from:m[3],start:tm(m[4]),end:tm(m[5]),to:m[6]})}
+ for(const raw of lines){const s=raw.trim().replace(/\s+/g,' ');if(!s||/^(?:tl\b|HASTUS|Jours? de travail|En vigueur|Division:|Imprimé le:|Id JT\b|JT\s+De\b|Nom\s+No\.)/i.test(s))continue;
+  const d=dur.exec(s),m=d&&main.exec(s.slice(0,d.index).trim());
+  if(m&&/\d/.test(m[1])){cur={job:m[1],service:m[2],start:tm(m[3]),end:tm(m[4]),destination:m[5],work:d[1].split(';')[0],rr:(d[2]||'').split(';')[0],pay:d[3]||'',segments:[]};if(m[6])add(m[6],cur);rows.push(cur)}
+  else if(cur&&seg.test(s))add(s,cur);
+  else if(/\d{1,2}:\d{2}/.test(s))issues.push('Ligne non reconnue : '+s);
+ }
+ const valid=rows.filter(x=>asChoiceAmp(x)>0&&asChoiceMinutes(x.work)!=null&&x.segments.length&&x.segments.every(t=>asChoiceMinutes(t.start)!=null&&asChoiceMinutes(t.end)!=null));
+ if(valid.length!==rows.length)issues.push((rows.length-valid.length)+' service(s) incomplet(s).');
+ if(!valid.length)throw Error('Aucun service reconnu. Format du catalogue à adapter sur un exemple TL.');
+ return {rows:valid,issues}
+}
+async function asChoicePdfLines(file){if(file.size>30*1024*1024)throw Error('PDF maximum 30 Mo.');const base='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';const pdfjs=await import(base+'pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.mjs';let doc;
+ try{doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;if(doc.numPages>150)throw Error('PDF maximum 150 pages.');const out=[];for(let p=1;p<=doc.numPages;p++){const page=await doc.getPage(p),data=await page.getTextContent(),rows=[];for(const item of data.items){if(!item.str||!item.str.trim()||!item.transform)continue;const x=item.transform[4],y=item.transform[5];let l=rows.find(v=>Math.abs(v.y-y)<1.6);if(!l){l={y,items:[]};rows.push(l)}l.items.push({x,s:item.str})}rows.sort((a,b)=>b.y-a.y).forEach(l=>out.push(l.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ')))}return out}finally{if(doc)try{await doc.destroy()}catch(e){}}
+}
+function asChoiceDB(){return new Promise((resolve,reject)=>{const q=indexedDB.open('as-choix-att-local-v1',1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('accounts'))q.result.createObjectStore('accounts')};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
+async function asChoiceStore(owner,value){const db=await asChoiceDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('accounts',value===undefined?'readonly':'readwrite'),st=tx.objectStore('accounts'),req=value===undefined?st.get(owner):st.put(value,owner);tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Stockage annulé'))})}finally{db.close()}}
+function asChoiceSimulate(catalog,p,taken){
+ const dates=asChoiceDates(p),target=Math.round(Number(p.target)*60),want=Number(p.long),flex=p.mode==='flex',rest=Number(p.minRest)*60,consec=Number(p.maxConsecutive);
+ if(!dates.length||!p.target||!Number.isFinite(target)||target<=0||!Number.isInteger(want)||want<0||!Number.isFinite(rest)||rest<0||!Number.isInteger(consec)||consec<1)throw Error('Renseignez la période, les heures de référence ATT et les contraintes.');
+ if((p.mode==='fixed'||p.weekend!=='none')&&(!p.anchor||new Date(p.anchor+'T12:00:00').getDay()!==1))throw Error('Indiquez le lundi de la semaine 1.');
+ const available=dates.map(date=>{if(asChoiceFree(date,p))return [];const rr=asChoiceRank(catalog,date,p,taken);return [...new Map([...rr.slice(0,8),...rr.filter(r=>asChoiceAmp(r)>630).slice(0,5),...rr.slice().sort((a,b)=>asChoiceMinutes(b.work)-asChoiceMinutes(a.work)).slice(0,3),...rr.slice().sort((a,b)=>asChoiceMinutes(a.work)-asChoiceMinutes(b.work)).slice(0,3)].map(r=>[asChoiceId(r),r])).values()]});
+ const eligible=dates.map((date,i)=>!asChoiceFree(date,p)&&available[i].length>0),possible=eligible.filter(Boolean).length;let done=0;
+ let beam=[{rows:[],work:0,long:0,count:0,quality:0,lastEnd:-Infinity,run:0,missing:0}];
+ for(let i=0;i<dates.length;i++){const date=dates[i],free=asChoiceFree(date,p),opts=available[i],next=[],base=Date.parse(date)/60000;if(eligible[i])done++;
+  for(const s of beam){if(free||flex||!opts.length||s.run>=consec)next.push({...s,rows:[...s.rows,{date,r:null,reason:free?'Libre protégé':!opts.length?'Catalogue manquant':flex?'Libre proposé':'Contrainte de repos'}],run:0,missing:s.missing+Number(!free&&!flex)});
+   if(!free&&s.run<consec)for(const r of opts){const start=base+asChoiceMinutes(r.start),end=start+asChoiceAmp(r);if(start-s.lastEnd<rest)continue;next.push({rows:[...s.rows,{date,r}],work:s.work+asChoiceMinutes(r.work),long:s.long+Number(asChoiceAmp(r)>630),count:s.count+1,quality:s.quality+r.score,lastEnd:end,run:s.run+1,missing:s.missing})}
+  }
+  if(!next.length)throw Error('Aucune combinaison compatible au '+european(date)+'. Vérifiez le repos ou le cycle.');
+  const fraction=possible?done/possible:1,evalState=s=>Math.abs(s.work-target*fraction)*0.42+Math.abs(s.long-want*fraction)*95+s.missing*900+(flex?s.count*20:0)-s.quality*0.25;
+  next.sort((a,b)=>evalState(a)-evalState(b));const unique=new Map();for(const s of next){const k=[Math.round(s.work/10),s.long,s.count,s.run,s.lastEnd,s.missing].join('|');if(!unique.has(k))unique.set(k,s);if(unique.size>=100)break}beam=[...unique.values()];
+ }
+ const objective=s=>Math.abs(s.work-target)+Math.abs(s.long-want)*180+s.missing*1200+(flex?s.count*22:0)-s.quality*.18;beam.sort((a,b)=>objective(a)-objective(b));return {...beam[0],target,want,possible,days:dates.length}
+}
+function asOpenChoiceAssistant(){
+ const owner=personalDriver,token=sessionToken;if(!owner||!token)return;
+ const p=asChoiceLoadPrefs(owner);let state={sources:[],taken:[]},busy=false,simulation=null,shownDate=selected||key(new Date()),tab='prefs',storageOK=true;
+ const E=esc,types=asChoiceTypes,days=['Lu','Ma','Me','Je','Ve','Sa','Di'],active=()=>personalDriver===owner&&sessionToken===token&&!!$('asChoiceRoot');
+ modal('Assistant Choix ATT','<div id="asChoiceRoot"><div class="ac-hero"><span class="ac-symbol">ATT</span><div><h2>Préparez votre Choix ATT</h2><p>'+E(owner)+' · Agent '+E(agentNumber(owner))+'</p></div></div><nav class="ac-tabs" aria-label="Assistant ATT"><button data-tab="prefs">Préférences</button><button data-tab="catalog">PDF / Services</button><button data-tab="results">Mes choix</button><button data-tab="sim">Simulation</button></nav><div id="asChoiceNotice" role="status" aria-live="polite" hidden></div><div id="asChoiceBody"></div><button id="asChoiceClose" type="button">Fermer</button></div>');
+ const root=$('asChoiceRoot'),body=$('asChoiceBody'),notice=$('asChoiceNotice');
+ function say(s,kind='info'){if(!active())return;notice.hidden=!s;notice.textContent=s;notice.dataset.kind=kind}
+ function persist(){try{localStorage.setItem('as-choice-prefs-v1:'+owner,JSON.stringify(p));return true}catch(e){say('Préférences non enregistrées : '+e.message,'error');return false}}
+ async function saveState(){try{await asChoiceStore(owner,state);return true}catch(e){storageOK=false;say('Stockage local indisponible. Les PDF et choix peuvent être perdus à la fermeture.','error');return false}}
+ const sourceRows=()=>state.sources.flatMap(s=>s.approved&&s.type&&!s.error&&!(s.issues||[]).length?(s.rows||[]).map(r=>({...r,type:s.type})):[]);
+ const catalog=()=>[...new Map(sourceRows().map(r=>[asChoiceId(r),r])).values()];
+ const options=(arr,value)=>arr.map(([v,t])=>'<option value="'+E(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+E(t)+'</option>').join('');
+ const field=(name,label,type='text',extra='')=>'<label>'+E(label)+'<input data-pref="'+name+'" type="'+type+'" value="'+E(p[name])+'" '+extra+'></label>';
+ const sel=(name,label,arr)=>'<label>'+E(label)+'<select data-pref="'+name+'">'+options(arr,p[name])+'</select></label>';
+ const btn=(id,label,primary=false)=>'<button type="button" id="'+id+'" '+(primary?'class="ac-primary"':'')+'>'+E(label)+'</button>';
+ function updatePref(el){let v=el.value;if(['rate','long','minRest','maxConsecutive'].includes(el.dataset.pref))v=Number(v);p[el.dataset.pref]=v;simulation=null;persist()}
+ function wirePrefs(){body.querySelectorAll('[data-pref]').forEach(el=>el.onchange=()=>{updatePref(el);if(['mode','anchor','from','to','att'].includes(el.dataset.pref))render()});body.querySelectorAll('[data-weight]').forEach(el=>el.oninput=()=>{p.weights[el.dataset.weight]=+el.value;el.nextElementSibling.textContent=el.value+'/5';simulation=null;persist()})}
+ function linesList(){return [...new Set([...asChoiceBaseLines,...p.customLines,...records.flatMap(r=>(r.segments||[]).map(asChoiceLine)),...state.sources.flatMap(s=>(s.rows||[]).flatMap(r=>r.segments.map(asChoiceLine)))])].filter(x=>/^\d{1,3}$/.test(x)&&x!=='19').sort((a,b)=>+a-+b)}
+ function prefs(){
+  body.innerHTML='<section class="ac-card"><h3>Profil de conduite</h3><div class="ac-grid">'+sel('rate','Taux d’activité',Array.from({length:19},(_,i)=>[(i+2)*5,(i+2)*5+' %']))+sel('depot','Dépôt de départ préféré',[['Tous','Tous'],['BO','BO · La Borde'],['DP','DP · Perrelet']])+field('start','Début souhaité','time')+field('finish','Fin souhaitée','time')+field('endPlace','Lieu de fin préféré','text','list="acPlaces" placeholder="Ex. Lutry / code TL"')+sel('tranches','Tranches souhaitées',[['Tous','Tous'],['1','1 tranche'],['2','2 tranches'],['3','3 tranches'],['4','4 tranches']])+'</div><datalist id="acPlaces">'+[...new Set(records.map(r=>r.destination).filter(Boolean))].sort().map(x=>'<option value="'+E(x)+'"></option>').join('')+'</datalist><small>Le lieu de fin est comparé au code exact TL du catalogue. Le nom de commune doit être associé au code correspondant.</small></section>'+
+  '<section class="ac-card"><h3>Mes lignes préférées</h3><div class="ac-lines">'+linesList().map(x=>'<button type="button" data-line="'+E(x)+'" aria-pressed="'+p.lines.includes(x)+'">'+E(x)+'</button>').join('')+'</div><div class="ac-inline"><input id="acNewLine" inputmode="numeric" placeholder="Autre ligne" maxlength="3">'+btn('acAddLine','Ajouter')+'</div><small>Sélectionnez plusieurs lignes. Les numéros 9-0, 9-1, etc. correspondent à la ligne 9.</small></section>'+
+  '<section class="ac-card"><h3>Mes priorités</h3>'+asChoiceWeights.map(([k,l])=>'<label class="ac-weight"><span>'+E(l)+'</span><input type="range" min="0" max="5" step="1" data-weight="'+k+'" value="'+E(p.weights[k])+'"><output>'+E(p.weights[k])+'/5</output></label>').join('')+'</section>'+
+  '<section class="ac-card"><h3>Période ATT et amplitudes</h3><div class="ac-grid">'+field('att','Nom du Choix ATT','text','placeholder="Ex. ATT 02 · 2027"')+sel('long','Journées de plus de 10h30',[[0,'Aucune imposée'],[1,'1 journée'],[2,'2 journées'],[3,'3 journées'],[4,'4 journées'],[5,'5 journées'],[6,'6 journées'],[7,'7 journées'],[8,'8 journées']])+field('from','Du','date')+field('to','Au','date')+field('target','Heures reconnues à atteindre','number','min="1" max="2000" step="0.01" placeholder="Référence du Choix ATT"')+field('minRest','Repos minimal souhaité (h)','number','min="0" max="24" step="0.5"')+field('maxConsecutive','Max. jours travaillés de suite','number','min="1" max="14" step="1"')+'</div><small>Amplitude = fin du service − début du service, coupures comprises. Seules les journées strictement supérieures à 10h30 comptent. Saisissez les heures de référence du Choix ATT, déjà adaptées à votre taux. Le simulateur ne valide pas le règlement TL.</small></section>'+
+  '<section class="ac-card"><h3>Cycle de travail · 14 jours</h3><div class="ac-grid">'+sel('mode','Organisation',[['fixed','Cycle fixe'],['flex','Proposer plus de jours libres']])+sel('weekend','Week-end libre obligatoire',[['none','Aucune contrainte'],['first','Semaine 1'],['second','Semaine 2']])+field('anchor','Lundi de la semaine 1','date')+'</div><div class="ac-cycle">'+[0,1].map(w=>'<div class="ac-week"><strong>Semaine '+(w+1)+'</strong><div>'+days.map((d,i)=>'<button type="button" data-cycle="'+(w*7+i)+'" aria-pressed="'+!!p.cycle[w*7+i]+'"><span>'+d+'</span><b>'+((p.weekend==='first'&&w===0||p.weekend==='second'&&w===1)&&i>=5?'Libre':p.cycle[w*7+i]?'Trav.':'Libre')+'</b></button>').join('')+'</div></div>').join('')+'</div><label>Autres dates impérativement libres<textarea data-pref="datesOff" placeholder="AAAA-MM-JJ, AAAA-MM-JJ">'+E(p.datesOff)+'</textarea></label><small>En mode flexible, seuls les week-ends imposés et les dates libres sont protégés. Choisissez le lundi réel de votre cycle.</small></section>'+btn('acSavePrefs','Enregistrer mes préférences',true)+'<small>Préférences enregistrées sur cet appareil, par compte.</small>';
+  wirePrefs();body.querySelectorAll('[data-line]').forEach(b=>b.onclick=()=>{const x=b.dataset.line;p.lines=p.lines.includes(x)?p.lines.filter(y=>x!==y):[...p.lines,x];b.setAttribute('aria-pressed',String(p.lines.includes(x)));simulation=null;persist()});
+  body.querySelectorAll('[data-cycle]').forEach(b=>b.onclick=()=>{const i=+b.dataset.cycle;if((p.weekend==='first'&&[5,6].includes(i))||(p.weekend==='second'&&[12,13].includes(i)))return;p.cycle[i]=p.cycle[i]?0:1;simulation=null;persist();render()});
+  $('acAddLine').onclick=()=>{const x=$('acNewLine').value.trim();if(!/^\d{1,3}$/.test(x)||x==='19'){say('Numéro non valide ou ligne retirée du réseau.','error');return}if(!p.customLines.includes(x))p.customLines.push(x);if(!p.lines.includes(x))p.lines.push(x);persist();render()};
+  $('acSavePrefs').onclick=()=>{if(persist())say('Vos préférences ont été enregistrées.','success')};
+ }
+ function catalogView(){
+  body.innerHTML='<section class="ac-card ac-upload"><span class="ac-symbol">PDF</span><h3>Importez les PDF du Choix ATT</h3><p>Ajoutez les catalogues des services du nouveau Choix. Sélectionnez un ou plusieurs fichiers (par exemple 5 ou 6).</p><input type="file" id="acFiles" accept=".pdf,application/pdf" multiple hidden>'+btn('acPick','＋ Choisir les PDF',true)+'<small>Les fichiers restent sur cet appareil. Le format du premier catalogue TL devra être vérifié avant utilisation.</small></section><section class="ac-card"><h3>Catalogue · '+catalog().length+' services validés</h3><p>Indiquez les jours de circulation de chaque PDF et vérifiez les services reconnus avant de les activer.</p>'+
+  (state.sources.length?state.sources.map((s,i)=>'<div class="ac-source"><strong>'+E(s.name)+'</strong><small>'+E(s.error||((s.rows||[]).length+' services reconnus'))+'</small>'+((s.issues||[]).length?'<small class="ac-error">'+E(s.issues.length+' ligne(s) non reconnue(s) : catalogue non activable avant adaptation.')+'</small>':'')+'<label>Jours de circulation<select data-source-type="'+i+'">'+options(types,s.type)+'</select></label><div class="ac-inline">'+(s.file?'<button type="button" data-original="'+i+'">PDF original</button>':'')+'<button type="button" data-review="'+i+'">Vérifier les services</button><button type="button" data-remove="'+i+'">Retirer</button></div><label class="ac-check"><input type="checkbox" data-approved="'+i+'" '+(s.approved?'checked':'')+' '+(!s.type||s.error||(s.issues||[]).length||!(s.rows||[]).length?'disabled':'')+'> Catalogue vérifié et utilisable</label><div data-preview="'+i+'" hidden></div></div>').join(''):'<p class="ac-empty">Aucun PDF du Choix ATT importé.</p>')+'</section>'+btn('acReset','Nouveau catalogue / vider les PDF')+'<small>Cette opération ne touche pas les journées du calendrier officiel. Les choix déjà pris sont propres à cet appareil.</small>';
+  $('acPick').onclick=()=>$('acFiles').click();$('acFiles').onchange=async e=>{if(busy)return;const files=[...e.target.files];if(!files.length)return;busy=true;render();let n=0;for(const file of files){if(!active())break;say('Lecture des PDF… '+(++n)+' / '+files.length);let src={name:file.name,size:file.size,modified:file.lastModified,file,type:'',approved:false,rows:[],issues:[]};try{const textRows=await asChoicePdfLines(file);const q=asChoiceParseCatalog(textRows);src.rows=q.rows;src.issues=q.issues}catch(err){src.error=err.message}const old=state.sources.findIndex(s=>s.name===src.name&&s.size===src.size&&s.modified===src.modified);if(old>=0)state.sources[old]=src;else state.sources.push(src)}simulation=null;busy=false;if(active()){await saveState();render();say('Lecture terminée. Vérifiez les documents et attribuez leurs jours de circulation.','info')}};
+  body.querySelectorAll('[data-source-type]').forEach(el=>el.onchange=async()=>{const s=state.sources[+el.dataset.sourceType];s.type=el.value;s.approved=false;simulation=null;await saveState();render()});
+  body.querySelectorAll('[data-approved]').forEach(el=>el.onchange=async()=>{const s=state.sources[+el.dataset.approved];s.approved=el.checked;simulation=null;await saveState();render()});
+  body.querySelectorAll('[data-remove]').forEach(el=>el.onclick=async()=>{state.sources.splice(+el.dataset.remove,1);simulation=null;await saveState();render()});
+  body.querySelectorAll('[data-original]').forEach(el=>el.onclick=()=>{const url=URL.createObjectURL(state.sources[+el.dataset.original].file),a=document.createElement('a');a.href=url;a.download=state.sources[+el.dataset.original].name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)});
+  body.querySelectorAll('[data-review]').forEach(el=>el.onclick=()=>{const i=+el.dataset.review,s=state.sources[i],box=body.querySelector('[data-preview="'+i+'"]');if(!box.hidden){box.hidden=true;return}box.hidden=false;box.innerHTML=(s.error?'<p class="ac-error">'+E(s.error)+'</p>':'')+(s.issues||[]).slice(0,30).map(x=>'<small class="ac-error">'+E(x)+'</small>').join('')+(s.rows||[]).map(r=>'<div class="ac-review"><b>JT '+E(r.job)+'</b> · '+E(r.service+' '+r.start+' → '+r.end+' '+r.destination)+' · '+E(r.work)+' · '+E(r.rr||'—')+'<small>'+E(r.segments.map(t=>t.vehicle+' '+t.from+' '+t.start+'–'+t.end+' '+t.to).join(' / '))+'</small></div>').join('')});
+  $('acReset').onclick=async()=>{if(!confirm('Vider le catalogue et les choix pris sur cet appareil ?'))return;state={sources:[],taken:[]};simulation=null;await saveState();render()};
+ }
+ function card(r,date,i){return '<article class="ac-result"><div class="ac-result-head"><span class="ac-rank">'+(i+1)+'</span><div><b>JT '+E(r.job)+'</b><strong>'+E(r.service+' '+r.start+' – '+r.end+' '+r.destination)+'</strong></div><span class="ac-score">'+r.score+'%</span></div><div class="ac-metrics"><span>Amplitude <b>'+E(asChoiceHM(asChoiceAmp(r)))+'</b></span><span>Travail TL <b>'+E(r.work)+'</b></span><span>RR <b>'+E(r.rr||'—')+'</b></span><span>Pay <b>'+E(r.pay||'—')+'</b></span></div>'+(asChoiceAmp(r)>630?'<span class="ac-long">Amplitude &gt; 10h30</span>':'')+'<div class="ac-tranches">'+r.segments.map((t,j)=>'<div>🚌 <b>'+E(t.vehicle||t.line||'—')+'</b> · '+E(t.from+' '+t.start+' – '+t.end+' '+t.to)+'</div>').join('')+'</div><button type="button" data-taken="'+E(date+'|'+asChoiceId(r))+'">Déjà prise · remplacer</button></article>'}
+ function ranked(){return asChoiceRank(catalog(),shownDate,p,state.taken||[]).slice(0,5)}
+ function printChoices(){const list=ranked();if(!list.length)return;const table=list.map((r,i)=>'<tr>'+[i+1,r.job,r.service+' '+r.start,r.end+' '+r.destination,asChoiceHM(asChoiceAmp(r)),r.work,r.rr||'—',r.pay||'—',r.segments.map(t=>t.vehicle).join(' / '),r.score+'%'].map(x=>'<td>'+E(x)+'</td>').join('')+'</tr>').join('');printPage('AS Calendrier · Mes 5 choix ATT',owner+' · '+european(shownDate)+' · '+p.rate+' %',['Rang','JT','Début','Fin','Amplitude','Travail TL','RR','CHF','Voitures','Score'],table,'','Classement indicatif selon vos préférences. Disponibilité à vérifier auprès des TL.')}
+ function results(){const list=ranked(),free=asChoiceFree(shownDate,p);body.innerHTML='<section class="ac-card"><h3>Mes 5 meilleurs choix</h3><div class="ac-grid"><label>Date<input type="date" id="acDate" value="'+E(shownDate)+'"></label><div><small>Type de jour</small><strong class="ac-daytype">'+E(types.find(x=>x[0]===asChoiceDayType(shownDate))?.[1]||'')+'</strong></div></div>'+(free?'<p class="ac-long">Jour libre protégé par vos préférences.</p>':'')+(!catalog().length?'<p class="ac-empty">Importez et validez les PDF du Choix ATT pour obtenir des recommandations réelles.</p>':!list.length?'<p class="ac-empty">Aucun service disponible dans le catalogue pour cette date.</p>':'')+'</section>'+list.map((r,i)=>card(r,shownDate,i)).join('')+'<div class="ac-inline">'+btn('acUndo','Réinitialiser les choix pris')+btn('acPrint','Créer la fiche PDF',true)+'</div><small>Score de compatibilité, non disponibilité en temps réel. Les services ne sont pas réservés auprès des TL.</small>';
+  $('acDate').onchange=e=>{if(e.target.value){shownDate=e.target.value;render()}};$('acPrint').disabled=!list.length;$('acPrint').onclick=printChoices;$('acUndo').onclick=async()=>{state.taken=(state.taken||[]).filter(x=>!x.startsWith(shownDate+'|'));simulation=null;await saveState();render()};body.querySelectorAll('[data-taken]').forEach(el=>el.onclick=async()=>{state.taken=[...new Set([...(state.taken||[]),el.dataset.taken])];simulation=null;await saveState();render()});
+ }
+ function sim(){let out='';if(simulation){const s=simulation,gap=s.work-s.target;out='<section class="ac-card"><h3>Proposition de période</h3><div class="ac-metrics"><span>Travail TL <b>'+E(asChoiceHM(s.work))+'</b></span><span>Objectif <b>'+E(asChoiceHM(s.target))+'</b></span><span>Écart <b>'+E((gap<0?'−':'+')+asChoiceHM(Math.abs(gap)))+'</b></span><span>Amplitude &gt; 10h30 <b>'+s.long+' / '+s.want+'</b></span><span>Travail <b>'+s.count+' j.</b></span><span>Libres proposés / imposés <b>'+s.rows.filter(x=>!x.r&&x.reason!=='Catalogue manquant'&&x.reason!=='Contrainte de repos').length+' j.</b></span></div>'+((gap!==0||s.long!==s.want||s.missing)?'<p class="ac-long">Objectifs non entièrement atteints : vérifiez le catalogue, le cycle et les heures de référence.</p>':'<p class="ac-ok">Objectifs de la simulation atteints.</p>')+s.rows.map(x=>'<div class="ac-simrow"><b>'+E(european(x.date))+'</b><span>'+E(x.r?'JT '+x.r.job+' · '+x.r.service+' '+x.r.start+' – '+x.r.end+' '+x.r.destination:x.reason)+'</span><small>'+E(x.r?x.r.work+' · '+asChoiceHM(asChoiceAmp(x.r)):'')+'</small></div>').join('')+btn('acSimPrint','Créer le PDF de la simulation',true)+'</section>'}
+  body.innerHTML='<section class="ac-card"><h3>Simulation du Choix ATT</h3><p>Combinez les journées pour rapprocher les heures reconnues de votre objectif et atteindre le nombre d’amplitudes de plus de 10h30.</p><div class="ac-grid">'+field('from','Du','date')+field('to','Au','date')+field('target','Heures reconnues requises','number','min="1" step="0.01"')+sel('long','Amplitudes longues souhaitées',Array.from({length:9},(_,i)=>[i,i+' journée(s)']))+'</div>'+btn('acRun','Analyser et proposer une période',true)+'<small>Simulation indicative, recherche de combinaisons limitée. Ne remplace pas le contrôle des règles TL ni les contraintes du Choix ATT. Les jours du calendrier ne sont pas modifiés.</small></section>'+out;
+  wirePrefs();$('acRun').onclick=()=>{if(!catalog().length){say('Importez et validez un catalogue PDF avant de lancer la simulation.','error');return}try{simulation=asChoiceSimulate(catalog(),p,state.taken||[]);render();say('Simulation calculée. Vérifiez les écarts et les jours proposés.','success')}catch(e){say(e.message,'error')}};
+  if($('acSimPrint'))$('acSimPrint').onclick=()=>{const s=simulation;if(!s)return;const rows=s.rows.map(x=>'<tr>'+[european(x.date),x.r?x.r.job:x.reason,x.r?x.r.service+' '+x.r.start:'—',x.r?x.r.end+' '+x.r.destination:'—',x.r?x.r.work:'—',x.r?asChoiceHM(asChoiceAmp(x.r)):'—',x.r?x.r.rr||'—':'—'].map(y=>'<td>'+E(y)+'</td>').join('')+'</tr>').join('');printPage('AS Calendrier · Simulation Choix ATT',owner+' · '+p.rate+' % · '+p.att,['Date','JT / état','Début','Fin','Travail TL','Amplitude','RR'],rows,'','Objectif '+asChoiceHM(s.target)+' · proposé '+asChoiceHM(s.work)+' · amplitudes > 10h30 : '+s.long+'/'+s.want+'. Simulation indicative, non validée par les TL.')};
+ }
+ function render(){if(!active())return;root.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.tab===tab));b.disabled=busy});if(tab==='prefs')prefs();else if(tab==='catalog')catalogView();else if(tab==='results')results();else sim();if(busy)body.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=true)}
+ root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(busy)return;tab=b.dataset.tab;notice.hidden=true;render()});$('asChoiceClose').onclick=()=>{if(!busy)close()};render();
+ asChoiceStore(owner).then(v=>{if(!active())return;if(v&&Array.isArray(v.sources))state={sources:v.sources,taken:Array.isArray(v.taken)?v.taken:[]};render()}).catch(()=>{storageOK=false;say('Stockage des PDF indisponible sur cet appareil.','error')});
+}
+
 var original=profileLinks;
 profileLinks=function(){
  var arr=original();
@@ -2228,7 +2355,7 @@ profileLinks=function(){
  ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
- if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planif. ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importer PDF planif.',asOpenPlanningPdf]];}
+ if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planif. ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importer PDF planif.',asOpenPlanningPdf],['Assistant Choix ATT',asOpenChoiceAssistant]];}
  var ics=arr.find(x=>x[0]==='ics');
  if(ics)ics[4]=[['Importer un fichier ICS',openProfileImport],['Télécharger un fichier ICS',openProfileExportICS]];
  var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
@@ -3924,4 +4051,71 @@ html[data-mode]:not(.as-mail-mode) body:has(#planningMain:not(.hidden)){min-heig
 #editForm .as-day-confirm-actions button{background:#e2ecf8!important;color:#1b3e62!important;border:1px solid #a8bed6!important}
 #editForm .as-day-confirm-actions #asDayYes{background:#2669b0!important;color:#fff!important;border-color:#2669b0!important}
 </style>
+
+<style id="as-choice-att-v1">
+#overlay .dialog:has(#asChoiceRoot){width:min(96vw,730px)!important;max-width:730px!important;background:#fff!important;color:#18344f!important;color-scheme:light!important;border:1px solid #d6e2ee!important;border-radius:20px!important;box-shadow:0 20px 65px #0e223b66!important;max-height:94dvh;overflow:auto}
+#overlay .dialog:has(#asChoiceRoot) .dialoghead,#overlay .dialog:has(#asChoiceRoot) .dialogbody{background:white!important;color:#18344f!important;box-shadow:none!important}
+#overlay .dialog:has(#asChoiceRoot) .dialoghead{border-bottom:1px solid #e2e9f1!important}
+#overlay .dialog:has(#asChoiceRoot) #closeButton{background:#edf2f8!important;color:#203c5a!important;border:0!important}
+#asChoiceRoot{display:grid;gap:12px;color:#18344f!important;color-scheme:light!important;font-size:14px}
+#asChoiceRoot [hidden]{display:none!important}
+#asChoiceRoot h2,#asChoiceRoot h3{margin:0 0 7px;color:#193d63!important}
+#asChoiceRoot h2{font-size:clamp(17px,4.5vw,23px)}
+#asChoiceRoot h3{font-size:16px}
+#asChoiceRoot p,#asChoiceRoot small{color:#526a82!important;line-height:1.5;margin:0}
+#asChoiceRoot small{font-size:12px;display:block}
+#asChoiceRoot .ac-hero{display:flex;align-items:center;gap:12px;background:#f4f8fd;border:1px solid #d8e5f2;padding:15px;border-radius:15px}
+#asChoiceRoot .ac-symbol{display:grid;place-items:center;width:53px;height:53px;flex:none;border-radius:13px;background:#e1edfc;color:#235fa2;font-weight:800;font-size:16px}
+#asChoiceRoot .ac-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#asChoiceRoot button{min-height:39px;border:1px solid #c9d8e9!important;background:#eef4fb!important;color:#234665!important;border-radius:10px!important;padding:8px!important;margin:0!important;font-size:13px;font-weight:650;white-space:normal;overflow-wrap:anywhere}
+#asChoiceRoot button[aria-pressed=true],#asChoiceRoot button.ac-primary{background:#2569b4!important;color:#fff!important;border-color:#2569b4!important}
+#asChoiceRoot button:disabled{opacity:.5!important}
+#asChoiceRoot .ac-card{background:white!important;border:1px solid #dce6f0;border-radius:14px;padding:14px;display:grid;gap:10px;box-shadow:0 3px 14px #173a6410}
+#asChoiceBody{display:grid;gap:12px;min-width:0}
+#asChoiceRoot label{display:grid;gap:5px;font-size:12px;font-weight:650;color:#2b4b6d!important;min-width:0}
+#asChoiceRoot input,#asChoiceRoot select,#asChoiceRoot textarea{background:#fff!important;color:#203d5c!important;color-scheme:light!important;border:1px solid #b9cce1!important;border-radius:9px!important;padding:9px!important;min-width:0;width:100%;font-size:14px}
+#asChoiceRoot input[type=range]{padding:0!important;accent-color:#2569b4}
+#asChoiceRoot input[type=checkbox]{width:18px!important;min-width:18px;height:18px;accent-color:#2569b4}
+#asChoiceRoot .ac-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#asChoiceRoot .ac-lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(37px,1fr));gap:5px}
+#asChoiceRoot .ac-lines button{padding:5px!important}
+#asChoiceRoot .ac-inline{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#asChoiceRoot .ac-inline input{flex:1;min-width:90px}
+#asChoiceRoot .ac-inline button{flex:1}
+#asChoiceRoot .ac-weight{grid-template-columns:minmax(0,1fr) minmax(65px,.8fr) 30px;align-items:center;gap:7px}
+#asChoiceRoot .ac-weight output{font-size:12px;color:#285c92;text-align:right}
+#asChoiceRoot .ac-cycle{display:grid;gap:9px}
+#asChoiceRoot .ac-week{display:grid;gap:5px}
+#asChoiceRoot .ac-week>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#asChoiceRoot .ac-week button{display:grid;gap:2px;padding:5px 1px!important;min-height:48px;background:#e8f5ed!important;color:#276744!important}
+#asChoiceRoot .ac-week button[aria-pressed=true]{background:#e4effe!important;color:#245eaa!important;border-color:#a5bfe2!important}
+#asChoiceRoot .ac-week b{font-size:10px}
+#asChoiceRoot .ac-upload{justify-items:center;text-align:center;background:#f6faff!important}
+#asChoiceRoot .ac-upload .ac-primary{min-width:180px}
+#asChoiceRoot .ac-source{display:grid;gap:8px;border:1px solid #d9e4f0;border-radius:11px;padding:10px;overflow-wrap:anywhere}
+#asChoiceRoot .ac-check{display:flex;align-items:center;gap:8px}
+#asChoiceRoot .ac-review{border-top:1px solid #dbe6f0;padding:7px 0;font-size:12px}
+#asChoiceRoot .ac-result{display:grid;gap:9px;padding:12px;border:1px solid #d5e3ef;border-radius:14px;box-shadow:0 3px 13px #203b5f13;background:#fff!important}
+#asChoiceRoot .ac-result-head{display:flex;gap:9px;align-items:center}
+#asChoiceRoot .ac-result-head>div{display:grid;gap:3px;flex:1;min-width:0}
+#asChoiceRoot .ac-result-head strong{font-size:14px}
+#asChoiceRoot .ac-rank{font-weight:800;font-size:20px;color:#537291}
+#asChoiceRoot .ac-score{font-weight:800;color:#286946;background:#e7f5ed;border-radius:9px;padding:7px}
+#asChoiceRoot .ac-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#asChoiceRoot .ac-metrics span{display:grid;gap:3px;background:#f0f5fa;padding:7px;border-radius:8px;font-size:11px;color:#57728e}
+#asChoiceRoot .ac-metrics b{font-size:14px;color:#20476c}
+#asChoiceRoot .ac-tranches{font-size:12px;display:grid;gap:5px}
+#asChoiceRoot .ac-long{color:#875a16!important;background:#fff3dc!important;padding:7px;border-radius:7px;font-size:12px}
+#asChoiceRoot .ac-ok{color:#276744!important}
+#asChoiceRoot .ac-error,#asChoiceNotice[data-kind=error]{color:#9c3030!important}
+#asChoiceRoot .ac-empty{padding:12px;border:1px dashed #aabed3;border-radius:9px;text-align:center}
+#asChoiceRoot .ac-daytype{display:block;padding:10px 0}
+#asChoiceNotice{background:#edf5ff;color:#204e82;padding:10px;border-radius:9px;line-height:1.5}
+#asChoiceNotice[data-kind=success]{background:#e7f5ed;color:#266744}
+#asChoiceNotice[data-kind=error]{background:#fff0ee}
+#asChoiceRoot .ac-simrow{display:grid;grid-template-columns:85px 1fr;gap:5px;border-bottom:1px solid #e1e8f0;padding:8px 0;font-size:12px}
+#asChoiceRoot .ac-simrow small{grid-column:2}
+@media(max-width:430px){#asChoiceRoot .ac-card{padding:10px}#asChoiceRoot .ac-tabs button{font-size:11px;padding:5px!important}#asChoiceRoot .ac-grid{gap:7px}#asChoiceRoot .ac-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#asChoiceRoot .ac-weight{grid-template-columns:minmax(0,1fr) 90px 27px}}
+</style>
+
 </body></html>
