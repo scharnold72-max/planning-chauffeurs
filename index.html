@@ -1045,8 +1045,9 @@ async function asFlushNotes(remote){if(asOfflineBusy)return;var driver=personalD
 async function call(name){
  var args=Array.prototype.slice.call(arguments,1);
  var response;
- try{response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,args:args,session:sessionToken}),cache:'no-store'})}
- catch(e){throw Error('Connexion Cloudflare impossible : '+e.message)}
+ var controller=new AbortController(),timer=setTimeout(()=>controller.abort(),['getAccess','listData','signIn'].includes(name)?18000:110000);
+ try{response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,args:args,session:sessionToken}),cache:'no-store',signal:controller.signal})}
+ catch(e){throw Error('Connexion Cloudflare impossible : '+(e.name==='AbortError'?'délai dépassé':e.message))}finally{clearTimeout(timer)}
  var data;
  try{data=await response.json()}catch(e){throw Error('Réponse Cloudflare invalide (HTTP '+response.status+')')}
  if(!response.ok||(data&&data.ok===false))throw Error(data&&data.error?data.error:'Erreur serveur HTTP '+response.status);
@@ -1476,7 +1477,7 @@ function bringSelectedDayIntoView(){
   window.scrollTo(0,Math.max(0,Math.round(targetTop-occupied-12)));
  });
 }
-function modal(title,html){$('overlay').classList.remove('as-detail-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
+function modal(title,html){$('overlay').classList.remove('as-detail-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog','as-reminder-light');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
 function close(){if(document.querySelector('#asPlanPdfRoot[data-busy="true"],#asChoiceRoot[data-busy="true"]'))return;if(!asCheckNote(function(){close()}))return;document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog')}
 function asCheckNote(next){var field=$('noteText'),btn=$('saveNoteButton');if($('overlay').classList.contains('hidden')||!field||!btn||field.value===field.defaultValue)return true;if(btn.disabled||$('asNoteConfirm'))return false;var panel=document.createElement('div');panel.id='asNoteConfirm';panel.setAttribute('role','alertdialog');panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0008;padding:20px';panel.innerHTML='<div style="background:var(--panel,#fff);color:#172b45;border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 8px 30px #0005"><h3 style="margin:0 0 12px">Note non enregistrée</h3><p>Souhaitez-vous enregistrer votre note avant de quitter ?</p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" id="asNoteDiscard">Annuler</button><button type="button" class="primary" id="asNoteSave">Enregistrer</button></div></div>';document.body.appendChild(panel);$('asNoteDiscard').onclick=function(){field.value=field.defaultValue;panel.remove();next()};$('asNoteSave').onclick=async function(){panel.remove();if(await btn.onclick.call(btn))next()};return false}
 function box(label,val){return '<div class="detailbox"><small>'+esc(label)+'</small><strong>'+esc(val||'—')+'</strong></div>'}
@@ -1759,6 +1760,23 @@ function asPrintFavorites(items){
  win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Journées favorites</title><style>'+css+'</style></head><body>'+
  '<div class="toolbar"><strong>AS Calendrier · '+items.length+' journée(s)</strong><button type="button" id="printFavPDF">🖨️ Imprimer / Enregistrer en PDF</button></div>'+
  pages+'
+<style id="as-light-settings-v2">
+html #planningHeader #settingsMenu{background:#fff!important;color:#203750!important;border:1px solid #dce6ef!important;border-radius:18px!important;box-shadow:0 12px 34px #081a3540!important}
+html #planningHeader #settingsMenu button{color:#203750!important;background:transparent!important;border-radius:10px!important}
+html #planningHeader #settingsMenu button:is(:hover,:focus-visible,[aria-expanded="true"]){background:#eaf3fc!important;color:#17558c!important}
+html #planningHeader #settingsMenu .as-settings-submenu:not([hidden]){background:#f5f9fd!important;color:#203750!important;border:1px solid #dce6ef!important;border-radius:14px!important;box-shadow:0 10px 28px #081a3533!important}
+html #planningHeader #settingsMenu .as-settings-submenu button{color:#203750!important}
+html #planningHeader #settingsMenu .tl-icon{color:#347eb9!important}
+html #overlay .dialog.as-reminder-light{background:#fff!important;color:#203750!important;border-radius:22px!important;box-shadow:0 24px 70px #0005!important}
+html .as-reminder-light .dialoghead{background:#eaf3fc!important;color:#203750!important}
+html .as-reminder-light #dialogTitle,html .as-reminder-light label{color:#203750!important}
+html .as-reminder-light #dialogBody{background:#fff!important}
+html .as-reminder-light #reminderPrefs{background:#f6f9fd!important;border:1px solid #e0e8f0!important;border-radius:16px!important;padding:16px!important}
+html .as-reminder-light input{background:#fff!important;color:#203750!important;border:1px solid #cbdbea!important;border-radius:11px!important}
+html .as-reminder-light .muted{color:#526c85!important}
+html .as-reminder-light .primary{width:100%!important;background:#286eb6!important;color:#fff!important;border-radius:12px!important}
+.as-welcome-loader[hidden]{display:none!important}
+</style>
 </body></html>');
  win.document.close();
  win.document.getElementById('printFavPDF').onclick=function(){win.focus();win.print()};
@@ -2933,7 +2951,7 @@ window.addEventListener('online',asSyncRun);window.addEventListener('offline',fu
 window.addEventListener('focus',asSyncRun);
 setInterval(asSyncRun,30000);
 
-async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;let profile;try{profile=await call('getAccess');localStorage.setItem('as-offline-profile:'+driver,JSON.stringify({token,time:Date.now(),profile}));}catch(e){if(!/Connexion Cloudflare impossible|HTTP (502|503|504)|Erreur de connexion à Apps Script/i.test(e.message))throw e;asOfflineState='offline';let cached;try{cached=JSON.parse(localStorage.getItem('as-offline-profile:'+driver)||'null')}catch(_){}if(!cached||cached.token!==token||Date.now()-cached.time>86400000||Number(token.split('.')[1])<=Date.now()||!restoreCachedServices())throw e;profile={...cached.profile,people:[driver]};}displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));personalItems=[];call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');document.body.classList.remove('as-session-resuming');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool(),asSyncRun()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
+async function enterAccount(driver,token){setASMode(false);personalDriver=driver;sessionToken=token;let profile;try{profile=await call('getAccess');localStorage.setItem('as-offline-profile:'+driver,JSON.stringify({token,time:Date.now(),profile}));}catch(e){if(!/Connexion Cloudflare impossible|HTTP (502|503|504|524)|Erreur de connexion à Apps Script/i.test(e.message))throw e;asOfflineState='offline';let cached;try{cached=JSON.parse(localStorage.getItem('as-offline-profile:'+driver)||'null')}catch(_){}if(!cached||cached.token!==token||Date.now()-cached.time>86400000||Number(token.split('.')[1])<=Date.now()||!restoreCachedServices())throw e;profile={...cached.profile,people:[driver]};}displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));personalItems=[];call('listPersonalAppointments').then(function(items){if(sessionToken!==token)return;personalItems=items||[];if(personalVisible)render()}).catch(function(e){console.warn('Rendez-vous personnels indisponibles',e)});localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);$('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');document.body.classList.remove('as-session-resuming');setPlanningMode(planningChoices()[0][0]==='grillos'?'grillosPersonal':'individual');await Promise.allSettled([refreshServices(!loaded),choixLoad(),attFetchSchool(),asSyncRun()]);try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}}
 
 
 var asMailAccounts={gmail:null,outlook:null},asMailOwner='',asMailFolder='inbox',asMailGeneration=0,asMailFilter='all';
@@ -3335,7 +3353,7 @@ function openProfile(section){
  var owner=personalDriver;
  modal(section==='reminders'?'Rappels et minuteurs':'Photo de profil','<section class="profile-section" id="profilePhotoPane"><img id="profilePreview" alt="" width="56" height="56"><label>Choisir une photo<input id="profilePhoto" type="file" accept="image/*"></label><p id="profilePhotoStatus" role="status" hidden></p></section><form id="reminderPrefs" class="profile-section" hidden><div class="formgrid"><label>Début du travail (minutes avant)<input name="work" type="number" min="0" max="1440" required value="'+reminderLead('work')+'"></label><label>Rendez-vous personnel (minutes avant)<input name="personal" type="number" min="0" max="1440" required value="'+reminderLead('personal')+'"></label><label>Alerte rouge avant la reprise (minutes)<input name="break" type="number" min="0" max="1440" required value="'+reminderLead('break')+'"></label></div><p class="muted">Le minuteur démarre à la fin de chaque tranche suivie d’une pause et reste visible jusqu’à la reprise.</p><div class="actions"><button class="primary">Enregistrer</button></div></form>');
  var preview=$('profilePreview'),status=$('profilePhotoStatus');preview.src=localStorage.getItem('planning-photo-'+owner)||'icon-64.png';
- var reminders=section==='reminders';
+ var reminders=section==='reminders';document.querySelector('.dialog').classList.toggle('as-reminder-light',reminders);
  $('profilePhotoPane').hidden=reminders;
  $('reminderPrefs').hidden=!reminders;
  
@@ -3486,6 +3504,7 @@ setInterval(function(){if(!document.hidden){updateShiftCountdown();updateBreakCo
   }else{
    // Ne pas effacer la session lors d'un simple problème de réseau.
    document.body.classList.add('as-session-resuming');
+   document.querySelector('.as-welcome-loader')?.setAttribute('hidden','');
    var notice=$('asWelcomeStatus');
    if(notice)notice.textContent='Connexion temporairement indisponible. Réessayez quand le réseau revient.';
    $('asWelcomeRecovery').hidden=false;
