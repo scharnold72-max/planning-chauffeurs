@@ -921,6 +921,10 @@ html #planningHeader #settingsMenu [aria-expanded="true"] .as-settings-chevron{t
   </div>
 </section>
 <script>
+window.addEventListener('error',function(e){if(!document.body.classList.contains('as-session-resuming')||!e.message)return;var status=document.getElementById('asWelcomeStatus');if(status)status.textContent='Erreur de démarrage : '+e.message+' (ligne '+e.lineno+')';var recovery=document.getElementById('asWelcomeRecovery');if(recovery)recovery.hidden=false;var loader=document.querySelector('.as-welcome-loader');if(loader)loader.hidden=true;});
+setTimeout(function(){if(!document.body.classList.contains('as-session-resuming'))return;var status=document.getElementById('asWelcomeStatus');if(status&&status.textContent.indexOf('Chargement')===0)status.textContent='Le démarrage ne répond pas. Réessayez.';document.getElementById('asWelcomeRecovery').hidden=false;document.querySelector('.as-welcome-loader').hidden=true;},22000);
+</script>
+<script>
 (function(){
  var name=document.getElementById("asWelcomeDriver");
  try{
@@ -3132,7 +3136,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 
 showASMailFolder('inbox');
 function setASMode(mail){if(mail){asMailNavRestore();showASMailFolder('inbox');}else if(typeof asMailGeneration!=='undefined')asMailGeneration++;document.documentElement.classList.toggle('as-mail-mode',mail);$('asMailMain').classList.toggle('hidden',!mail);$('asLogo').innerHTML=mail?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"m3 7 9 6 9-6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 3v4m10-4v4M3 10h18m-12 5h2m3 0h2\"/></svg>";$('asCalendarCheck').classList.toggle('hidden',mail);$('asMailCheck').classList.toggle('hidden',!mail);$('asCalendarChoice').setAttribute('aria-current',String(!mail));$('asMailChoice').setAttribute('aria-current',String(mail));closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asMailChoice').onclick=function(){setASMode(true)};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=10').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=14').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
