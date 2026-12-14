@@ -1,4 +1,4 @@
-const CACHE='planning-grillos-v11';
+const CACHE='planning-grillos-v12';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith('planning-grillos-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
