@@ -2080,7 +2080,7 @@ function open(kind){
 function asPlanRP(rows){
  const events=[];
  for(const row of rows){
-  const matches=String(row.tlPlanningComment||'').matchAll(/\bPlan\s*RP\s*[:\-]?\s*([01]?\d|2[0-3])\s*[h:]\s*([0-5]\d)\b/gi);
+  const matches=String(row.tlPlanningComment||'').matchAll(/\bPlan\s*[.\-]?\s*R\s*\.?\s*P\.?\s*[:\-]?\s*([01]?\d|2[0-3])\s*[h:]\s*([0-5]\d)\b/gi);
   const times=[...new Set(Array.from(matches,m=>m[1].padStart(2,'0')+':'+m[2]))];
   if(times.length>1)throw Error('Plusieurs heures Plan RP le '+european(row.date));
   if(times.length)events.push({date:row.date,time:times[0]});
@@ -2129,7 +2129,7 @@ function asParsePlanningRows(rows){
    const r={date,status:'',service:'',start:'',end:'',destination:'',work:dur[1].split(';')[0],rr:(dur[2]||'').split(';')[0],pay:dur[3]&&Number(dur[3].replace(',','.'))!==0?dur[3].replace(',','.')+' CHF':'',job:'',notes:'',segments:[],source:'Import ICS · PDF planif.'};
    const m=main.exec(tail);
    if(m){
-    const jobText=m[1].replace(/\bPlan\s*RP\s*[:\-]?\s*\d{1,2}\s*[h:]\s*\d{2}\b/gi,v=>' '.repeat(v.length));
+    const jobText=m[1].replace(/\bPlan\s*[.\-]?\s*R\s*\.?\s*P\.?\s*[:\-]?\s*\d{1,2}\s*[h:]\s*\d{2}\b/gi,v=>' '.repeat(v.length));
     const j=(modern&&/(?:^|\s)[A-Z]{2,4}\s+\d+\s+(\d+[A-Z0-9_-]*)(?=\s|$)/i.exec(jobText))||/(?:^|\s)(\d+[A-Z0-9_-]*|Noc\d+|Pal\d+|OACP_\d+)(?=\s|$)/i.exec(jobText);if(!j)throw Error('JT non reconnu : '+date);
     r.job=j[1];r.service=m[2];r.start=time(m[3]);r.end=time(m[4]);r.destination=m[5];if([m[3],m[4],dur[1]].some(v=>v.includes(';')))r.tlOriginalTimes={start:m[3],end:m[4],work:dur[1]};const comment=(m[1].slice(0,j.index)+' '+m[1].slice(j.index+j[0].length)).trim();if(comment)r.tlPlanningComment=comment;
     // Les notes personnelles restent vides lors de l'import PDF.
@@ -2225,6 +2225,7 @@ function asOpenPlanningPdf(){
    agent.value=driver;syncAgent();result=parsed;let works=0,seg=0,abs={};for(const r of parsed.rows){if(r.status)abs[r.status]=(abs[r.status]||0)+1;else works++;seg+=r.segments.length}
    status.textContent=(driver||'Sélectionner un agent')+' · Agent '+parsed.agent+' · '+european(parsed.rows[0].date)+' – '+european(parsed.rows.at(-1).date)+' · '+parsed.rows.length+' journées · '+works+' services · '+seg+' tranches · '+Object.entries(abs).map(([k,v])=>k+' : '+v).join(' · ');
    if(parsed.planRP.length)status.textContent+=' · '+parsed.planRP.map(e=>'Plan RP '+european(e.date)+' à '+e.time).join(' · ');
+   else status.textContent+=' · Aucun Plan RP détecté dans les commentaires conducteur.';
    sourceFile=file;date.min=parsed.rows[0].date;date.max=parsed.rows.at(-1).date;filters.hidden=confirmBox.hidden=false;render();
   }catch(e){result=null;status.textContent='Impossible de convertir : '+e.message}
   finally{if(doc)try{await doc.destroy()}catch(e){}if(active())setBusy(false)}
@@ -2310,7 +2311,7 @@ function asOpenPlanningPdf(){
    const done='Importation vérifiée. '+payload.length+' journée(s) dans AS Calendrier.';
    try{
     const kept=await asSavePlanRP(result.planRP,driver,active);
-    if(active())message(done+(result.planRP.length?' · Jours de planification : '+result.planRP.map(e=>european(e.date)+' '+(kept.includes(e.date)?'heure existante conservée':e.time)).join(', '):''),'success');
+    if(active())message(done+(result.planRP.length?' · Jours de planification : '+result.planRP.map(e=>european(e.date)+' '+(kept.includes(e.date)?'heure existante conservée':e.time)).join(', '):' · Aucun Plan RP détecté.'),'success');
    }catch(err){if(active())message(done+' Vérifiez les jours de planification : '+err.message,'error')}
 
   }catch(e){if(active())message(phase==='prepare'?'Importation impossible : '+e.message:'Enregistrement à vérifier : '+sent+' journée(s) envoyée(s). '+e.message+' Actualisez le calendrier avant de réessayer.','error')}
