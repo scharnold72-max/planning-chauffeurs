@@ -1759,25 +1759,7 @@ function asPrintFavorites(items){
  win.document.open();
  win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Journées favorites</title><style>'+css+'</style></head><body>'+
  '<div class="toolbar"><strong>AS Calendrier · '+items.length+' journée(s)</strong><button type="button" id="printFavPDF">🖨️ Imprimer / Enregistrer en PDF</button></div>'+
- pages+'
-<style id="as-light-settings-v2">
-html #planningHeader #settingsMenu{background:#fff!important;color:#203750!important;border:1px solid #dce6ef!important;border-radius:18px!important;box-shadow:0 12px 34px #081a3540!important}
-html #planningHeader #settingsMenu button{color:#203750!important;background:transparent!important;border-radius:10px!important}
-html #planningHeader #settingsMenu button:is(:hover,:focus-visible,[aria-expanded="true"]){background:#eaf3fc!important;color:#17558c!important}
-html #planningHeader #settingsMenu .as-settings-submenu:not([hidden]){background:#f5f9fd!important;color:#203750!important;border:1px solid #dce6ef!important;border-radius:14px!important;box-shadow:0 10px 28px #081a3533!important}
-html #planningHeader #settingsMenu .as-settings-submenu button{color:#203750!important}
-html #planningHeader #settingsMenu .tl-icon{color:#347eb9!important}
-html #overlay .dialog.as-reminder-light{background:#fff!important;color:#203750!important;border-radius:22px!important;box-shadow:0 24px 70px #0005!important}
-html .as-reminder-light .dialoghead{background:#eaf3fc!important;color:#203750!important}
-html .as-reminder-light #dialogTitle,html .as-reminder-light label{color:#203750!important}
-html .as-reminder-light #dialogBody{background:#fff!important}
-html .as-reminder-light #reminderPrefs{background:#f6f9fd!important;border:1px solid #e0e8f0!important;border-radius:16px!important;padding:16px!important}
-html .as-reminder-light input{background:#fff!important;color:#203750!important;border:1px solid #cbdbea!important;border-radius:11px!important}
-html .as-reminder-light .muted{color:#526c85!important}
-html .as-reminder-light .primary{width:100%!important;background:#286eb6!important;color:#fff!important;border-radius:12px!important}
-.as-welcome-loader[hidden]{display:none!important}
-</style>
-</body></html>');
+ pages+'</body></html>');
  win.document.close();
  win.document.getElementById('printFavPDF').onclick=function(){win.focus();win.print()};
 }
@@ -4317,4 +4299,22 @@ html[data-theme="dark"] #asChoiceRoot .ac-line-tranches thead th{background:#243
 @media(max-width:430px){#asChoiceRoot .ac-card{padding:10px}#asChoiceRoot .ac-tabs button{font-size:11px;padding:5px!important}#asChoiceRoot .ac-grid{gap:7px}#asChoiceRoot .ac-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#asChoiceRoot .ac-weight{grid-template-columns:minmax(0,1fr) 90px 27px}}
 </style>
 
+
+<style id="as-light-settings-v2">
+html #planningHeader #settingsMenu{background:#fff!important;color:#203750!important;border:1px solid #dce6ef!important;border-radius:18px!important;box-shadow:0 12px 34px #081a3540!important}
+html #planningHeader #settingsMenu button{color:#203750!important;background:transparent!important;border-radius:10px!important}
+html #planningHeader #settingsMenu button:is(:hover,:focus-visible,[aria-expanded="true"]){background:#eaf3fc!important;color:#17558c!important}
+html #planningHeader #settingsMenu .as-settings-submenu:not([hidden]){background:#f5f9fd!important;color:#203750!important;border:1px solid #dce6ef!important;border-radius:14px!important;box-shadow:0 10px 28px #081a3533!important}
+html #planningHeader #settingsMenu .as-settings-submenu button{color:#203750!important}
+html #planningHeader #settingsMenu .tl-icon{color:#347eb9!important}
+html #overlay .dialog.as-reminder-light{background:#fff!important;color:#203750!important;border-radius:22px!important;box-shadow:0 24px 70px #0005!important}
+html .as-reminder-light .dialoghead{background:#eaf3fc!important;color:#203750!important}
+html .as-reminder-light #dialogTitle,html .as-reminder-light label{color:#203750!important}
+html .as-reminder-light #dialogBody{background:#fff!important}
+html .as-reminder-light #reminderPrefs{background:#f6f9fd!important;border:1px solid #e0e8f0!important;border-radius:16px!important;padding:16px!important}
+html .as-reminder-light input{background:#fff!important;color:#203750!important;border:1px solid #cbdbea!important;border-radius:11px!important}
+html .as-reminder-light .muted{color:#526c85!important}
+html .as-reminder-light .primary{width:100%!important;background:#286eb6!important;color:#fff!important;border-radius:12px!important}
+.as-welcome-loader[hidden]{display:none!important}
+</style>
 </body></html>
