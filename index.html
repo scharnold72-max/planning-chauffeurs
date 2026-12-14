@@ -2209,7 +2209,7 @@ function asOpenPlanningPdf(){
   }
   ls.push('END:VCALENDAR');const filename='Planning_'+driver+'_'+result.rows[0].date+'.ics';try{const data=ls.map(fold).join('\r\n')+'\r\n';let link=root.querySelector('#asIcsDownload');if(!link){link=document.createElement('a');link.id='asIcsDownload';link.style.cssText='display:block;padding:14px;text-align:center;font-weight:bold';btn.parentNode.insertBefore(link,btn.nextSibling);}if(link.dataset.url)URL.revokeObjectURL(link.dataset.url);const url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));link.dataset.url=url;link.href=url;link.download=filename;link.textContent='Télécharger '+filename;link.click();return true;}catch(e){alert('Création du fichier impossible : '+e.message);return false;}
  };
- btn.onclick=createIcs;both.onclick=()=>{if(createIcs())savePlanning(false)};save.onclick=()=>savePlanning(false);async function savePlanning(withIcs){
+ btn.onclick=createIcs;both.onclick=()=>{if(createIcs())savePlanning()};save.onclick=()=>savePlanning();async function savePlanning(){
   if(busy||!result||!check.checked||dirty()||!active()||!canEdit(driver))return;
   if(owner==='Arnold'&&String(agentNumber(driver))!==String(result.agent)&&!confirm('Le PDF porte le numéro '+result.agent+'. Confirmez-vous son affectation à '+driver+' ?'))return;
   if(!navigator.onLine){message('Connexion Internet nécessaire pour enregistrer dans AS Calendrier.','error');return}
@@ -2225,7 +2225,7 @@ function asOpenPlanningPdf(){
    const payload=result.rows.map(day=>({...day,driver,notes:day.notes||'',source:'Import PDF TL',segments:day.segments.map(t=>({...t}))}));
    if(!payload.length)throw Error('PDF vide.');
    const dates=payload.map(d=>d.date).sort(),first=dates[0],last=dates[dates.length-1];
-   if(new Set(dates).size!==dates.length||dates.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)))throw Error('Dates invalides ou doublons dans le PDF.');
+   if(new Set(dates).size!==dates.length||dates.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d))throw Error('Dates invalides ou doublons dans le PDF.');
    const previous=asOverlayNotes(remote).filter(r=>r.driver===driver&&dates.includes(r.date));
    let mode='modify';
    if(previous.length){
@@ -2242,23 +2242,38 @@ function asOpenPlanningPdf(){
    }
    if(mode==='modify'){const oldByDate=new Map(previous.map(r=>[r.date,r]));for(const day of payload){const old=oldByDate.get(day.date);if(old){day.notes=old.notes||day.notes;if(String(old.status||'').toUpperCase()==='M'){Object.assign(day,old);}}}}
    phase='write';
-   const failures=[];
-   const saveOne=async day=>{if(!active())throw Error('La session a changé.');try{await call('saveData',day);sent++;}catch(err){failures.push(european(day.date)+' : '+err.message);}};
-   for(let i=0;i<payload.length;i+=10){
-    if(!active())throw Error('La session a changé.');
-    const chunk=payload.slice(i,i+10);
-    message('Enregistrement progressif… '+sent+' / '+payload.length+' journées confirmées · '+european(chunk[0].date),'loading');
-    try{await call('importData',chunk);sent+=chunk.length;}
-    catch(err){
-     if(/chauffeur ou date invalide/i.test(err.message)){for(const day of chunk)await saveOne(day);}
-     else{failures.push(european(chunk[0].date)+' – '+european(chunk[chunk.length-1].date)+' : '+err.message);break;}
-    }
+   let size=10,problem='';
+   while(sent<payload.length){
+    if(!active()||!canEdit(driver))return;
+    const chunk=payload.slice(sent,sent+size);
+    message('Enregistrement… '+sent+' / '+payload.length,'loading');
+    try{
+     const ack=await call('importData',chunk);
+     if(ack?.count!==chunk.length)throw Error('Nombre de journées non confirmé');
+     sent+=chunk.length;
+     if(ack.batchVersion===2)size=400;
+    }catch(err){problem=err.message;break}
    }
-   if(failures.length){await load(false);throw Error(failures.slice(0,5).join(' ; ')+(failures.length>5?' ; autres erreurs : '+(failures.length-5):''));}
+   if(!active())return;
    phase='refresh';
-   message('Actualisation du calendrier…','loading');
-   await load(false);
-   if(withIcs){setBusy(false);createIcs();message('Importation confirmée : '+sent+' journée(s). Vérifiez le téléchargement ICS.','success');return}message('Importation terminée. '+sent+' journée(s) enregistrée(s) dans AS Calendrier.','success');
+   message('Vérification du calendrier…','loading');
+   if(loadingPromise)await loadingPromise;
+   if(!active())return;
+   const fresh=await load(false);
+   if(!active())return;
+   if(!Array.isArray(fresh))throw Error(problem||'Lecture du serveur impossible.');
+   const byDate=new Map();
+   for(const r of fresh)if(r.driver===driver)byDate.set(r.date,byDate.has(r.date)?null:r);
+   const same=(a,b,fields)=>fields.every(k=>String(a[k]??'')===String(b[k]??''));
+   const missing=payload.filter(d=>{
+    const r=byDate.get(d.date),segments=r?.segments||[];
+    return !r||!same(d,r,['status','service','start','end','destination','work','rr','pay','notes','job'])||
+     segments.length!==d.segments.length||d.segments.some((t,i)=>!same(t,segments[i],['line','vehicle','from','start','end','to']));
+   });
+   if(missing.length){
+    message((problem?problem+' · ':'')+missing.length+' journée(s) absente(s), différentes ou en double : '+missing.map(d=>european(d.date)).join(', '),'error');return;
+   }
+   message('Importation vérifiée. '+payload.length+' journée(s) dans AS Calendrier.','success');
   }catch(e){if(active())message(phase==='prepare'?'Importation impossible : '+e.message:'Enregistrement à vérifier : '+sent+' journée(s) envoyée(s). '+e.message+' Actualisez le calendrier avant de réessayer.','error')}
   finally{if(active())setBusy(false)}
  };
@@ -3349,7 +3364,7 @@ function refreshServices(show){
    choixEvents=choixEvents.filter(event=>PEOPLE.includes(event.driver));
    if(!planningChoices().some(([mode])=>mode===planningMode))setPlanningMode('individual');
    else applyAccount();
-   asOfflineState='online';await asFlushNotes(x);if(token!==sessionToken)return;records=asOverlayNotes(x.filter(record=>PEOPLE.includes(record.driver)));saveCachedServices(records);loaded=true;lastSync=Date.now();clearNotice();if(Object.values(asPending()).some(p=>p.conflict))notice('Une note locale est en conflit avec une modification distante. Elle est conservée sur cet appareil.');asPaintOffline();render();
+   asOfflineState='online';await asFlushNotes(x);if(token!==sessionToken)return;records=asOverlayNotes(x.filter(record=>PEOPLE.includes(record.driver)));saveCachedServices(records);loaded=true;lastSync=Date.now();clearNotice();if(Object.values(asPending()).some(p=>p.conflict))notice('Une note locale est en conflit avec une modification distante. Elle est conservée sur cet appareil.');asPaintOffline();render();return x;
   }catch(e){asOfflineState='offline';loaded=true;asPaintOffline();notice('Hors connexion ou synchronisation indisponible · '+e.message);render()}
   finally{loadingPromise=null}
  })();
