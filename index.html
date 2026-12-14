@@ -3443,7 +3443,7 @@ var BIRTHDAYS=[
 ];
 var birthdayPopupTimeout=null;
 function birthdayMessage(person,year){
- return '¡Feliz cumpleaños, '+person.name+'!'+(person.year?' Hoy cumples '+(year-person.year)+' años.':'');
+ var number=agentNumber(person.name);return 'Joyeux anniversaire, '+person.name+(number?' (agent n° '+number+')':'')+' !'+(person.year?' Aujourd’hui, tu fêtes tes '+(year-person.year)+' ans.':'');
 }
 function updateBirthdays(){
  var now=new Date(),year=now.getFullYear(),today=[];
@@ -3452,7 +3452,7 @@ function updateBirthdays(){
  var privateBirthday=profileToken===sessionToken&&birthdayToday&&birthdayToday.date===key(now)?birthdayToday:null;
  if(!today.length&&!privateBirthday){banner.classList.add('hidden');popup.classList.add('hidden');return}
  var messages=today.map(function(person){return birthdayMessage(person,year)});
- if(privateBirthday)messages.push('¡Feliz cumpleaños, '+privateBirthday.name+'! Hoy cumples '+privateBirthday.age+' años.');
+ if(privateBirthday&&!today.some(p=>p.name===privateBirthday.name)){var number=agentNumber(privateBirthday.name);messages.push('Joyeux anniversaire, '+privateBirthday.name+(number?' (agent n° '+number+')':'')+' !'+(Number.isFinite(Number(privateBirthday.age))&&privateBirthday.age!=null?' Aujourd’hui, tu fêtes tes '+privateBirthday.age+' ans.':''));}
  banner.textContent='🎉 '+messages.join(' 🎂 ');
  banner.classList.remove('hidden');
  var storageKey='grillos_birthday_shown_'+key(now);
