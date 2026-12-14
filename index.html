@@ -2226,8 +2226,21 @@ function asOpenPlanningPdf(){
    if(!payload.length)throw Error('PDF vide.');
    const dates=payload.map(d=>d.date).sort(),first=dates[0],last=dates[dates.length-1];
    if(new Set(dates).size!==dates.length||dates.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)))throw Error('Dates invalides ou doublons dans le PDF.');
-   const previous=remote.filter(r=>r.driver===driver&&r.date>=first&&r.date<=last);
-   if(!confirm('Remplacer intégralement le planning de '+driver+' du '+european(first)+' au '+european(last)+' ?\n'+previous.length+' anciennes journées concernées, notes et absences comprises. Les autres périodes restent intactes.')){progress.hidden=true;return}
+   const previous=asOverlayNotes(remote).filter(r=>r.driver===driver&&dates.includes(r.date));
+   let mode='modify';
+   if(previous.length){
+    mode=await new Promise(resolve=>{
+     const dialog=document.createElement('dialog');
+     dialog.style.cssText='border:0;border-radius:18px;padding:22px;max-width:min(380px,90vw);background:#fff;color:#182230;box-shadow:0 12px 50px #0005';
+     dialog.innerHTML='<h3>Journées déjà existantes</h3><p>'+previous.length+' journée(s) de '+esc(driver)+' existent déjà aux dates du PDF. Souhaitez-vous les supprimer et remplacer ou les modifier ?</p><div style="display:grid;gap:10px"><button type="button" data-mode="replace">Supprimer et remplacer</button><button type="button" data-mode="modify">Modifier · conserver les notes</button><button type="button" data-mode="cancel">Annuler</button></div>';
+     const finish=value=>{dialog.close();dialog.remove();resolve(value)};
+     dialog.addEventListener('cancel',e=>{e.preventDefault();finish('cancel')});
+     dialog.querySelectorAll('[data-mode]').forEach(btn=>btn.onclick=()=>finish(btn.dataset.mode));
+     document.body.appendChild(dialog);dialog.showModal();
+    });
+    if(mode==='cancel'||!active()){progress.hidden=true;return}
+   }
+   if(mode==='modify'){const oldByDate=new Map(previous.map(r=>[r.date,r]));for(const day of payload){const old=oldByDate.get(day.date);if(old){day.notes=old.notes||day.notes;if(String(old.status||'').toUpperCase()==='M'){Object.assign(day,old);}}}}
    phase='write';
    const failures=[];
    for(const day of payload){
@@ -2238,22 +2251,9 @@ function asOpenPlanningPdf(){
     catch(err){failures.push(european(day.date)+' : '+err.message);if(/524|connexion|HTTP 5/i.test(err.message))break;}
    }
    if(failures.length){await load(false);throw Error(failures.slice(0,5).join(' ; ')+(failures.length>5?' ; autres erreurs : '+(failures.length-5):''));}
-   phase='verify';
-   message('Votre calendrier est en cours de chargement. Veuillez patienter un instant…','loading');
-   if(loadingPromise)await loadingPromise;
-   if(!active())throw Error('La session a changé.');
+   phase='refresh';
+   message('Actualisation du calendrier…','loading');
    await load(false);
-   if(!active()||asOfflineState!=='online')throw Error('Synchronisation non confirmée.');
-   const refreshed=new Map(records.filter(r=>r.driver===driver).map(r=>[r.date,r]));
-   const timeValue=v=>String(v||'').replace(/^(\d):/,'0$1:');
-   if(!payload.every(n=>{const x=refreshed.get(n.date);return x&&String(x.status||'')===String(n.status||'')&&String(x.job||'')===String(n.job||'')&&timeValue(x.start)===timeValue(n.start)&&timeValue(x.end)===timeValue(n.end)}))throw Error('Certaines journées ne sont pas encore confirmées par le serveur.');
-   const expected=new Set(dates);
-   const obsolete=records.filter(r=>r.driver===driver&&r.date>=first&&r.date<=last&&!expected.has(r.date));
-   for(const old of obsolete){if(!active()||!canEdit(driver))throw Error('Session modifiée.');if(!old.id)throw Error('Identifiant manquant pour '+old.date);await call('deleteData',old.id);}
-   await load(false);
-   if(!active()||asOfflineState!=='online')throw Error('Vérification finale impossible.');
-   const finalRows=records.filter(r=>r.driver===driver&&r.date>=first&&r.date<=last);
-   if(finalRows.length!==payload.length||!payload.every(n=>finalRows.some(x=>x.date===n.date&&String(x.status||'')===String(n.status||'')&&String(x.job||'')===String(n.job||'')&&String(x.notes||'')===String(n.notes||'')&&timeValue(x.start)===timeValue(n.start)&&timeValue(x.end)===timeValue(n.end))))throw Error('Remplacement incomplet : '+finalRows.length+' / '+payload.length+' journées. Vérifiez les dates et les notes.');
    if(withIcs){setBusy(false);createIcs();message('Importation confirmée : '+sent+' journée(s). Vérifiez le téléchargement ICS.','success');return}message('Importation terminée. '+sent+' journée(s) enregistrée(s) dans AS Calendrier.','success');
   }catch(e){if(active())message(phase==='prepare'?'Importation impossible : '+e.message:'Enregistrement à vérifier : '+sent+' journée(s) envoyée(s). '+e.message+' Actualisez le calendrier avant de réessayer.','error')}
   finally{if(active())setBusy(false)}
