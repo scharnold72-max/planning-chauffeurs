@@ -1431,6 +1431,7 @@ if(window.MutationObserver){
  var timerWatcher=new MutationObserver(synchronizeTimerPanel);
  ['shiftCountdown','breakCountdown'].forEach(function(id){var el=$(id);if(el)timerWatcher.observe(el,{attributes:true,attributeFilter:['class']})});
 }
+function asEleganceWide(){return document.documentElement.getAttribute('data-mode')==='elegance'&&window.matchMedia('(orientation:landscape) and (min-width:540px) and (max-height:650px), (min-width:960px) and (min-aspect-ratio:4/3)').matches}
 function updateStickyTop(){
  var header=$('planningHeader'),calendar=$('swipeArea');
  if(!header||!calendar)return;
@@ -1449,7 +1450,7 @@ var agendaScrollFrame=0;
 function markAgendaDate(){
  var calendar=$('swipeArea'),agenda=$('agenda');
  if(!calendar.getClientRects().length)return;
- var edge=window.matchMedia('(orientation:landscape) and (max-height:650px) and (min-width:540px)').matches?16:calendar.getBoundingClientRect().bottom+16;
+ var edge=asEleganceWide()?$('planningHeader').getBoundingClientRect().bottom+16:window.matchMedia('(orientation:landscape) and (max-height:650px) and (min-width:540px)').matches?16:calendar.getBoundingClientRect().bottom+16;
  var date=selected;
  for(var card of agenda.querySelectorAll('[data-agenda-date]')){
   if(card.getBoundingClientRect().top>edge)break;
@@ -1475,7 +1476,7 @@ function bringSelectedDayIntoView(){
  if(!target)return;
  window.requestAnimationFrame(function(){
   var header=document.querySelector('header.top'),cal=$('swipeArea');
-  var landscape=window.matchMedia('(orientation:landscape) and (max-height:650px) and (min-width:540px)').matches; var occupied=landscape?0:(header?header.getBoundingClientRect().height:0)+(cal?cal.getBoundingClientRect().height:0);
+  var landscape=window.matchMedia('(orientation:landscape) and (max-height:650px) and (min-width:540px)').matches; var occupied=asEleganceWide()?(header?header.getBoundingClientRect().height:0):landscape?0:(header?header.getBoundingClientRect().height:0)+(cal?cal.getBoundingClientRect().height:0);
   var targetTop=target.getBoundingClientRect().top+window.pageYOffset;
   window.scrollTo(0,Math.max(0,Math.round(targetTop-occupied-12)));
  });
@@ -2809,7 +2810,7 @@ function positionHeaderMenu(menuId,buttonId){
  var width=Math.min(Math.max(panel.scrollWidth,menuId==='themeMenu'?218:185),vw-24);
  var x=Math.max(12,Math.min(rect.left,vw-width-12));
  if(menuId==='settingsMenu'){width=Math.min(340,vw-24);x=vw-width-12;panel.style.minWidth='0';}
- var side=window.matchMedia('(orientation:landscape) and (max-height:650px) and (min-width:540px)').matches&&!document.documentElement.classList.contains('as-mail-mode');
+ var side=window.matchMedia('(orientation:landscape) and (max-height:650px) and (min-width:540px)').matches&&!document.documentElement.classList.contains('as-mail-mode')&&!asEleganceWide();
  panel.style.maxHeight='none';
  if(side){width=Math.min(menuId==='settingsMenu'?250:Math.max(218,width),vw-84);x=Math.min(vw-width-8,Math.max(72,rect.right+8));panel.style.minWidth='0';}
  var height=panel.getBoundingClientRect().height;
@@ -3174,7 +3175,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=26').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=27').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -4586,6 +4587,91 @@ html[data-mode] #overlay .dialog.service-detail-dialog::after{animation:none!imp
  html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar #asSwitch .as-profile-copy{text-align:center!important}
  .as-enterprise-brand{font-size:8px!important;letter-spacing:-.3px}
  html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar .as-bank-icon{width:18px!important;height:18px!important;min-width:18px!important;flex-basis:18px!important}
+}
+</style>
+<style id="as-elegance-palette-responsive-v27">
+/* Palette V3 R3 A3 G3 F8 N2 M3. */
+html[data-mode="elegance"]{--ent-page:#607891;--ent-paper:#B6CCE2;--ent-accent:#274666;--ent-strong:#203950;--ent-muted:#405871;--ent-soft:#D6E4F1;--ent-line:#9CB5D0;--ent-on:#fff;--ent-shadow:#19365022;--as-head-bg:#607891;--as-head-bar:#B6CCE2;--as-head-ink:#203950;--as-head-icon:#274666;--as-head-edge:#9CB5D0;--as-head-active:#D6E4F1;--as-date-bg:#B6CCE2;--as-date-ink:#203950;--as-date-edge:#9CB5D0;background:#607891}
+html[data-mode="elegance"]:not(.as-mail-mode) body,html[data-mode="elegance"]:not(.as-mail-mode) body:has(#planningMain:not(.hidden)),html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader.top{background:#607891!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{background:#B6CCE2!important;border:1px solid #9CB5D0!important;border-radius:14px!important;box-shadow:0 5px 15px #20395026!important;--bank-text:#203950;--bank-hover:#D6E4F1;--bank-border:#9CB5D0;--bank-profile:transparent}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton){background:transparent!important;color:#203950!important;box-shadow:none!important;text-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton):is(:hover,:focus-visible,:active,[aria-expanded="true"]){background:#D6E4F1!important;color:#203950!important;filter:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar .as-bank-icon,html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar #addQuick .as-bank-icon{color:#274666!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar #profileName{color:#405871!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar #profileButton .as-bank-icon circle{fill:#B6CCE2}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader .header-dropdown{background:#fff!important;border-color:#CED5DF!important;box-shadow:0 10px 28px #20395038!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader .header-dropdown button:is(:hover,:focus-visible,[aria-current="true"],[aria-pressed="true"],[aria-expanded="true"]){background:#D6E4F1!important;color:#203950!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea{background:#fff!important;border:1px solid #D9E1E8!important;border-radius:15px!important;box-shadow:0 6px 18px #20395026!important;padding:9px!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .calendar-nav{border-bottom:1px solid #D9E1E8!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .weekdays{color:#405871!important;font-weight:650}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #calendar{gap:4px!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day{background:#EDF1F5!important;color:#203950!important;border:1px solid #D6DEE8!important;border-radius:9px!important;box-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:#EDF1F5!important;color:#203950!important;border-color:#D6DEE8!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.other{opacity:.58!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.selected{outline:2px solid #35577F!important;outline-offset:-2px!important;opacity:1!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.selected:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:#35577F!important;border-color:#35577F!important;color:#fff!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.selected:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone) .daynum{color:#fff!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.today{border-color:#35577F!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea #todayButton{background:#B6CCE2!important;color:#203950!important;border-color:#9CB5D0!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .nav button{color:#203950!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea #birthdayBanner{background:#F4E6B0!important;border:1px solid #DCCB8D!important;color:#6B5318!important;box-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day{background:#fff!important;border:1px solid #D9E1E8!important;border-radius:15px!important;box-shadow:0 6px 18px #20395026!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title{background:#B6CCE2!important;color:#203950!important;border-color:#9CB5D0!important;border-radius:8px!important;box-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:#B6CCE2!important;color:#203950!important;border-color:#9CB5D0!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title .day-title-icon{color:inherit!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service + .service{border-top:1px solid #E0E6ED!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.sat-tone,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.sat-tone{background:#C4E2CB!important;color:#24543A!important;border-color:#A6CEB1!important;box-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.sat-tone .daynum,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.sat-tone .day-title-icon{color:#24543A!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.sun-tone,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.sun-tone{background:#EDCDD3!important;color:#783747!important;border-color:#D9B0BA!important;box-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.sun-tone .daynum,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.sun-tone .day-title-icon{color:#783747!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.holiday-tone,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.holiday-tone{background:#F4E6B0!important;color:#6B5318!important;border-color:#DCCB8D!important;box-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.holiday-tone .daynum,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.holiday-tone .day-title-icon{color:#6B5318!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.school-tone,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.school-tone{background:#CED5DF!important;color:#384B63!important;border-color:#B5BFCE!important;box-shadow:none!important}
+html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.school-tone .daynum,html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title.school-tone .day-title-icon{color:#384B63!important}
+@media(orientation:portrait) and (max-width:767px){
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader.top{padding:5px 7px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader .header-inner{width:100%!important;padding:0!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{grid-template-columns:minmax(77px,1.6fr) repeat(5,minmax(0,1fr))!important;padding:4px!important;gap:2px!important;grid-template-rows:45px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton){height:45px!important;min-height:45px!important;max-height:45px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar #asSwitch{padding:3px 5px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar .as-enterprise-brand{font-size:clamp(9px,2.7vw,12px);white-space:normal!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar #profileName{font-size:10px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain:not(.hidden){width:100%!important;max-width:100%!important;margin:0 auto!important;padding:7px 8px 12px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day{min-height:36px!important;height:auto!important;padding:3px 1px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day{margin:0 0 10px!important;padding:8px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day>.service{min-height:47px!important}
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:650px), (min-width:960px) and (min-aspect-ratio:4/3){
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader:not(.hidden){position:sticky!important;inset:auto!important;top:0!important;width:100%!important;padding:6px 12px!important;background:#607891!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader .header-inner{width:100%!important;max-width:1680px!important;padding:0!important;margin:0 auto!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{display:grid!important;grid-template-columns:minmax(115px,1.5fr) repeat(5,minmax(0,1fr))!important;grid-template-rows:46px!important;height:auto!important;gap:5px!important;padding:4px 7px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > #asSwitch{grid-column:1!important;grid-row:1!important;align-items:flex-start!important;border-bottom:0!important;border-right:1px solid #9CB5D0!important;padding:3px 10px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > #scopeButton{grid-column:2!important;grid-row:1!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > #addQuick{grid-column:3!important;grid-row:1!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > .menu-wrap{grid-column:4!important;grid-row:1!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > #themeButton{grid-column:5!important;grid-row:1!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > #profileButton{grid-column:6!important;grid-row:1!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton){height:46px!important;min-height:46px!important;max-height:46px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > #logoutQuick{display:none!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain:not(.hidden){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)!important;align-items:start;gap:12px!important;width:100%!important;max-width:1704px!important;margin:0 auto!important;padding:7px 12px 14px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain > :not(#swipeArea):not(#agenda){grid-column:1/-1}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea{grid-column:1;position:sticky!important;top:calc(var(--grillos-sticky-top) + 7px)!important;min-width:0;margin:0!important;max-height:calc(100vh - var(--grillos-sticky-top) - 14px);max-height:calc(100dvh - var(--grillos-sticky-top) - 14px);overflow:auto;overscroll-behavior:contain}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda{grid-column:2;min-width:0;align-self:start}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day{margin:0 0 12px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day{min-height:clamp(28px,6.8vh,57px)!important;height:auto!important}
+}
+@media(orientation:landscape) and (max-height:500px) and (min-width:540px){
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader.top{padding:3px 8px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{grid-template-rows:34px!important;padding:3px 5px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton){height:34px!important;min-height:34px!important;max-height:34px!important;gap:1px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain:not(.hidden){gap:8px!important;padding:4px 8px 10px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea{padding:5px!important;top:calc(var(--grillos-sticky-top) + 4px)!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea #birthdayBanner{font-size:10px!important;padding:4px 5px!important;margin-bottom:4px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .calendar-nav{min-height:30px!important;padding-bottom:3px!important;margin-bottom:2px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #calendar{gap:2px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day{min-height:27px!important;padding:2px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day{padding:6px!important;margin-bottom:8px!important}
+ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #agenda .agenda-day>.service{min-height:40px!important;padding:5px 8px!important}
 }
 </style>
 </body></html>
