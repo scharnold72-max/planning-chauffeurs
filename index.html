@@ -2183,13 +2183,12 @@ function asHoursLedger(){
    rows.push([k,code||'—',t,w,att,w===null||t===null?null:w-t,note]);
   }
   var summary='Temps retenu : '+fmt(total)+' · Référence des jours calculables : '+fmt(theory)+' · Solde partiel : '+fmt(total-theory,true)+' · Bonif. ATT connues : '+fmt(bonus)+' · Écarts réels : '+fmt(adjust,true);
-  var detail='Vacances : '+vac+' j · Fériés pendant vacances : '+holiday+' j · R : '+rest+' · C : '+comp+' · RR : '+rr+' · CSID : '+csid+' · CAP : '+fmt(cap);
-  var warning='INDICATIF — '+missing+' journée(s) non calculable(s), '+issues+' à vérifier. Les absences non résolues sont exclues des deux totaux. La balance officielle TL, le traitement des RR/C et les bonifications doivent être rapprochés du décompte. Les heures de travail importées comprennent déjà les bonifications LDT ; ATT est séparé.';
   var tiles=[['Théorique / jour',fmt(ref)],['Théorique / semaine',fmt(ref*6)],['Temps retenu',fmt(total)],['Solde indicatif',fmt(total-theory,true),total-theory],['Bonif. ATT',fmt(bonus)],['Écarts réels',fmt(adjust,true),adjust]];
   var stats=[['Vacances',vac+' j'],['Fériés / vacances',holiday+' j'],['Repos',rest+' j'],['Congés',comp+' j'],['RR',rr+' j'],['CSID',csid+' j'],['CAP',fmt(cap)]].filter((x,i)=>[vac,holiday,rest,comp,rr,csid,cap][i]>0);
+  var detail=stats.map(x=>x[0]+': '+x[1]).join(' · ');
   function tone(n){return n>0?' is-positive':n<0?' is-negative':''}
   out.innerHTML='<div class="as-ledger-dates">'+h(european(a))+' – '+h(european(b))+'</div><div class="as-ledger-tiles">'+tiles.map(x=>'<div class="as-ledger-tile"><small>'+h(x[0])+'</small><strong class="'+tone(x[2]).trim()+'">'+h(x[1])+'</strong></div>').join('')+'</div>'+(stats.length?'<div class="as-ledger-stats">'+stats.map(x=>'<div><small>'+h(x[0])+'</small><b>'+h(x[1])+'</b></div>').join('')+'</div>':'')+'<details class="as-ledger-extra"><summary>Détail des journées · '+rows.length+'</summary><div class="as-ledger-table"><table><thead><tr><th>Date</th><th>Code</th><th>Retenu</th><th>Solde</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+h(european(x[0]))+'</td><td>'+h(x[1])+'</td><td>'+h(fmt(x[3]))+'</td><td class="'+tone(x[5]).trim()+'" title="'+h(x[6])+'">'+h(fmt(x[5],true))+'</td></tr>').join('')+'</tbody></table></div></details>';
-  reportData={a,b,rate,rows,summary,detail,warning,total,theory,bonus};$('asLedgerPrint').disabled=false;
+  reportData={a,b,rate,rows,summary,detail,total,theory,bonus};$('asLedgerPrint').disabled=false;
  }
  $('asLedgerCalc').onclick=calculate;
  $('asLedgerPeriod').onchange=function(){periodFields();refresh()};
@@ -2199,7 +2198,7 @@ function asHoursLedger(){
  $('asLedgerFrom').onchange=function(){var start=this.value;if(start&&$('asLedgerPeriod').value==='day')$('asLedgerTo').value=start;periodFields();refresh()};
  $('asLedgerTo').onchange=refresh;
  periodFields();refresh();
- $('asLedgerPrint').onclick=function(){if(!reportData||owner!==personalDriver||!sessionToken)return;var q=reportData;printPage('AS Calendrier · Décompte des heures indicatif',owner+' · '+q.rate+' % · '+european(q.a)+' – '+european(q.b),['Date','Code','Référence','Retenu','ATT','Solde','Observation'],q.rows.map(x=>'<tr>'+[european(x[0]),x[1],fmt(x[2]),fmt(x[3]),fmt(x[4]),fmt(x[5],true),x[6]].map(v=>'<td>'+h(v)+'</td>').join('')+'</tr>').join(''),'<tr><td colspan="2">Total partiel</td><td>'+fmt(q.theory)+'</td><td>'+fmt(q.total)+'</td><td>'+fmt(q.bonus)+'</td><td>'+fmt(q.total-q.theory,true)+'</td><td></td></tr>',q.detail+' · '+q.warning)};
+ $('asLedgerPrint').onclick=function(){if(!reportData||owner!==personalDriver||!sessionToken)return;var q=reportData;printPage('AS Calendrier · Décompte des heures indicatif',owner+' · '+q.rate+' % · '+european(q.a)+' – '+european(q.b),['Date','Code','Référence','Retenu','ATT','Solde'],q.rows.map(x=>'<tr>'+[european(x[0]),x[1],fmt(x[2]),fmt(x[3]),fmt(x[4]),fmt(x[5],true)].map(v=>'<td>'+h(v)+'</td>').join('')+'</tr>').join(''),'<tr><td colspan="2">Total partiel</td><td>'+fmt(q.theory)+'</td><td>'+fmt(q.total)+'</td><td>'+fmt(q.bonus)+'</td><td>'+fmt(q.total-q.theory,true)+'</td></tr>',q.detail)};
 }
 
 function asOpenMonthlyHours(){
