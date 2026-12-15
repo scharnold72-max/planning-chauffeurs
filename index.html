@@ -2162,7 +2162,7 @@ function open(kind){
  if(kind==='favorites')return asOpenFavorites();
  var titles={hours:'PDF des heures supplémentaires',bonus:'Bonif. nuit / dimanches et fériés',balance:'Bilan des journées'};
  var today=new Date(),first=iso(new Date(today.getFullYear(),today.getMonth(),1)),last=iso(today);
- modal(titles[kind]||'Documents PDF','<div class="as-doc-panel">'+
+ modal(titles[kind]||'Mes rapports','<div class="as-doc-panel">'+
  '<div class="as-doc-option"><strong>⭐ PDF des favoris</strong><p>Vos journées J’aime et leurs détails, avec protection des favoris.</p><button type="button" id="asDocFavorites">Créer PDF de favoris</button></div>'+
  '<div class="as-doc-option"><strong>⏱ PDF des heures supplémentaires</strong><p>Calcul par mois civil : écarts par tranche, pauses comptabilisées et total mensuel.</p><div class="as-doc-line"><label>Mois<input type="month" id="asDocMonth" value="'+first.slice(0,7)+'"></label></div><button type="button" id="asDocHours">Créer PDF des heures supplémentaires</button><p class="as-doc-info">Les heures réelles enregistrées sur cet appareil seulement.</p></div>'+
  '<div class="as-doc-option" id="asBonusPanel"><div class="as-doc-line"><label>Année<input type="number" id="asDocYear" min="2020" max="2100" value="'+today.getFullYear()+'"></label><label>Période<select id="asDocMode"><option value="month">Un mois</option><option value="range">Plusieurs mois</option><option value="year">Année entière</option></select></label><label id="asDocFromLabel">Du mois<select id="asDocFrom">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label><label id="asDocToLabel" hidden>Au mois<select id="asDocTo">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label></div><div class="as-fav-footer"><button type="button" id="asBonusClose">Fermer</button><button type="button" id="asDocBonus">Créer PDF</button></div><p id="asDocStatus" class="as-doc-info" role="status"></p></div></div>');
@@ -2619,7 +2619,7 @@ window.asOpenChoiceAssistantFromCalendar=function(context){asOpenChoiceAssistant
 var original=profileLinks;
 profileLinks=function(){
  var arr=original();
- arr.splice(1,0,['documents','Documents PDF','<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h8"/>',open,[
+ arr.splice(1,0,['documents','Mes rapports','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 16v-4m5 4V8m5 8v-6"/>',open,[
   ['Mes journées favorites',function(){open('favorites')}],
   ['Heures de fin réelle',function(){open('hours')}],
   ['Bonif. nuit / dimanches et fériés',function(){open('bonus')}],
