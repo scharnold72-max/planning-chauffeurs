@@ -1,5 +1,5 @@
 // AS Calendrier: local app shell first, refresh static files without blocking.
-const CACHE='planning-grillos-v18';
+const CACHE='planning-grillos-v19';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png'];
 const SCOPE=self.registration.scope;
 const urls=FILES.map(p=>new URL(p,SCOPE));
