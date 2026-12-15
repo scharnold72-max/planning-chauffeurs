@@ -905,7 +905,22 @@ html #planningHeader #settingsMenu{scrollbar-width:thin;scrollbar-color:#6885a5 
 html #planningHeader #settingsMenu .as-settings-chevron{transform:rotate(-90deg)!important}
 html #planningHeader #settingsMenu [aria-expanded="true"] .as-settings-chevron{transform:rotate(90deg)!important}
 }
-</style><style id="as-agent-picker-style">#asPlanPdfRoot .as-import-agent{display:block;font-weight:700;color:#193650;margin:12px 0 6px}#asPlanAgent{display:none!important}#asAgentPicker{margin-bottom:12px}#asAgentToggle,#asAgentList button{display:block;width:100%;text-align:left;color:#193650!important;background:#fff!important;border:1px solid #cbdced;border-radius:12px;padding:12px 15px;font:inherit;box-shadow:0 3px 10px #19365012}#asAgentList:not([hidden]){display:grid;gap:5px;background:#fff;border:1px solid #cbdced;border-radius:14px;padding:7px;margin-top:6px;max-height:220px;overflow:auto;box-shadow:0 8px 22px #19365022}#asAgentList button{box-shadow:none;border:0;border-radius:8px}#asAgentList button:hover,#asAgentList button:focus-visible{background:#e8f1fb!important}#asAgentList[hidden]{display:none!important}</style></head><body>
+</style><style id="as-agent-picker-style">#asPlanPdfRoot .as-import-agent{display:block;font-weight:700;color:#193650;margin:12px 0 6px}#asPlanAgent{display:none!important}#asAgentPicker{margin-bottom:12px}#asAgentToggle,#asAgentList button{display:block;width:100%;text-align:left;color:#193650!important;background:#fff!important;border:1px solid #cbdced;border-radius:12px;padding:12px 15px;font:inherit;box-shadow:0 3px 10px #19365012}#asAgentList:not([hidden]){display:grid;gap:5px;background:#fff;border:1px solid #cbdced;border-radius:14px;padding:7px;margin-top:6px;max-height:220px;overflow:auto;box-shadow:0 8px 22px #19365022}#asAgentList button{box-shadow:none;border:0;border-radius:8px}#asAgentList button:hover,#asAgentList button:focus-visible{background:#e8f1fb!important}#asAgentList[hidden]{display:none!important}</style><style id="as-modern-month-picker">
+#planningMain #navDatePicker{box-sizing:border-box;width:min(360px,calc(100vw - 24px))!important;padding:16px!important;border-radius:20px!important;background:var(--country-panel,#fff)!important;color:var(--country-ink,#172b45)!important;border:1px solid var(--country-line,#d2dbe8)!important;box-shadow:0 16px 45px #0003!important}
+html[data-theme="dark"] #planningMain #navDatePicker{background:#1b293e!important;color:#edf4ff!important;border-color:#445875!important}
+#navDatePicker .as-month-title,#navDatePicker .as-month-year{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#navDatePicker .as-month-year strong{font-size:24px;font-variant-numeric:tabular-nums}
+#planningMain #navDatePicker button{box-sizing:border-box;width:auto!important;min-width:0!important;height:auto!important;min-height:42px!important;padding:8px 4px!important;border-radius:11px!important;font-size:13px!important;line-height:1.2!important;background:var(--country-card,#f0f4f9)!important;color:inherit!important;border:1px solid var(--country-line,#d9e1ec)!important;box-shadow:none!important;white-space:normal!important}
+html[data-theme="dark"] #planningMain #navDatePicker button{background:#263751!important;border-color:#445875!important}
+#planningMain #navDatePicker .as-month-year button,#planningMain #navMonthClose{width:42px!important;font-size:23px!important}
+#navDatePicker .as-month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#planningMain #navDatePicker button[aria-pressed="true"],#planningMain #navDatePicker #navConfirmMonth{background:var(--country-accent,#2563b9)!important;color:#fff!important;border-color:transparent!important;font-weight:700}
+#planningMain #navDatePicker #navMonthNow{width:100%!important;margin:12px 0;background:transparent!important;border-color:transparent!important}
+#navDatePicker .as-month-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--country-line,#d9e1ec);padding-top:12px}
+#navDatePicker button:disabled{opacity:.35;cursor:default}
+#navDatePicker button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+</style>
+</head><body>
 <script>window.asWelcomeStartedAt=performance.now();document.body.classList.add('as-session-resuming')</script>
 <section id="asWelcome" class="as-welcome" aria-live="polite" aria-label="Ouverture de Planning TL">
   <div class="as-welcome-content">
@@ -2791,13 +2806,16 @@ function showNavPicker(){
  var host=$('navDatePicker'),wasOpen=!host.classList.contains('hidden');host.classList.add('hidden');$('periodButton').setAttribute('aria-expanded','false');if(wasOpen)return;
  var month=new Date(current.getFullYear(),current.getMonth(),1,12);
  function goSelectedMonth(){followToday=false;current=new Date(month.getFullYear(),month.getMonth(),1,12);selected=key(current);host.classList.add('hidden');$('periodButton').setAttribute('aria-expanded','false');render();bringSelectedDayIntoView()}
+ function dismiss(){host.classList.add('hidden');$('periodButton').setAttribute('aria-expanded','false');$('periodButton').focus()}
  function paint(){
-  var monthOptions=Array.from({length:12},function(_,i){return '<option value="'+i+'" '+(i===month.getMonth()?'selected':'')+'>'+esc(new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'}))+'</option>'}).join('');
-  var minYear=2020,maxYear=2100,yearOptions=[];for(var yr=minYear;yr<=maxYear;yr++)yearOptions.push('<option value="'+yr+'" '+(yr===month.getFullYear()?'selected':'')+'>'+yr+'</option>');
-  host.innerHTML='<div class="month-pick-selects"><select id="navMonthSelect" aria-label="Mois">'+monthOptions+'</select><select id="navYearSelect" aria-label="Année">'+yearOptions.join('')+'</select></div><div class="month-pick-action"><button type="button" id="navConfirmMonth" class="primary">Afficher le mois</button></div>';
-  $('navMonthSelect').onchange=function(e){e.stopPropagation();month=new Date(month.getFullYear(),Number(this.value),1,12)};
-  $('navYearSelect').onchange=function(e){e.stopPropagation();month=new Date(Number(this.value),month.getMonth(),1,12)};
+  var names=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'],year=month.getFullYear();
+  host.innerHTML='<div class="as-month-title"><strong>Choisir une période</strong><button type="button" id="navMonthClose" aria-label="Fermer">×</button></div><div class="as-month-year"><button type="button" id="navYearPrev" aria-label="Année précédente" '+(year<=2020?'disabled':'')+'>‹</button><strong aria-live="polite">'+year+'</strong><button type="button" id="navYearNext" aria-label="Année suivante" '+(year>=2100?'disabled':'')+'>›</button></div><div class="as-month-grid">'+names.map(function(name,i){return '<button type="button" data-nav-month="'+i+'" aria-pressed="'+(i===month.getMonth())+'">'+name+'</button>'}).join('')+'</div><button type="button" id="navMonthNow">Mois actuel</button><div class="as-month-actions"><button type="button" id="navMonthCancel">Annuler</button><button type="button" id="navConfirmMonth">Valider</button></div>';
+  host.querySelectorAll('[data-nav-month]').forEach(function(el){el.onclick=function(e){e.stopPropagation();month=new Date(year,Number(this.dataset.navMonth),1,12);host.querySelectorAll('[data-nav-month]').forEach(function(b){b.setAttribute('aria-pressed',String(Number(b.dataset.navMonth)===month.getMonth()))})}});
+  [['navYearPrev',-1],['navYearNext',1]].forEach(function(pair){$(pair[0]).onclick=function(e){e.stopPropagation();month=new Date(year+pair[1],month.getMonth(),1,12);paint();if(!$(pair[0]).disabled)$(pair[0]).focus()}});
+  $('navMonthNow').onclick=function(e){e.stopPropagation();var now=new Date();month=new Date(now.getFullYear(),now.getMonth(),1,12);paint();$('navMonthNow').focus()};
+  $('navMonthCancel').onclick=$('navMonthClose').onclick=function(e){e.stopPropagation();dismiss()};
   $('navConfirmMonth').onclick=function(e){e.stopPropagation();goSelectedMonth()};
+  host.onkeydown=function(e){if(e.key==='Escape'){e.stopPropagation();dismiss()}};
  }
  host.classList.remove('hidden');$('periodButton').setAttribute('aria-expanded','true');paint();
 }
