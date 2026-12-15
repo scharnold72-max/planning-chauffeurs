@@ -5394,4 +5394,23 @@ html[data-mode][data-mode] #overlay:has(#asPlanPdfRoot){background:rgba(32,45,61
 #userAdmin .as-birth-fields small{font-size:10px}
 @media(max-width:580px){#userAdmin .as-birth-fields{grid-column:1/-1}}
 </style>
+<style id="as-service-detail-theme">
+html[data-mode][data-mode] #overlay.as-detail-backdrop{background:rgba(20,30,45,.36)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog{background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#b9c9d9)!important;border-radius:18px!important;box-shadow:0 16px 48px #0005!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog::before,html[data-mode][data-mode] #overlay .dialog.service-detail-dialog::after{display:none!important;animation:none!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .dialoghead{background:var(--unified-date)!important;color:var(--unified-ink)!important;border-bottom:1px solid var(--unified-line)!important;margin-bottom:9px}
+html[data-mode][data-mode] #overlay .service-detail-dialog :is(.detail-title-driver,.detail-title-job,.detailbox small,.segment-title,.muted,#noteStatus,#pdfStatus){color:var(--unified-muted)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog :is(.detail-title-date,h2,h3,.segment-line,.segment-times,.segment-place,.absence-title,.absence-outline){color:var(--unified-ink)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog :is(.detailbox,#closeButton,.notearea,.segment-bus,.as-fav-header-actions button:not([aria-pressed="true"])){background:var(--unified-day)!important;color:var(--unified-ink)!important;border-color:var(--unified-line)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card{background:var(--unified-day)!important;color:var(--unified-ink)!important;border:1px solid var(--unified-line)!important;border-left:4px solid var(--unified-accent)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-tone-2{background:var(--unified-menu)!important;border-left-color:#8b86bb!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-tone-3{background:var(--unified-date)!important;border-left-color:#c49b55!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog :is(.segment-head,.pdf-panel){border-color:var(--unified-line)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions{background:var(--unified-menu)!important;border:1px solid var(--unified-line)!important;box-shadow:none!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions button{background:transparent!important;color:var(--unified-ink)!important;border-color:var(--unified-line)!important;box-shadow:none!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions button:hover{background:var(--unified-date)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog #deleteButton{color:#a53649!important}
+html[data-mode="dark"][data-mode] #overlay .service-detail-dialog #deleteButton{color:#ffb5bd!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .notearea::placeholder{color:var(--unified-muted)!important}
+</style>
 </body></html>
