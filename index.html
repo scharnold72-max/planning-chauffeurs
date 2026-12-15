@@ -2177,7 +2177,8 @@ function asHoursLedger(){
     if(w===null){note+=' Durée manquante';missing++}
    }else if(code==='VAC'||code==='VAP'){w=t=ref;if(f){holiday++;note='Férié pendant vacances · jour préservé (règle déclarée)'}else vac++}
    else if(isSick){t=ref;if(sick>=6){w=ref;note='Absence dès le 6e jour · art. 28'}else{note='1er–5e jour : durée prévue à confirmer';w=null;missing++}}
-   else if(['R','C','RR','STP'].includes(code)){w=t=0;note='Référence zéro provisoire';issues++;if(code==='RR')rr++;if(code==='R')rest++;if(code==='C')comp++}
+   else if(code==='C'){w=0;t=ref;comp++;note='Congé · débit du temps de travail'}
+   else if(['R','RR','STP'].includes(code)){w=t=0;note='Référence zéro provisoire';issues++;if(code==='RR')rr++;if(code==='R')rest++;}
    else{note='Règle non confirmée';missing++}
    if(w!==null&&t!==null){total+=w;theory+=t}if(att!==null&&code!=='CAP')bonus+=att;
    rows.push([k,code||'—',t,w,att,w===null||t===null?null:w-t,note]);
