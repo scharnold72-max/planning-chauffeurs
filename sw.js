@@ -1,5 +1,5 @@
-// AS Calendrier: local app shell first, refresh static files without blocking.
-const CACHE='planning-grillos-v30';
+// AS Calendrier: fresh HTML when online, offline fallback; cached static assets.
+const CACHE='planning-grillos-v31';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png'];
 const SCOPE=self.registration.scope;
 const urls=FILES.map(p=>new URL(p,SCOPE));
@@ -31,5 +31,16 @@ self.addEventListener('fetch',e=>{
   return res;
  });
  e.waitUntil(update.then(()=>{},()=>{}));
- e.respondWith(cached.then(hit=>hit||update));
+ if(isPage){
+  // Prefer the current published HTML. If offline or slow, use the saved shell.
+  e.respondWith((async()=>{
+   const hit=await cached;
+   if(!hit)return update;
+   let timer;
+   try{
+    const result=await Promise.race([update,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2500)})]);
+    return result&&result.ok&&(result.headers.get('content-type')||'').includes('text/html')?result:hit;
+   }catch(err){return hit;}finally{clearTimeout(timer);}
+  })());
+ }else e.respondWith(cached.then(hit=>hit||update));
 });
