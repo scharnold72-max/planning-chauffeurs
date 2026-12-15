@@ -5413,4 +5413,29 @@ html[data-mode][data-mode] #overlay .service-detail-dialog #deleteButton{color:#
 html[data-mode="dark"][data-mode] #overlay .service-detail-dialog #deleteButton{color:#ffb5bd!important}
 html[data-mode][data-mode] #overlay .service-detail-dialog .notearea::placeholder{color:var(--unified-muted)!important}
 </style>
+<style id="as-service-detail-classic">
+html[data-mode][data-mode] #overlay .service-detail-dialog{--sd-blue:#24588a;--sd-blue-bg:#e2eefb;--sd-blue-end:#f3f8ff;--sd-violet:#66518e;--sd-violet-bg:#e9e1f5;--sd-violet-end:#f8f4fc;--sd-gold:#886022;--sd-gold-bg:#f7e7c8;--sd-gold-end:#fff9ed;--sd-green:#39765f;--sd-green-bg:#e0f1e9;--sd-green-end:#f5fbf7;--sd-red:#a13e50;--sd-red-bg:#fbe9ed}
+html[data-mode="dark"][data-mode] #overlay .service-detail-dialog{--sd-blue:#a9d3ff;--sd-blue-bg:#294763;--sd-blue-end:#253b52;--sd-violet:#d5bdf4;--sd-violet-bg:#493c62;--sd-violet-end:#352e49;--sd-gold:#f3d49a;--sd-gold-bg:#51462f;--sd-gold-end:#3e362b;--sd-green:#a8dec5;--sd-green-bg:#294d42;--sd-green-end:#263d39;--sd-red:#ffb7c4;--sd-red-bg:#4c303d}
+html[data-mode][data-mode] #overlay .service-detail-dialog .dialoghead{background:linear-gradient(135deg,var(--unified-date),var(--unified-menu))!important;border-bottom:3px solid var(--unified-accent)!important;box-shadow:0 3px 10px #152e4810!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog #closeButton{background:var(--unified-panel)!important;border:1px solid var(--unified-line)!important;box-shadow:0 2px 5px #152e4818!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid .detailbox{--db-accent:var(--sd-blue);--db-bg:var(--sd-blue-bg);--db-end:var(--sd-blue-end);background:linear-gradient(145deg,var(--db-bg),var(--db-end))!important;color:var(--db-accent)!important;border:1px solid var(--db-accent)!important;border-top:3px solid var(--db-accent)!important;box-shadow:0 2px 6px #152e4810!important;border-radius:10px!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid:not(.three) .detailbox:nth-child(2){--db-accent:var(--sd-violet);--db-bg:var(--sd-violet-bg);--db-end:var(--sd-violet-end)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid.three .detailbox:nth-child(1){--db-accent:var(--sd-green);--db-bg:var(--sd-green-bg);--db-end:var(--sd-green-end)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid.three .detailbox:nth-child(2){--db-accent:var(--sd-gold);--db-bg:var(--sd-gold-bg);--db-end:var(--sd-gold-end)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid.three .detailbox:nth-child(3){--db-accent:var(--sd-blue);--db-bg:var(--sd-blue-bg);--db-end:var(--sd-blue-end)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid .detailbox :is(small,strong){color:inherit!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card{--tr-accent:var(--sd-blue);--tr-bg:var(--sd-blue-bg);--tr-end:var(--sd-blue-end);background:linear-gradient(145deg,var(--tr-bg),var(--tr-end))!important;border:1px solid var(--tr-accent)!important;border-left:5px solid var(--tr-accent)!important;color:var(--tr-accent)!important;box-shadow:0 3px 8px #152e4818!important;border-radius:12px!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-tone-2{--tr-accent:var(--sd-violet);--tr-bg:var(--sd-violet-bg);--tr-end:var(--sd-violet-end)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-tone-3{--tr-accent:var(--sd-gold);--tr-bg:var(--sd-gold-bg);--tr-end:var(--sd-gold-end)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card :is(.segment-title,.segment-line,.segment-times,.segment-place){color:var(--tr-accent)!important;opacity:1}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card .segment-head{border-bottom:1px solid var(--tr-accent)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card .segment-bus{background:var(--tr-end)!important;border:1px solid var(--tr-accent)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions{background:transparent!important;border:0!important;gap:6px!important;padding:0!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions>button{background:linear-gradient(145deg,var(--unified-date),var(--unified-menu))!important;border:1px solid var(--unified-line)!important;border-radius:9px!important;box-shadow:0 2px 5px #152e4814!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #editButton,html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #saveNoteButton{background:linear-gradient(145deg,var(--sd-blue-bg),var(--sd-blue-end))!important;color:var(--sd-blue)!important;border-color:var(--sd-blue)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #deleteButton{background:var(--sd-red-bg)!important;color:var(--sd-red)!important;border-color:var(--sd-red)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #pdfChoose{background:linear-gradient(145deg,var(--sd-green-bg),var(--sd-green-end))!important;color:var(--sd-green)!important;border-color:var(--sd-green)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions>button:hover{filter:brightness(.95)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions>button:focus-visible{outline:2px solid var(--unified-accent);outline-offset:2px}
+</style>
 </body></html>
