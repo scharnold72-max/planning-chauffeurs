@@ -3175,7 +3175,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 
 showASMailFolder('inbox');
 function setASMode(mail){if(mail){asMailNavRestore();showASMailFolder('inbox');}else if(typeof asMailGeneration!=='undefined')asMailGeneration++;document.documentElement.classList.toggle('as-mail-mode',mail);$('asMailMain').classList.toggle('hidden',!mail);$('asLogo').innerHTML=mail?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"m3 7 9 6 9-6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 3v4m10-4v4M3 10h18m-12 5h2m3 0h2\"/></svg>";$('asCalendarCheck').classList.toggle('hidden',mail);$('asMailCheck').classList.toggle('hidden',!mail);$('asCalendarChoice').setAttribute('aria-current',String(!mail));$('asMailChoice').setAttribute('aria-current',String(mail));closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asMailChoice').onclick=function(){setASMode(true)};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=22').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=23').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -4432,54 +4432,11 @@ html:not(.as-mail-mode) #planningHeader #settingsMenu .as-settings-group{border-
 #asWelcome .as-welcome-status{margin-top:16px;color:#b8cbe3}
 #asWelcome .as-welcome-symbol,#asWelcome img,#asWelcome svg{display:none!important}
 </style>
-<style id="as-classic-relief-v20">
-/* Le message d'anniversaire appartient au panneau fixe, comme les minuteurs. */
+<style id="as-fixed-birthday-v20">
 html:not(.as-mail-mode) #planningMain #swipeArea #birthdayBanner{margin:0 0 8px;padding:8px 10px;font-size:clamp(12px,3.6vw,15px);line-height:1.35;border-radius:10px;overflow-wrap:anywhere}
-html:not(.as-mail-mode) #planningHeader #asCompactToolbar{
- --classic-top:#3c536e;--classic-bottom:#17283f;--classic-rim:#647e9a;--classic-key-top:#ffffff13;--classic-key-bottom:#00000012;
- --classic-key-edge:#ffffff20;--classic-highlight:#ffffff38;--classic-shadow:#07162670;
- background:linear-gradient(180deg,var(--classic-top),var(--classic-bottom))!important;
- border:1px solid var(--classic-rim)!important;border-radius:14px!important;
- box-shadow:inset 0 1px 0 var(--classic-highlight),inset 0 -2px 3px #0002,0 3px 7px #0003!important;
-}
-html[data-mode="light"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#ffffff;--classic-bottom:#d9e5f2;--classic-rim:#afc3d8;--classic-key-top:#ffffffc9;--classic-key-bottom:#d8e5f3;--classic-key-edge:#b7c9dd;--classic-highlight:#fff;--classic-shadow:#53708c30;--compact-fg:#24415e}
-html[data-mode="dark"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#475365;--classic-bottom:#202938;--classic-rim:#64748b}
-html[data-mode="swiss"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#d94a5e;--classic-bottom:#941b35;--classic-rim:#ef99a7}
-html[data-mode="colombian"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#275b96;--classic-bottom:#15345e;--classic-rim:#e8bd45;--classic-key-top:#356ba8;--classic-key-bottom:#194475;--classic-key-edge:#6588b4;--classic-highlight:#ffffff40;--classic-shadow:#071e3b80;--compact-fg:#ffffff;--compact-focus:#214e80}
-html[data-mode="ecuadorian"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#344d87;--classic-bottom:#192c59;--classic-rim:#e8bd45;--classic-key-top:#405e9b;--classic-key-bottom:#223a6d;--classic-key-edge:#7188b9;--classic-highlight:#ffffff40;--classic-shadow:#101d4180;--compact-fg:#ffffff;--compact-focus:#314f88}
-html[data-mode="kosovo"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#557dca;--classic-bottom:#24427f;--classic-rim:#8ba6e2}
-html[data-mode="dominican"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#416b9c;--classic-bottom:#243a60;--classic-rim:#c77d90}
-html[data-mode="grillos"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#76a17a;--classic-bottom:#356347;--classic-rim:#a5c6a3}
-html:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){
- background:linear-gradient(180deg,var(--classic-key-top),var(--classic-key-bottom))!important;
- border:1px solid var(--classic-key-edge)!important;border-radius:8px!important;
- box-shadow:inset 0 1px 0 var(--classic-highlight),0 1px 2px var(--classic-shadow)!important;
-}
-html:not(.as-mail-mode) #planningHeader #asCompactToolbar #asSwitch{border-inline-end:1px solid var(--classic-key-edge)!important;border-radius:8px!important}
-html:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick):is(:active,[aria-expanded="true"]){
- background:linear-gradient(180deg,var(--classic-key-bottom),var(--classic-key-top))!important;box-shadow:inset 0 2px 4px var(--classic-shadow)!important
-}
-html:not(.as-mail-mode) #planningHeader #asCompactToolbar #addQuick>.tl-icon{color:var(--compact-fg)!important}
-html:not(.as-mail-mode) #planningHeader #asCompactToolbar > .mail-header-only,html:not(.as-mail-mode) #planningHeader #asCompactToolbar > .hidden{display:none!important}
 </style>
-<style id="as-country-navigation-contrast-v21">
-/* Bleu classique, or en bordure et filet tricolore discret, sans changer la hauteur. */
-html:is([data-mode="colombian"],[data-mode="ecuadorian"]):not(.as-mail-mode) #planningHeader #asCompactToolbar{
- box-shadow:inset 0 1px 0 #ffffff50,inset 0 -3px 0 #c83246,0 3px 7px #0003!important;
-}
-html:is([data-mode="colombian"],[data-mode="ecuadorian"]):not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){
- color:#fff!important;text-shadow:0 1px 1px #10264b60;
-}
-html:is([data-mode="colombian"],[data-mode="ecuadorian"]):not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asLogo,#scopeIcon,#themeButtonIcon,#profileName,.tl-icon){
- color:#fff!important;
-}
-html:is([data-mode="colombian"],[data-mode="ecuadorian"]):not(.as-mail-mode) #planningHeader #asCompactToolbar #addQuick>.tl-icon{color:#fff!important}
-html:is([data-mode="colombian"],[data-mode="ecuadorian"]):not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick):is(:active,[aria-expanded="true"]){
- background:var(--classic-bottom)!important;border-color:#f2cf6b!important;
-}
-</style>
+
 <style id="as-elegance-clair-v22">
-/* Thème indépendant, inspiré des interfaces bancaires. */
 .as-bank-icon{display:none!important}
 html[data-mode="elegance"]{
  --as-head-bg:#edf2f7;--as-head-bar:#fff;--as-head-ink:#173e63;--as-head-icon:#244e75;--as-head-edge:#dce5ee;--as-head-active:#e3edf7;
@@ -4487,20 +4444,6 @@ html[data-mode="elegance"]{
 }
 html[data-mode="elegance"]:not(.as-mail-mode) body:has(#planningMain:not(.hidden)){background:#edf2f7!important;color:#173e63;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
 html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader.top{background:#edf2f7!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{
- --compact-fg:#244e75;--compact-focus:#e3edf7;
- background:#fff!important;border:1px solid #dce5ee!important;border-radius:14px!important;box-shadow:0 3px 12px #173e6310!important
-}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){
- color:#244e75!important;background:transparent!important;border:1px solid transparent!important;border-radius:9px!important;box-shadow:none!important;text-shadow:none!important
-}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar #asSwitch{background:#e9f0f7!important;color:#173e63!important;border:0!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick):is(:hover,:focus-visible,:active,[aria-expanded="true"]){background:#e3edf7!important;color:#173e63!important;border-color:#d5e4f2!important;box-shadow:none!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asLogo,#scopeIcon,#themeButtonIcon),
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#addQuick,#menuButton,#profileButton,#logoutQuick)>.tl-icon{display:none!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar .as-bank-icon{display:block!important;width:23px!important;height:23px!important;min-width:23px;flex:0 0 23px;color:#244e75!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar #profileName{color:#173e63!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > .mail-header-only,html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar > .hidden{display:none!important}
 html[data-mode="elegance"] #planningMain #swipeArea{background:#fff!important;border:1px solid #dce5ee!important;border-radius:14px!important;box-shadow:0 3px 12px #173e6310!important}
 html[data-mode="elegance"] #planningMain #swipeArea .weekdays{color:#526a80!important;font-weight:650}
 html[data-mode="elegance"] #planningMain #swipeArea .day:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:#f0f4f8!important;border:1px solid #e3eaf1!important;color:#24415e!important;box-shadow:none!important}
@@ -4519,13 +4462,42 @@ html[data-mode="elegance"] #planningMain #agenda .agenda-day{background:#fff!imp
 html[data-mode="elegance"] #planningMain #agenda .agenda-day .date-title:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:#edf3f9!important;color:#173e63!important;border-color:#dce5ee!important;box-shadow:none!important}
 html[data-mode="elegance"] #planningMain #agenda .agenda-day .date-title:is(.sat-tone,.sun-tone,.holiday-tone,.school-tone){box-shadow:none!important}
 html[data-mode="elegance"] #planningMain #agenda .agenda-day > .service + .service{border-top:1px solid #e2e9f0!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #settingsMenu{background:#fff!important;border:1px solid #dce5ee!important;box-shadow:0 8px 28px #173e6324!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #settingsMenu button{min-height:46px!important;font-size:13px!important;color:#173e63!important}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #settingsMenu button .tl-icon{background:#e5edf6!important;color:#244e75!important;width:34px!important;height:34px!important;padding:7px;border-radius:9px}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #settingsMenu button>span:not(.as-settings-chevron){flex:1;text-align:left}
-html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #settingsMenu .as-settings-submenu:not([hidden]){background:#f0f4f8!important;border-color:#dce5ee!important}
+</style>
+<style id="as-unified-bank-navigation-v23">
+/* Une seule structure, les mêmes pictogrammes et une palette propre à chaque thème. */
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar{
+ --bank-surface:#203b56;--bank-text:#f1f6fc;--bank-profile:#304f6d;--bank-hover:#365675;--bank-border:#59748e;--bank-accent:#59748e;--bank-shadow:#10263d22;
+ --compact-fg:var(--bank-text);--compact-focus:var(--bank-hover);
+ background:var(--bank-surface)!important;border:1px solid var(--bank-border)!important;border-radius:14px!important;
+ box-shadow:0 3px 12px var(--bank-shadow)!important;
+}
+html:is([data-mode="light"],[data-mode="elegance"]):not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#fff;--bank-text:#244e75;--bank-profile:#e9f0f7;--bank-hover:#e3edf7;--bank-border:#dce5ee;--bank-accent:#dce5ee;--bank-shadow:#173e6310}
+html[data-mode="dark"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#263347;--bank-text:#e6eef8;--bank-profile:#374b62;--bank-hover:#41556d;--bank-border:#4b5d73;--bank-accent:#4b5d73}
+html[data-mode="swiss"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#a82740;--bank-text:#fff;--bank-profile:#861c32;--bank-hover:#811b31;--bank-border:#d88997;--bank-accent:#fff}
+html[data-mode="colombian"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#204b7e;--bank-text:#fff;--bank-profile:#15375f;--bank-hover:#15375f;--bank-border:#e8bd45;--bank-accent:#e8bd45}
+html[data-mode="ecuadorian"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#293f78;--bank-text:#fff;--bank-profile:#1b2f5d;--bank-hover:#1b2f5d;--bank-border:#e8bd45;--bank-accent:#e8bd45}
+html[data-mode="kosovo"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#2c4c86;--bank-text:#fff;--bank-profile:#1d376a;--bank-hover:#1d376a;--bank-border:#91a8d5;--bank-accent:#d9b961}
+html[data-mode="dominican"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#294972;--bank-text:#fff;--bank-profile:#1c3559;--bank-hover:#1c3559;--bank-border:#b67c91;--bank-accent:#d26479}
+html[data-mode="grillos"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--bank-surface:#376a4c;--bank-text:#fff;--bank-profile:#285238;--bank-hover:#285238;--bank-border:#a5c6a3;--bank-accent:#a5c6a3}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){
+ color:var(--bank-text)!important;background:transparent!important;border:1px solid transparent!important;border-radius:9px!important;box-shadow:none!important;text-shadow:none!important;
+}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar #asSwitch{background:var(--bank-profile)!important;border:0!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick):is(:hover,:focus-visible,:active,[aria-expanded="true"]){background:var(--bank-hover)!important;color:var(--bank-text)!important;border-color:var(--bank-border)!important;box-shadow:none!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asLogo,#scopeIcon,#themeButtonIcon),
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#addQuick,#menuButton,#profileButton,#logoutQuick)>.tl-icon{display:none!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar .as-bank-icon{display:block!important;width:23px!important;height:23px!important;min-width:23px;flex:0 0 23px;color:var(--bank-text)!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar #profileButton .as-bank-icon circle{fill:var(--bank-surface)}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar #profileName{color:var(--bank-text)!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > .mail-header-only,html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > .hidden{display:none!important}
+html:is([data-mode="colombian"],[data-mode="ecuadorian"]):not(.as-mail-mode) #planningHeader #asCompactToolbar{box-shadow:inset 0 -2px 0 #c83246,0 3px 12px var(--bank-shadow)!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader .header-dropdown{background:#fff!important;border:1px solid #dce5ee!important;box-shadow:0 8px 28px #173e6324!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #settingsMenu button{min-height:46px!important;font-size:13px!important;color:#173e63!important}
+html[data-mode]:not(.as-mail-mode) #planningHeader #settingsMenu button .tl-icon{background:#e5edf6!important;color:#244e75!important;width:34px!important;height:34px!important;padding:7px;border-radius:9px}
+html[data-mode]:not(.as-mail-mode) #planningHeader #settingsMenu button>span:not(.as-settings-chevron){flex:1;text-align:left}
+html[data-mode]:not(.as-mail-mode) #planningHeader #settingsMenu .as-settings-submenu:not([hidden]){background:#f0f4f8!important;border-color:#dce5ee!important}
 @media(orientation:landscape) and (max-height:650px) and (min-width:540px){
- html[data-mode="elegance"]:not(.as-mail-mode) #planningHeader #asCompactToolbar .as-bank-icon{width:18px!important;height:18px!important;min-width:18px;flex:0 0 18px}
+ html[data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar .as-bank-icon{width:18px!important;height:18px!important;min-width:18px;flex:0 0 18px}
 }
 </style>
 </body></html>
