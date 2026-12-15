@@ -972,6 +972,29 @@ html #overlay .as-ledger-dialog #asLedgerPrint{background:var(--unified-accent,#
 html[data-mode="dark"] #overlay .as-ledger-dialog #asLedgerPrint{color:#172B45!important}
 html #overlay .as-ledger-dialog #asLedgerPrint:disabled{opacity:.45!important;cursor:not-allowed}
 </style>
+<style id="as-rdv-modern">
+html #overlay .as-favorites-dialog:has(#asAttAppointments){width:min(460px,calc(100vw - 24px))!important;max-width:460px!important}
+#asAttAppointments{display:grid;gap:9px;color:var(--unified-ink,#203950);font-size:13px}
+#asAttAppointments .as-rdv-top,#asAttAppointments .as-rdv-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#asAttAppointments .as-rdv-top label{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}
+#asAttAppointments .as-rdv-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+html #overlay #asAttAppointments button,html #overlay #asAttAppointments select{background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:7px!important;box-shadow:none!important;min-height:32px!important;padding:5px 8px!important;font-size:12px!important;min-width:0!important}
+#asAttAppointments .as-rdv-nav strong{text-transform:capitalize;font-size:15px}
+#asAttAppointments .as-rdv-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#asAttAppointments .as-rdv-grid small{font-weight:650;color:var(--unified-muted,#52677C)}
+html #overlay #asAttAppointments .as-rdv-grid button{position:relative;height:34px!important;padding:2px!important;display:grid;place-content:center}
+#asAttAppointments .as-rdv-grid i{position:absolute;bottom:3px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#27a66a}
+#asAttAppointments .as-rdv-grid i.past{background:#929aa5}
+html #overlay #asAttAppointments button[aria-pressed="true"],html #overlay #asAttAppointments #asRdvAdd{background:var(--unified-accent,#35577F)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html[data-mode="dark"] #overlay #asAttAppointments button[aria-pressed="true"],html[data-mode="dark"] #overlay #asAttAppointments #asRdvAdd{color:#172B45!important;-webkit-text-fill-color:#172B45!important}
+#asAttAppointments .as-rdv-today{outline:2px solid var(--unified-accent,#35577F);outline-offset:-2px}
+#asAttAppointments h4{margin:4px 0 6px;font-size:13px}
+#asAttAppointments #asRdvList,#asAttAppointments #asRdvDay{display:grid;gap:5px;max-height:170px;overflow:auto}
+html #overlay #asAttAppointments .as-rdv-entry{display:flex;align-items:center;text-align:left;gap:10px;width:100%!important}
+#asAttAppointments .as-rdv-entry span:first-child{display:grid;gap:2px;flex:1}
+#asAttAppointments .as-rdv-entry small,#asAttAppointments .as-rdv-empty{color:var(--unified-muted,#52677C);font-size:11px;margin:0}
+#asRdvStatus:empty{display:none}
+</style>
 </head><body>
 <script>window.asWelcomeStartedAt=performance.now();document.body.classList.add('as-session-resuming')</script>
 <section id="asWelcome" class="as-welcome" aria-live="polite" aria-label="Ouverture de Planning TL">
@@ -2628,7 +2651,7 @@ profileLinks=function(){
  ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
  arr=arr.filter(x=>!['favorites','att'].includes(x[0]));
- if(planning&&att){planning[1]='Planification ATT';planning[4]=[['Jours de votre planif. ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importation du planning',asOpenPlanningPdf],['Assistant Choix ATT',asOpenChoiceAssistant]];}
+ if(planning&&att){planning[1]='Gestion ATT';planning[4]=[['Mes rendez-vous ATT',function(){openProfilePlanning()}],['Calendrier ATT',att[3]],['Importation du planning',asOpenPlanningPdf],['Assistant Choix ATT',asOpenChoiceAssistant]];}
  var ics=arr.find(x=>x[0]==='ics');
  if(ics)ics[4]=[['Importer un fichier ICS',openProfileImport],['Télécharger un fichier ICS',openProfileExportICS]];
  var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
@@ -3448,27 +3471,44 @@ function openProfileExportICS(){
  modal('Télécharger un fichier ICS','<form id="asIcsExport" class="choix-form">'+(isAdmin?'<label>Chauffeur<select name="driver">'+planningDriverOptions(owner)+'</select></label>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="formgrid"><label>Du<input name="from" type="date" required value="'+a+'"></label><label>Au<input name="to" type="date" required value="'+b+'"></label></div><div class="actions"><button type="submit" class="primary">Télécharger ICS</button></div></form>');
  $('asIcsExport').onsubmit=function(e){e.preventDefault();var d=isAdmin?this.elements.driver.value:owner,from=this.elements.from.value,to=this.elements.to.value;if(personalDriver!==owner||!sessionToken||!PEOPLE.includes(d)||!canEdit(d))return;if(!from||!to||from>to){alert('Choisissez une période valide.');return}exportICS(d,from,to)};
 }
-function openProfilePlanning(defaultDriver){
- if(!PEOPLE.includes(personalDriver))return;
- var owner=personalDriver,isAdmin=owner==='Arnold';
- var entries=choixEvents.filter(function(event){return PEOPLE.includes(event.driver)}).sort(function(a,b){return a.date.localeCompare(b.date)||String(a.time).localeCompare(String(b.time))});
- var options=planningDriverOptions(PEOPLE.includes(defaultDriver)?defaultDriver:'Patricio');
- modal('Jours de planification','<form id="adminPlanForm" class="choix-form">'+(isAdmin?'<select name="driver" aria-label="Nom">'+options+'</select>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="formgrid"><label>Date<input name="date" type="date" required value="'+esc(selected)+'"></label><label>Heure<input name="time" type="time" required></label></div><div class="actions"><button type="submit" class="primary">Enregistrer</button></div><p id="adminPlanStatus" role="status"></p></form>'+(entries.length?'<h3>Jours enregistrés</h3>':'')+'<div class="admin-planning-list">'+entries.map(function(event,index){return '<button type="button" data-choice-index="'+index+'">'+esc(event.driver)+' · '+esc(european(event.date))+' · '+esc(choixTime(event.time))+'</button>'}).join('')+'</div>');
- 
- var form=$('adminPlanForm'),status=$('adminPlanStatus');
- form.onsubmit=async function(event){
-  event.preventDefault();
-  var driver=isAdmin?form.elements.driver.value:owner,date=form.elements.date.value,time=form.elements.time.value;
-  if(personalDriver!==owner||!PEOPLE.includes(driver))return;
-  var button=form.querySelector('[type=submit]');button.disabled=true;status.textContent='';
-  try{
-   if(!choixEvents.some(function(entry){return entry.driver===driver&&entry.date===date&&choixTime(entry.time)===time}))await call('choixSave',{id:'',driver:driver,date:date,time:time});
-   await choixLoad();
-   if(form.isConnected){openProfilePlanning(driver);$('adminPlanStatus').textContent='Enregistré pour '+driver+'.'}
-  }catch(e){status.textContent='Erreur : '+e.message}finally{button.disabled=false}
+function openProfilePlanning(defaultDriver,initialDate,initialView){
+ if(!sessionToken||!PEOPLE.includes(personalDriver))return;
+ var owner=personalDriver,token=sessionToken,isAdmin=owner==='Arnold',today=key(new Date()),picked=initialDate||today,month=fromKey(picked),mode=initialView||'next',filter=PEOPLE.includes(defaultDriver)?defaultDriver:(isAdmin?'Tous':owner);
+ month=new Date(month.getFullYear(),month.getMonth(),1,12);
+ modal('Mes rendez-vous ATT','<div id="asAttAppointments"><div class="as-rdv-top"><label>Chauffeur '+(isAdmin?'<select id="asRdvDriver"><option>Tous</option>'+planningDriverOptions(owner)+'</select>':'<strong>'+esc(owner)+'</strong>')+'</label><button type="button" id="asRdvAdd">＋ Ajouter</button></div><div class="as-rdv-tabs"><button type="button" data-rdv-view="next">À venir</button><button type="button" data-rdv-view="history">Historique</button></div><div class="as-rdv-nav"><button type="button" id="asRdvPrev" aria-label="Mois précédent">‹</button><strong id="asRdvMonth"></strong><button type="button" id="asRdvNext" aria-label="Mois suivant">›</button></div><div id="asRdvGrid" class="as-rdv-grid"></div><div id="asRdvDay"></div><div id="asRdvList"></div><div class="as-fav-footer"><button type="button" id="asRdvClose">Fermer</button><button type="button" id="asRdvToday">Aujourd’hui</button></div><p id="asRdvStatus" role="status"></p></div>');
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');
+ var root=$('asAttAppointments');
+ function active(){return root.isConnected&&sessionToken===token&&personalDriver===owner}
+ function entries(){return choixEvents.filter(function(e){return PEOPLE.includes(e.driver)&&(isAdmin?(filter==='Tous'||e.driver===filter):e.driver===owner)}).sort(function(a,b){return a.date.localeCompare(b.date)||choixTime(a.time).localeCompare(choixTime(b.time))})}
+ function back(){openProfilePlanning(filter,picked,mode)}
+ function edit(e){if(e.driver!==owner&&!isAdmin)return;choixOpen(e.id,e.driver,back)}
+ function row(e){return '<button type="button" class="as-rdv-entry" data-rdv-id="'+esc(e.id)+'"><span><strong>'+esc(european(e.date))+'</strong><small>'+esc(e.driver)+' · Choix ATT</small></span><b>'+esc(choixTime(e.time).replace(':','h'))+'</b><span aria-hidden="true">›</span></button>'}
+ function paint(){
+  if(!active())return;today=key(new Date());var all=entries(),offset=(month.getDay()+6)%7,n=new Date(month.getFullYear(),month.getMonth()+1,0,12).getDate();
+  $('asRdvMonth').textContent=month.toLocaleDateString('fr-CH',{month:'long',year:'numeric'});
+  root.querySelectorAll('[data-rdv-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rdvView===mode)));
+  $('asRdvGrid').innerHTML=['Lu','Ma','Me','Je','Ve','Sa','Di'].map(d=>'<small>'+d+'</small>').join('')+Array.from({length:offset},()=>'<span></span>').join('')+Array.from({length:n},function(_,i){var k=key(new Date(month.getFullYear(),month.getMonth(),i+1,12)),has=all.some(e=>e.date===k);return '<button type="button" data-rdv-date="'+k+'" aria-pressed="'+(k===picked)+'" class="'+(k===today?'as-rdv-today':'')+'">'+(i+1)+(has?'<i class="'+(k<today?'past':'future')+'"></i>':'')+'</button>'}).join('');
+  var day=all.filter(e=>e.date===picked),prefix=key(month).slice(0,7),list=mode==='next'?all.filter(e=>e.date>=today):all.filter(e=>e.date<today&&e.date.slice(0,7)===prefix);
+  $('asRdvDay').innerHTML='<h4>'+esc(european(picked))+'</h4>'+(day.length?day.map(row).join(''):'<p class="as-rdv-empty">Aucun rendez-vous ce jour.</p>');
+  $('asRdvList').innerHTML='<h4>'+(mode==='next'?'Prochains rendez-vous':'Historique du mois')+'</h4>'+(list.length?list.map(row).join(''):'<p class="as-rdv-empty">Aucun rendez-vous.</p>');
+  root.querySelectorAll('[data-rdv-date]').forEach(b=>b.onclick=function(){picked=b.dataset.rdvDate;paint()});
+  root.querySelectorAll('[data-rdv-id]').forEach(b=>b.onclick=function(){var e=all.find(x=>String(x.id)===b.dataset.rdvId);if(e)edit(e)});
+ }
+ if(isAdmin){$('asRdvDriver').value=filter;$('asRdvDriver').onchange=function(){filter=this.value;paint()}}
+ root.querySelectorAll('[data-rdv-view]').forEach(b=>b.onclick=function(){mode=b.dataset.rdvView;paint()});
+ function move(n){month=new Date(month.getFullYear(),month.getMonth()+n,1,12);picked=key(month);paint()}
+ $('asRdvPrev').onclick=()=>move(-1);$('asRdvNext').onclick=()=>move(1);
+ $('asRdvToday').onclick=function(){picked=key(new Date());month=fromKey(picked);month=new Date(month.getFullYear(),month.getMonth(),1,12);mode='next';paint()};
+ $('asRdvClose').onclick=close;
+ $('asRdvAdd').onclick=function(){
+  var driver=isAdmin&&filter!=='Tous'?filter:owner;
+  choixOpen('',driver,back);
+  var f=$('choixForm');if(f)f.elements.date.value=picked;
  };
- $('dialogBody').querySelectorAll('[data-choice-index]').forEach(function(button){button.onclick=function(){var entry=entries[Number(button.dataset.choiceIndex)];choixOpen(entry.id,entry.driver,openProfilePlanning)}});
+ paint();
+ call('choixList').then(function(data){if(active()&&Array.isArray(data)){choixEvents=data;paint();render()}}).catch(function(){if(active())$('asRdvStatus').textContent='Synchronisation indisponible · données déjà chargées.'});
 }
+
 $('scopeButton').onclick=function(){toggleHeaderMenu('planningMenu','scopeButton')};
 $('planningMenu').onclick=function(event){
  const button=event.target.closest('button');
@@ -3560,7 +3600,7 @@ $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong><small>Organisation et outils de travail</small>';
-  const descriptions={reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Horaires, importation et choix ATT',ics:'Importer ou exporter un calendrier',users:'Gestion des accès'};
+  const descriptions={reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et choix ATT',ics:'Importer ou exporter un calendrier',users:'Gestion des accès'};
   panel.replaceChildren(heading,...profileLinks().map(function(link){
    const button=document.createElement('button');
    button.type='button';
