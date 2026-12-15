@@ -3518,7 +3518,8 @@ function openProfileExportICS(){
  if(!sessionToken||!PEOPLE.includes(personalDriver))return;
  var owner=personalDriver,isAdmin=owner==='Arnold';
  var a=key(new Date(current.getFullYear(),current.getMonth(),1,12)),b=key(new Date(current.getFullYear(),current.getMonth()+1,0,12));
- modal('Télécharger un fichier ICS','<form id="asIcsExport" class="choix-form">'+(isAdmin?'<label>Chauffeur<select name="driver">'+planningDriverOptions(owner)+'</select></label>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="formgrid"><label>Du<input name="from" type="date" required value="'+a+'"></label><label>Au<input name="to" type="date" required value="'+b+'"></label></div><div class="actions"><button type="submit" class="primary">Télécharger ICS</button></div></form>');
+ modal('Télécharger un fichier ICS','<form id="asIcsExport" class="choix-form">'+(isAdmin?'<label>Chauffeur<select name="driver">'+planningDriverOptions(owner)+'</select></label>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="formgrid"><label>Du<input name="from" type="date" required value="'+a+'"></label><label>Au<input name="to" type="date" required value="'+b+'"></label></div><div class="as-fav-footer"><button type="button" id="asIcsExportClose">Fermer</button><button type="submit" class="primary">Télécharger ICS</button></div></form>');
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');$('asIcsExportClose').onclick=close;
  $('asIcsExport').onsubmit=function(e){e.preventDefault();var d=isAdmin?this.elements.driver.value:owner,from=this.elements.from.value,to=this.elements.to.value;if(personalDriver!==owner||!sessionToken||!PEOPLE.includes(d)||!canEdit(d))return;if(!from||!to||from>to){alert('Choisissez une période valide.');return}exportICS(d,from,to)};
 }
 function openProfilePlanning(defaultDriver,initialDate,initialView){
@@ -5292,5 +5293,16 @@ html[data-mode][data-mode] #asPlanPdfRoot #asPlanPdfClose{grid-column:1/-1}
 html[data-mode][data-mode] #asPlanPdfRoot .as-import-agent{margin:4px 0 0}
 html[data-mode][data-mode] #asPlanPdfRoot #asAgentPicker{margin-bottom:0}
 html[data-mode][data-mode] #asPlanPdfRoot button:disabled{opacity:.48!important;cursor:not-allowed}
+</style>
+<style id="as-ics-export-theme">
+html[data-mode][data-mode] #overlay .dialog:has(#asIcsExport){width:min(450px,calc(100vw - 24px))!important;max-width:450px!important}
+#asIcsExport{display:grid;gap:12px;color:var(--unified-ink,#203950)}
+#asIcsExport label{display:grid;gap:5px;margin:0;min-width:0;font-size:12px;color:var(--unified-muted,#52677C)}
+#asIcsExport .formgrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important}
+html[data-mode][data-mode] #overlay #asIcsExport :is(input,select){width:100%;min-width:0;min-height:42px;margin:0!important;padding:8px!important;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:8px!important;box-shadow:none!important;font-size:14px!important}
+html[data-mode="dark"] #asIcsExport :is(input,select){color-scheme:dark}
+html #overlay #asIcsExport .as-fav-footer{margin-top:0!important}
+html[data-mode][data-mode] #overlay #asIcsExport .primary{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
+html[data-mode="dark"][data-mode] #overlay #asIcsExport .primary{color:#172B45!important}
 </style>
 </body></html>
