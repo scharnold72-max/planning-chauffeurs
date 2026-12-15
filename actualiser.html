@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Actualisation</title><style>body{margin:0;background:#607891;color:#203950;font:16px system-ui,sans-serif;display:grid;min-height:100vh;place-items:center}main{background:#fff;border-radius:15px;padding:24px;margin:16px;max-width:420px;box-shadow:0 6px 18px #20395026}h1{font-size:22px;margin:0 0 12px}button,a{display:inline-block;background:#B6CCE2;border:1px solid #9CB5D0;border-radius:8px;color:#203950;padding:10px 14px;font:inherit;text-decoration:none}small{display:block;margin-top:14px}i{display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:middle;margin-right:6px}</style></head><body><main><h1>AS Calendrier · V32</h1><p id="status" role="status">Actualisation du cache de l’application…</p><p><i style="background:#C4E2CB"></i>Samedi · V3<br><i style="background:#EDCDD3"></i>Dimanche · R3</p><a href="./index.html?v=32" id="open">Ouvrir le calendrier</a><small>Vos données et paramètres personnels sont conservés.</small></main><script>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Actualisation</title><style>body{margin:0;background:#607891;color:#203950;font:16px system-ui,sans-serif;display:grid;min-height:100vh;place-items:center}main{background:#fff;border-radius:15px;padding:24px;margin:16px;max-width:420px;box-shadow:0 6px 18px #20395026}h1{font-size:22px;margin:0 0 12px}button,a{display:inline-block;background:#B6CCE2;border:1px solid #9CB5D0;border-radius:8px;color:#203950;padding:10px 14px;font:inherit;text-decoration:none}small{display:block;margin-top:14px}i{display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:middle;margin-right:6px}</style></head><body><main><h1>AS Calendrier · V33</h1><p id="status" role="status">Actualisation du cache de l’application…</p><p><i style="background:#C4E2CB"></i>Samedi · V3<br><i style="background:#EDCDD3"></i>Dimanche · R3</p><a href="./index.html?v=33" id="open">Ouvrir le calendrier</a><small>Vos données et paramètres personnels sont conservés.</small></main><script>
 (async function(){
  const base=new URL('./',location.href);
  const status=document.getElementById('status');
@@ -13,7 +13,7 @@
    await Promise.all(keys.filter(k=>/^planning-grillos-v\d+$/.test(k)).map(k=>caches.delete(k)));
   }
   status.textContent='Cache actualisé. Ouverture du calendrier…';
-  location.replace(new URL('index.html?v=32&refresh='+Date.now(),base).href);
+  location.replace(new URL('index.html?v=33&refresh='+Date.now(),base).href);
  }catch(e){status.textContent='Actualisation automatique indisponible. Ouvrez le calendrier avec le bouton ci-dessous.';}
 })();
 </script></body></html>
