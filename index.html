@@ -1485,8 +1485,8 @@ function bringSelectedDayIntoView(){
   window.scrollTo(0,Math.max(0,Math.round(targetTop-occupied-12)));
  });
 }
-function modal(title,html){$('overlay').classList.remove('as-detail-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog','as-reminder-light');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
-function close(){if(document.querySelector('#asPlanPdfRoot[data-busy="true"],#asChoiceRoot[data-busy="true"]'))return;if(!asCheckNote(function(){close()}))return;document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog')}
+function modal(title,html){$('overlay').classList.remove('as-detail-backdrop','as-reminder-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog','as-reminder-light');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
+function close(){if(document.querySelector('#asPlanPdfRoot[data-busy="true"],#asChoiceRoot[data-busy="true"]'))return;if(!asCheckNote(function(){close()}))return;document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop','as-reminder-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','as-reminder-light')}
 function asCheckNote(next){var field=$('noteText'),btn=$('saveNoteButton');if($('overlay').classList.contains('hidden')||!field||!btn||field.value===field.defaultValue)return true;if(btn.disabled||$('asNoteConfirm'))return false;var panel=document.createElement('div');panel.id='asNoteConfirm';panel.setAttribute('role','alertdialog');panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0008;padding:20px';panel.innerHTML='<div style="background:var(--panel,#fff);color:#172b45;border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 8px 30px #0005"><h3 style="margin:0 0 12px">Note non enregistrée</h3><p>Souhaitez-vous enregistrer votre note avant de quitter ?</p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" id="asNoteDiscard">Annuler</button><button type="button" class="primary" id="asNoteSave">Enregistrer</button></div></div>';document.body.appendChild(panel);$('asNoteDiscard').onclick=function(){field.value=field.defaultValue;panel.remove();next()};$('asNoteSave').onclick=async function(){panel.remove();if(await btn.onclick.call(btn))next()};return false}
 function box(label,val){return '<div class="detailbox"><small>'+esc(label)+'</small><strong>'+esc(val||'—')+'</strong></div>'}
 var agentPhotoSession=null,agentPhotoPromise=null;
@@ -3179,7 +3179,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=34').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=35').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -3378,13 +3378,63 @@ $('planningMenu').onclick=function(event){
  }
  setPlanningMode(button.dataset.planning);
 };
+function asReminderHMS(minutes){
+ var n=Math.max(0,Math.min(1440,Math.round(Number(minutes)||0)));
+ return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+':00';
+}
+function asReminderField(kind,label){
+ var n=reminderLead(kind);
+ return '<div class="as-rappel-field"><label id="asRappelLabel-'+kind+'">'+label+'</label><input type="hidden" name="'+kind+'" value="'+n+'"><button type="button" class="as-rappel-duration" data-reminder-kind="'+kind+'" aria-labelledby="asRappelLabel-'+kind+' asRappelTime-'+kind+'" aria-expanded="false"><span id="asRappelTime-'+kind+'">'+asReminderHMS(n)+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></button></div>';
+}
+function asBindReminderPicker(form){
+ var picker=$('asRappelPicker'),hours=$('asRappelHours'),minutes=$('asRappelMinutes'),dial=$('asRappelDial'),active='',unit='h';
+ function read(){
+  var h=Number(hours.value),m=Number(minutes.value);
+  if(hours.value===''||minutes.value===''||!Number.isInteger(h)||!Number.isInteger(m)||h<0||h>24||m<0||m>59||h===24&&m!==0){$('asRappelError').textContent='Durée invalide. Maximum : 24:00:00.';return null}
+  $('asRappelError').textContent='';return h*60+m;
+ }
+ function paint(){
+  var h=Number(hours.value),m=Number(minutes.value);
+  picker.querySelectorAll('[data-rappel-unit]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.rappelUnit===unit))});
+  var values=unit==='h'?Array.from({length:24},function(_,i){return i}):Array.from({length:12},function(_,i){return i*5});
+  dial.innerHTML=values.map(function(v){
+   var idx=unit==='h'?v%12:v/5,rad=unit==='h'&&v>=12?27:43,angle=idx*Math.PI/6-Math.PI/2;
+   var x=50+Math.cos(angle)*rad,y=50+Math.sin(angle)*rad;
+   return '<button type="button" class="as-rappel-tick'+(unit==='h'&&v>=12?' inner':'')+'" data-rappel-value="'+v+'" aria-pressed="'+String(v===(unit==='h'?h:m))+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%">'+String(v).padStart(2,'0')+'</button>';
+  }).join('')+'<span class="as-rappel-clock-center" aria-hidden="true"></span>';
+ }
+ function shut(){
+  picker.hidden=true;active='';
+  form.querySelectorAll('[data-reminder-kind]').forEach(function(b){b.setAttribute('aria-expanded','false')});
+ }
+ function commit(){
+  if(!active)return true;
+  var n=read();if(n===null)return false;
+  form.elements.namedItem(active).value=String(n);$('asRappelTime-'+active).textContent=asReminderHMS(n);shut();return true;
+ }
+ form.querySelectorAll('[data-reminder-kind]').forEach(function(b){b.onclick=function(){
+  var kind=b.dataset.reminderKind;if(active===kind){shut();return}
+  if(active&&!commit())return;
+  active=kind;unit='h';var n=Number(form.elements.namedItem(kind).value);
+  hours.value=Math.floor(n/60);minutes.value=n%60;
+  $('asRappelPickerTitle').textContent=$('asRappelLabel-'+kind).textContent;
+  $('asRappelError').textContent='';picker.hidden=false;b.setAttribute('aria-expanded','true');paint();picker.scrollIntoView({block:'nearest'});
+ }});
+ picker.querySelectorAll('[data-rappel-unit]').forEach(function(b){b.onclick=function(){unit=b.dataset.rappelUnit;paint()}});
+ hours.oninput=function(){if(Number(hours.value)===24)minutes.value=0;paint();read()};
+ minutes.oninput=function(){paint();read()};
+ dial.onclick=function(e){var b=e.target.closest('[data-rappel-value]');if(!b)return;var n=Number(b.dataset.rappelValue);if(unit==='h'){hours.value=n;unit='m'}else{minutes.value=n;if(Number(hours.value)===24&&n!==0)hours.value=23}paint();read()};
+ $('asRappelPickerOk').onclick=commit;$('asRappelPickerCancel').onclick=shut;
+ $('asRappelCancel').onclick=close;
+ return commit;
+}
 function openProfile(section){
  var owner=personalDriver;
- modal(section==='reminders'?'Rappels et minuteurs':'Photo de profil','<section class="profile-section" id="profilePhotoPane"><img id="profilePreview" alt="" width="56" height="56"><label>Choisir une photo<input id="profilePhoto" type="file" accept="image/*"></label><p id="profilePhotoStatus" role="status" hidden></p></section><form id="reminderPrefs" class="profile-section" hidden><div class="formgrid"><label>Début du travail (minutes avant)<input name="work" type="number" min="0" max="1440" required value="'+reminderLead('work')+'"></label><label>Rendez-vous personnel (minutes avant)<input name="personal" type="number" min="0" max="1440" required value="'+reminderLead('personal')+'"></label><label>Alerte rouge avant la reprise (minutes)<input name="break" type="number" min="0" max="1440" required value="'+reminderLead('break')+'"></label></div><p class="muted">Le minuteur démarre à la fin de chaque tranche suivie d’une pause et reste visible jusqu’à la reprise.</p><div class="actions"><button class="primary">Enregistrer</button></div></form>');
+ modal(section==='reminders'?'Rappels':'Photo de profil','<section class="profile-section" id="profilePhotoPane"><img id="profilePreview" alt="" width="56" height="56"><label>Choisir une photo<input id="profilePhoto" type="file" accept="image/*"></label><p id="profilePhotoStatus" role="status" hidden></p></section><form id="reminderPrefs" class="profile-section" hidden><div class="as-rappel-fields">'+asReminderField('work','Début du travail')+asReminderField('personal','Rendez-vous personnel')+asReminderField('break','Alerte rouge avant la reprise')+'</div><section id="asRappelPicker" class="as-rappel-picker" hidden aria-label="Choisir la durée"><strong id="asRappelPickerTitle"></strong><div class="as-rappel-edit"><label>Heures<input id="asRappelHours" type="number" inputmode="numeric" min="0" max="24" step="1" value="0"></label><span>:</span><label>Minutes<input id="asRappelMinutes" type="number" inputmode="numeric" min="0" max="59" step="1" value="0"></label><span>:</span><label>Secondes<span class="as-rappel-seconds">00</span></label></div><div class="as-rappel-units"><button type="button" data-rappel-unit="h" aria-pressed="true">Heures</button><button type="button" data-rappel-unit="m" aria-pressed="false">Minutes</button></div><div id="asRappelDial" class="as-rappel-dial" aria-label="Cadran de durée"></div><p id="asRappelError" role="alert"></p><div class="as-rappel-picker-actions"><button type="button" id="asRappelPickerCancel">Annuler</button><button type="button" id="asRappelPickerOk">Valider</button></div></section><p class="muted">Le minuteur démarre à la fin de chaque tranche suivie d’une pause et reste visible jusqu’à la reprise.</p><div class="actions as-rappel-actions"><button type="button" id="asRappelCancel">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form>');
  var preview=$('profilePreview'),status=$('profilePhotoStatus');preview.src=localStorage.getItem('planning-photo-'+owner)||'icon-64.png';
- var reminders=section==='reminders';document.querySelector('.dialog').classList.toggle('as-reminder-light',reminders);
+ var reminders=section==='reminders';document.querySelector('.dialog').classList.toggle('as-reminder-light',reminders);$('overlay').classList.toggle('as-reminder-backdrop',reminders);
  $('profilePhotoPane').hidden=reminders;
- $('reminderPrefs').hidden=!reminders;
+ $('reminderPrefs').hidden=!reminders;var commitReminder=asBindReminderPicker($('reminderPrefs'));
  
  $('profilePhoto').onchange=async function(){
   var file=this.files[0];if(!file)return;
@@ -3401,7 +3451,7 @@ function openProfile(section){
   }catch(e){status.textContent='Impossible d’enregistrer cette photo.'}
   status.hidden=false;
  };
- $('reminderPrefs').onsubmit=function(e){e.preventDefault();var values=new FormData(this);['work','personal','break'].forEach(function(kind){localStorage.setItem('tl-reminder:'+owner+':'+kind,values.get(kind))});close();updateShiftCountdown();updateBreakCountdown();updatePersonalReminder();synchronizeTimerPanel()};
+ $('reminderPrefs').onsubmit=function(e){e.preventDefault();if(!commitReminder())return;var values=new FormData(this);['work','personal','break'].forEach(function(kind){localStorage.setItem('tl-reminder:'+owner+':'+kind,values.get(kind))});close();updateShiftCountdown();updateBreakCountdown();updatePersonalReminder();synchronizeTimerPanel()};
 }
 $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
@@ -4752,5 +4802,44 @@ html[data-mode][data-mode]:is([data-mode="swiss"],[data-mode="colombian"],[data-
 html[data-mode][data-mode]:is([data-mode="swiss"],[data-mode="colombian"],[data-mode="ecuadorian"],[data-mode="kosovo"],[data-mode="dominican"]):not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){border:1px solid var(--unified-line)!important;background:var(--unified-date)!important}
 html[data-mode="colombian"][data-mode]:not(.as-mail-mode) #planningMain #swipeArea #calendar .day:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone),html[data-mode="colombian"][data-mode]:not(.as-mail-mode) #planningMain #swipeArea #calendar .day.selected:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone),html[data-mode="colombian"][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:#FFF4D6!important;background-image:none!important}
 html[data-mode="ecuadorian"][data-mode]:not(.as-mail-mode) #planningMain #swipeArea #calendar .day:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone),html[data-mode="ecuadorian"][data-mode]:not(.as-mail-mode) #planningMain #swipeArea #calendar .day.selected:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone),html[data-mode="ecuadorian"][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title:not(.sat-tone):not(.sun-tone):not(.holiday-tone):not(.school-tone){background:#E7F0FC!important;background-image:none!important}
+</style>
+<style id="as-reminders-v35">
+html #overlay.as-reminder-backdrop{background:rgba(32,45,61,.32)!important;backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important}
+html[data-mode] #overlay .dialog.as-reminder-light{width:min(540px,calc(100vw - 24px))!important;max-width:540px!important;max-height:92vh!important;max-height:92dvh!important;background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:14px!important;box-shadow:0 14px 40px #20395030!important;overflow:auto!important}
+html[data-mode] #overlay .as-reminder-light .dialoghead{background:var(--unified-date,#E8EEF6)!important;color:var(--unified-ink,#203950)!important;border-bottom:1px solid var(--unified-line,#D9E1E8)!important;padding:14px 18px!important;min-height:52px!important;box-shadow:none!important}
+html[data-mode] #overlay .as-reminder-light #dialogTitle,html[data-mode] #overlay .as-reminder-light label{color:var(--unified-ink,#203950)!important}
+html[data-mode] #overlay .as-reminder-light #closeButton{background:transparent!important;color:var(--unified-ink,#203950)!important;border:0!important;box-shadow:none!important;width:36px!important;min-width:36px!important;height:36px!important;font-size:18px!important}
+html[data-mode] #overlay .as-reminder-light #dialogBody{background:var(--unified-panel,#fff)!important;padding:16px 18px!important;color:var(--unified-ink,#203950)!important}
+html[data-mode] #overlay .as-reminder-light #reminderPrefs{background:transparent!important;padding:0!important;border:0!important;border-radius:0!important}
+.as-rappel-fields{display:grid;gap:14px}
+html #overlay .as-reminder-light .as-rappel-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,170px);align-items:center;gap:12px;padding-bottom:11px;border-bottom:1px solid var(--unified-line,#D9E1E8)}
+.as-rappel-field label{font-size:14px!important;font-weight:650!important;line-height:1.3}
+html #overlay .as-reminder-light .as-rappel-duration{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--unified-day,#EDF1F5)!important;border:1px solid var(--unified-line,#D9E1E8)!important;color:var(--unified-ink,#203950)!important;box-shadow:none!important;border-radius:7px!important;min-height:48px!important;width:100%;padding:9px 11px!important;font-weight:650!important;font-size:19px!important;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.as-rappel-duration svg{width:24px;height:24px;flex:none;color:var(--unified-accent,#35577F)}
+html #overlay .as-reminder-light .as-rappel-duration[aria-expanded=true]{outline:2px solid var(--unified-accent,#35577F);outline-offset:-2px}
+html #overlay .as-reminder-light .muted{font-size:12px!important;color:var(--unified-muted,#52677C)!important;line-height:1.45;margin:14px 0}
+html #overlay .as-reminder-light .as-rappel-actions,html #overlay .as-reminder-light .as-rappel-picker-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important;margin-top:12px!important}
+html #overlay .as-reminder-light .as-rappel-actions button,html #overlay .as-reminder-light .as-rappel-picker-actions button{width:100%!important;min-width:0!important;min-height:43px!important;padding:9px 8px!important;border-radius:7px!important;border:1px solid var(--unified-line,#D9E1E8)!important;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;box-shadow:none!important;font-weight:650!important;font-size:14px!important}
+html #overlay .as-reminder-light .as-rappel-actions .primary,html #overlay .as-reminder-light #asRappelPickerOk{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
+html[data-mode="dark"] #overlay .as-reminder-light .as-rappel-actions .primary,html[data-mode="dark"] #overlay .as-reminder-light #asRappelPickerOk{color:#172B45!important}
+html #overlay .as-reminder-light .as-rappel-picker{margin-top:12px;padding:14px;background:var(--unified-day,#EDF1F5)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:8px!important;text-align:center}
+.as-rappel-picker[hidden]{display:none!important}
+.as-rappel-picker>strong{display:block;font-size:14px;font-weight:650;margin-bottom:10px}
+.as-rappel-edit{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:end;max-width:280px;margin:0 auto}
+.as-rappel-edit>span{padding-bottom:11px;font-weight:700}
+.as-rappel-edit label{display:grid;gap:4px;font-size:11px!important;text-align:center}
+html #overlay .as-reminder-light .as-rappel-edit input,html #overlay .as-reminder-light .as-rappel-seconds{display:grid;place-items:center;width:100%;min-width:0;height:38px!important;box-sizing:border-box;background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:6px!important;text-align:center;padding:5px!important;font-size:18px!important;font-variant-numeric:tabular-nums;margin:0!important}
+.as-rappel-units{display:flex;justify-content:center;gap:5px;margin:12px 0 8px}
+html #overlay .as-reminder-light .as-rappel-units button{padding:6px 15px!important;min-height:30px!important;border-radius:6px!important;border:1px solid var(--unified-line,#D9E1E8)!important;background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;box-shadow:none!important}
+html #overlay .as-reminder-light .as-rappel-units button[aria-pressed=true]{background:var(--unified-date,#DCE7F2)!important;outline:1px solid var(--unified-accent,#35577F)}
+.as-rappel-dial{width:min(236px,100%);aspect-ratio:1;position:relative;border-radius:50%;background:var(--unified-panel,#fff);border:1px solid var(--unified-line,#D9E1E8);margin:0 auto;box-sizing:border-box}
+html #overlay .as-reminder-light .as-rappel-tick{position:absolute;transform:translate(-50%,-50%);border:0!important;border-radius:50%!important;display:grid;place-items:center;width:28px!important;height:28px!important;min-width:0!important;min-height:0!important;padding:0!important;color:var(--unified-ink,#203950)!important;background:transparent!important;box-shadow:none!important;font-size:12px!important;line-height:1}
+html #overlay .as-reminder-light .as-rappel-tick.inner{font-size:10px!important;width:23px!important;height:23px!important}
+html #overlay .as-reminder-light .as-rappel-tick[aria-pressed=true]{background:var(--unified-accent,#35577F)!important;color:#fff!important}
+html[data-mode="dark"] #overlay .as-reminder-light .as-rappel-tick[aria-pressed=true]{color:#172B45!important}
+.as-rappel-clock-center{position:absolute;left:50%;top:50%;width:6px;height:6px;transform:translate(-50%,-50%);border-radius:50%;background:var(--unified-accent,#35577F)}
+#asRappelError{font-size:12px;color:#B42332;min-height:0;margin:7px 0 0}
+html[data-mode="dark"] #asRappelError{color:#FFB9B9}
+@media(max-width:480px){html[data-mode] #overlay .as-reminder-light #dialogBody{padding:12px!important}.as-rappel-fields{gap:10px}html #overlay .as-reminder-light .as-rappel-field{grid-template-columns:minmax(0,1fr) 132px;gap:8px;padding-bottom:9px}.as-rappel-field label{font-size:13px!important}html #overlay .as-reminder-light .as-rappel-duration{font-size:17px!important;min-height:44px!important;padding:7px!important}.as-rappel-duration svg{width:21px;height:21px}.as-rappel-picker{padding:10px!important}}
 </style>
 </body></html>
