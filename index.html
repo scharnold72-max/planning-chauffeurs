@@ -5446,5 +5446,10 @@ html[data-mode][data-mode] #overlay .as-ledger-footer{display:grid!important;gri
 html[data-mode][data-mode] #overlay .as-ledger-footer button{grid-column:auto!important;width:100%!important;min-width:0!important;padding:8px 3px!important;white-space:nowrap;font-size:clamp(11px,3vw,14px)!important}
 </style>
 <style id="as-sick-planned-style">.as-sick-planned{padding:10px;border-radius:8px;background:#fbe9ed;color:#a13e50;font-weight:700;margin:0 0 10px}html[data-mode="dark"] .as-sick-planned{background:#4c303d;color:#ffb7c4}</style>
-<style id="as-agenda-sick-planned">#planningMain #agenda .as-agenda-planned{display:block;font-size:12px;line-height:1.4;margin-top:4px;color:var(--unified-muted,#52677c)}#planningMain #agenda .as-agenda-planned strong{color:var(--unified-ink,#203950);font-weight:700}</style>
+<style id="as-agenda-sick-planned">
+#planningMain #agenda .service-text:has(.as-agenda-planned) .as-enterprise-service{display:inline;font-size:12px;line-height:1.4}
+#planningMain #agenda .as-agenda-planned{display:inline;font-size:12px;line-height:1.4;color:var(--unified-muted,#52677c)}
+#planningMain #agenda .as-agenda-planned::before{content:" | ";white-space:pre}
+#planningMain #agenda .as-agenda-planned strong{color:var(--unified-ink,#203950);font-weight:700}
+</style>
 </body></html>
