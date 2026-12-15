@@ -1371,6 +1371,10 @@ function extendAgendaOnScroll(){
  }
 }
 
+function asSpecialToneStyle(tone){
+ var colors={"sat-tone":["#C4E2CB","#24543A","#A6CEB1"],"sun-tone":["#EDCDD3","#783747","#D9B0BA"],"holiday-tone":["#F4E6B0","#6B5318","#DCCB8D"],"school-tone":["#CED5DF","#384B63","#B5BFCE"]}[tone.cls];
+ return colors?' style="background:'+colors[0]+'!important;color:'+colors[1]+'!important;border-color:'+colors[2]+'!important;opacity:1!important"':'';
+}
 function renderCalendarGrid(){
  var ds=dates();
  $('period').textContent=current.toLocaleDateString('fr-CH',{month:'long',year:'numeric'});
@@ -1384,7 +1388,7 @@ function renderCalendarGrid(){
   var other=view==='month'&&(d.getMonth()!==current.getMonth()||d.getFullYear()!==current.getFullYear()),tone=dayTone(k),titleParts=[];
   var eventLabel=dayEventLabel(tone,d);if(eventLabel)titleParts.push(eventLabel);
   var tip=titleParts.length?' title="'+esc(titleParts.join(' · '))+'"':'';
-  return '<div class="day '+tone.cls+' '+(other?'other ':'')+(k===key(new Date())?'today ':'')+(k===selected?'selected':'')+'" data-date="'+k+'"'+tip+'><div class="daynum">'+d.getDate()+'</div><div class="dots">'+dots+'</div></div>';
+  return '<div class="day '+tone.cls+' '+(other?'other ':'')+(k===key(new Date())?'today ':'')+(k===selected?'selected':'')+'" data-date="'+k+'"'+asSpecialToneStyle(tone)+tip+'><div class="daynum">'+d.getDate()+'</div><div class="dots">'+dots+'</div></div>';
  }).join('');
  $('calendar').querySelectorAll('[data-date]').forEach(function(el){el.onclick=function(){selected=el.dataset.date;var d=fromKey(selected);if(view==='month'&&(d.getMonth()!==current.getMonth()||d.getFullYear()!==current.getFullYear()))current=d;if(view==='day'||view==='week')current=d;render();bringSelectedDayIntoView()}});
 }
@@ -1405,10 +1409,10 @@ function render(){
   days=ds.filter(function(d){return key(d)>=selected});
  }
  $('agenda').innerHTML=days.map(function(d){
-  var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"><span class="day-title-copy">'+esc(fmt(d))+'</span></div><div class="muted" style="padding:10px 12px">Aucun horaire enregistré pour cette journée.</div></div>';
+  var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-copy">'+esc(fmt(d))+'</span></div><div class="muted" style="padding:10px 12px">Aucun horaire enregistré pour cette journée.</div></div>';
   var infos=[];var eventLabel=dayEventLabel(tone,d);if(eventLabel)infos.push(eventLabel);
   var subtitle=infos.length?'<div class="muted" style="margin-top:4px">'+esc(infos.join(' · '))+'</div>':'';
-  return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>'+
+  return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>'+
       ps.map(function(x){return '<div class="personal-entry" data-personal="'+esc(x.id)+'"><strong>Personnel · '+esc(x.title)+'</strong><div>'+esc(x.start)+' – '+esc(x.end)+'</div></div>'}).join('')+
       cs.map(function(x){return '<div class="choix-entry" style="--choix-color:'+COLORS[x.driver]+'" data-choix="'+esc(x.id)+'"><strong>⏰ '+choixLabel(x)+'</strong><span>'+esc(european(x.date))+' à '+esc(choixTime(x.time).replace(':','h'))+'</span></div>'}).join('')+
       rs.map(function(r){var code=absenceCode(r);return '<div class="service" data-id="'+esc(r.id)+'"><span class="stripe" style="--c:'+COLORS[r.driver]+'"></span><span class="service-text">'+'<strong class="as-enterprise-driver">'+esc(r.driver)+'</strong><span class="as-enterprise-service">'+esc(code?(code+' · '+absenceInfo(code).label):summary(r))+'</span>'+'</span><span>›</span></div>'}).join('')+
@@ -3175,7 +3179,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=30').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=31').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
