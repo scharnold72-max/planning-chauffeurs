@@ -906,19 +906,27 @@ html #planningHeader #settingsMenu .as-settings-chevron{transform:rotate(-90deg)
 html #planningHeader #settingsMenu [aria-expanded="true"] .as-settings-chevron{transform:rotate(90deg)!important}
 }
 </style><style id="as-agent-picker-style">#asPlanPdfRoot .as-import-agent{display:block;font-weight:700;color:#193650;margin:12px 0 6px}#asPlanAgent{display:none!important}#asAgentPicker{margin-bottom:12px}#asAgentToggle,#asAgentList button{display:block;width:100%;text-align:left;color:#193650!important;background:#fff!important;border:1px solid #cbdced;border-radius:12px;padding:12px 15px;font:inherit;box-shadow:0 3px 10px #19365012}#asAgentList:not([hidden]){display:grid;gap:5px;background:#fff;border:1px solid #cbdced;border-radius:14px;padding:7px;margin-top:6px;max-height:220px;overflow:auto;box-shadow:0 8px 22px #19365022}#asAgentList button{box-shadow:none;border:0;border-radius:8px}#asAgentList button:hover,#asAgentList button:focus-visible{background:#e8f1fb!important}#asAgentList[hidden]{display:none!important}</style><style id="as-modern-month-picker">
-#planningMain #navDatePicker{box-sizing:border-box;width:min(360px,calc(100vw - 24px))!important;padding:16px!important;border-radius:20px!important;background:var(--country-panel,#fff)!important;color:var(--country-ink,#172b45)!important;border:1px solid var(--country-line,#d2dbe8)!important;box-shadow:0 16px 45px #0003!important}
+#planningMain #navDatePicker{box-sizing:border-box;width:min(282px,calc(100vw - 24px))!important;padding:9px!important;border-radius:13px!important;background:var(--country-panel,#fff)!important;color:var(--country-ink,#172b45)!important;border:1px solid var(--country-line,#d2dbe8)!important;box-shadow:0 16px 45px #0003!important}
 html[data-theme="dark"] #planningMain #navDatePicker{background:#1b293e!important;color:#edf4ff!important;border-color:#445875!important}
-#navDatePicker .as-month-title,#navDatePicker .as-month-year{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-#navDatePicker .as-month-year strong{font-size:24px;font-variant-numeric:tabular-nums}
-#planningMain #navDatePicker button{box-sizing:border-box;width:auto!important;min-width:0!important;height:auto!important;min-height:42px!important;padding:8px 4px!important;border-radius:11px!important;font-size:13px!important;line-height:1.2!important;background:var(--country-card,#f0f4f9)!important;color:inherit!important;border:1px solid var(--country-line,#d9e1ec)!important;box-shadow:none!important;white-space:normal!important}
+#navDatePicker .as-month-title,#navDatePicker .as-month-year{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
+#navDatePicker .as-month-year strong{font-size:19px;font-variant-numeric:tabular-nums}
+#planningMain #navDatePicker button{box-sizing:border-box;width:auto!important;min-width:0!important;height:auto!important;min-height:30px!important;padding:3px 2px!important;border-radius:7px!important;font-size:12px!important;line-height:1.2!important;background:var(--country-card,#f0f4f9)!important;color:inherit!important;border:1px solid var(--country-line,#d9e1ec)!important;box-shadow:none!important;white-space:normal!important}
 html[data-theme="dark"] #planningMain #navDatePicker button{background:#263751!important;border-color:#445875!important}
-#planningMain #navDatePicker .as-month-year button,#planningMain #navMonthClose{width:42px!important;font-size:23px!important}
-#navDatePicker .as-month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#planningMain #navDatePicker .as-month-year button,#planningMain #navMonthClose{width:30px!important;font-size:18px!important}
+#navDatePicker .as-month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #planningMain #navDatePicker button[aria-pressed="true"],#planningMain #navDatePicker #navConfirmMonth{background:var(--country-accent,#2563b9)!important;color:#fff!important;border-color:transparent!important;font-weight:700}
-#planningMain #navDatePicker #navMonthNow{width:100%!important;margin:12px 0;background:transparent!important;border-color:transparent!important}
-#navDatePicker .as-month-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--country-line,#d9e1ec);padding-top:12px}
+#planningMain #navDatePicker #navMonthNow{width:100%!important;margin:4px 0;background:transparent!important;border-color:transparent!important}
+#navDatePicker .as-month-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid var(--country-line,#d9e1ec);padding-top:5px}
 #navDatePicker button:disabled{opacity:.35;cursor:default}
 #navDatePicker button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+#planningMain #navDatePicker .as-month-title strong{font-size:13px!important;line-height:1.2!important}
+#planningMain #navDatePicker .as-month-grid button{height:30px!important;margin:0!important;max-width:none!important}
+#planningMain #navDatePicker #navMonthClose{width:26px!important;min-height:26px!important;height:26px!important}
+#planningMain #navDatePicker #navMonthNow{min-height:25px!important;height:25px!important}
+html body #planningMain .calendar-nav #navDatePicker .as-month-grid button[aria-pressed="true"],html body #planningMain .calendar-nav #navDatePicker #navConfirmMonth{color:#fff!important;-webkit-text-fill-color:#fff!important;background:var(--country-accent,#3659a6)!important}
+#planningMain .calendar-nav #navDatePicker{top:calc(100% + 4px)!important;max-height:calc(100dvh - 20px);overflow-y:auto}
+@media(max-width:480px){#planningMain #navDatePicker{width:min(282px,calc(100vw - 20px))!important}}
 </style>
 </head><body>
 <script>window.asWelcomeStartedAt=performance.now();document.body.classList.add('as-session-resuming')</script>
