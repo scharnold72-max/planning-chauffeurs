@@ -1485,8 +1485,8 @@ function bringSelectedDayIntoView(){
   window.scrollTo(0,Math.max(0,Math.round(targetTop-occupied-12)));
  });
 }
-function modal(title,html){$('overlay').classList.remove('as-detail-backdrop','as-reminder-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog','as-reminder-light');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
-function close(){if(document.querySelector('#asPlanPdfRoot[data-busy="true"],#asChoiceRoot[data-busy="true"]'))return;if(!asCheckNote(function(){close()}))return;document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop','as-reminder-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','as-reminder-light')}
+function modal(title,html){$('overlay').classList.remove('as-detail-backdrop','as-reminder-backdrop','as-favorites-backdrop');document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();document.querySelector('.dialoghead > .profile-links')?.remove();document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','add-choice-dialog','as-reminder-light','as-favorites-dialog');$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').classList.remove('hidden')}
+function close(){if(document.querySelector('#asPlanPdfRoot[data-busy="true"],#asChoiceRoot[data-busy="true"]'))return;if(!asCheckNote(function(){close()}))return;document.querySelector('.agent-card-photo')?.remove();document.querySelector('.as-fav-header-actions')?.remove();$('overlay').classList.remove('as-detail-backdrop','as-reminder-backdrop','as-favorites-backdrop');$('overlay').classList.add('hidden');document.querySelector('.dialog').classList.remove('att-dialog','service-detail-dialog','as-reminder-light','as-favorites-dialog')}
 function asCheckNote(next){var field=$('noteText'),btn=$('saveNoteButton');if($('overlay').classList.contains('hidden')||!field||!btn||field.value===field.defaultValue)return true;if(btn.disabled||$('asNoteConfirm'))return false;var panel=document.createElement('div');panel.id='asNoteConfirm';panel.setAttribute('role','alertdialog');panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0008;padding:20px';panel.innerHTML='<div style="background:var(--panel,#fff);color:#172b45;border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 8px 30px #0005"><h3 style="margin:0 0 12px">Note non enregistrée</h3><p>Souhaitez-vous enregistrer votre note avant de quitter ?</p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" id="asNoteDiscard">Annuler</button><button type="button" class="primary" id="asNoteSave">Enregistrer</button></div></div>';document.body.appendChild(panel);$('asNoteDiscard').onclick=function(){field.value=field.defaultValue;panel.remove();next()};$('asNoteSave').onclick=async function(){panel.remove();if(await btn.onclick.call(btn))next()};return false}
 function box(label,val){return '<div class="detailbox"><small>'+esc(label)+'</small><strong>'+esc(val||'—')+'</strong></div>'}
 var agentPhotoSession=null,agentPhotoPromise=null;
@@ -1621,7 +1621,8 @@ function asFavoriteJob(r){
 }
 function asOpenFavorites(){
  if(!sessionToken)return;
- modal('Mes journées favorites','<p class="muted">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. 30 favoris maximum. Les J’aime non protégés expirent après 6 mois.</p><div id="asFavEntries" class="as-fav-list"></div><div class="service-actions"><button type="button" id="asFavPrintButton">⬇ Créer PDF de favoris</button></div>');
+ modal('Mes journées favorites','<p class="muted as-fav-intro">Touchez un numéro JT pour consulter la journée complète. Le PDF contient tous les détails. 30 favoris maximum. Les J’aime non protégés expirent après 6 mois.</p><div id="asFavEntries" class="as-fav-list"></div><div class="as-fav-footer"><button type="button" id="asFavClose">Fermer</button><button type="button" id="asFavPrintButton">⬇ Créer PDF de favoris</button></div>');
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');$('asFavClose').onclick=close;
  
  var fav=asFavRead(),items=records.filter(r=>fav.includes(asFavIdentity(r))).sort((a,b)=>a.date.localeCompare(b.date));
  var list=$('asFavEntries');
@@ -1629,7 +1630,7 @@ function asOpenFavorites(){
   '<div class="as-fav-item as-fav-one-line"><button type="button" class="as-fav-jt" data-as-fav-view="'+i+'" title="Ouvrir la journée">'+esc(asFavoriteJob(r))+'</button>'+
   '<div class="as-fav-actions"><button type="button" data-as-fav-lock="'+i+'" aria-label="Protéger la journée">'+(asIsProtected(r)?'🔒':'🔓')+'</button><button type="button" data-as-fav-pdf="'+i+'" aria-label="Télécharger PDF de la journée">⬇ PDF</button>'+
   '<button type="button" data-as-fav-remove="'+i+'" aria-label="Retirer des favoris">✕</button></div></div>'
- ).join(''):'<p>Aucune journée favorite parmi les journées chargées.</p>';
+ ).join(''):'<div class="as-fav-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9Z"/></svg><strong>Aucune journée favorite</strong><span>Parmi les journées chargées.</span></div>';
  list.querySelectorAll('[data-as-fav-view]').forEach(el=>el.onclick=()=>detail(items[Number(el.dataset.asFavView)].id));
  list.querySelectorAll('[data-as-fav-lock]').forEach(el=>el.onclick=()=>{try{asToggleProtected(items[Number(el.dataset.asFavLock)]);asOpenFavorites()}catch(e){alert(e.message)}});
  list.querySelectorAll('[data-as-fav-pdf]').forEach(el=>el.onclick=()=>asDownloadFavoritesPdf([items[Number(el.dataset.asFavPdf)]]));
@@ -3179,7 +3180,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=35').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=36').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -4841,5 +4842,32 @@ html[data-mode="dark"] #overlay .as-reminder-light .as-rappel-tick[aria-pressed=
 #asRappelError{font-size:12px;color:#B42332;min-height:0;margin:7px 0 0}
 html[data-mode="dark"] #asRappelError{color:#FFB9B9}
 @media(max-width:480px){html[data-mode] #overlay .as-reminder-light #dialogBody{padding:12px!important}.as-rappel-fields{gap:10px}html #overlay .as-reminder-light .as-rappel-field{grid-template-columns:minmax(0,1fr) 132px;gap:8px;padding-bottom:9px}.as-rappel-field label{font-size:13px!important}html #overlay .as-reminder-light .as-rappel-duration{font-size:17px!important;min-height:44px!important;padding:7px!important}.as-rappel-duration svg{width:21px;height:21px}.as-rappel-picker{padding:10px!important}}
+</style>
+<style id="as-favorites-dialog-v36">
+/* Même architecture et palette active que Rappels, sans modifier les favoris. */
+html #overlay.as-favorites-backdrop{background:rgba(32,45,61,.32)!important;backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important}
+html[data-mode] #overlay .dialog.as-favorites-dialog{width:min(540px,calc(100vw - 24px))!important;max-width:540px!important;max-height:92vh!important;max-height:92dvh!important;background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:14px!important;box-shadow:0 14px 40px #20395030!important;overflow:auto!important}
+html[data-mode] #overlay .as-favorites-dialog .dialoghead{background:var(--unified-date,#E8EEF6)!important;color:var(--unified-ink,#203950)!important;border-bottom:1px solid var(--unified-line,#D9E1E8)!important;padding:14px 18px!important;min-height:52px!important;box-shadow:none!important}
+html[data-mode] #overlay .as-favorites-dialog #dialogTitle{color:var(--unified-ink,#203950)!important}
+html[data-mode] #overlay .as-favorites-dialog #closeButton{background:transparent!important;color:var(--unified-ink,#203950)!important;border:0!important;box-shadow:none!important;width:36px!important;min-width:36px!important;height:36px!important;font-size:18px!important}
+html[data-mode] #overlay .as-favorites-dialog #dialogBody{background:var(--unified-panel,#fff)!important;padding:16px 18px!important;color:var(--unified-ink,#203950)!important}
+html #overlay .as-favorites-dialog .as-fav-intro{font-size:12px!important;color:var(--unified-muted,#52677C)!important;line-height:1.5;margin:0 0 14px}
+html #overlay .as-favorites-dialog #asFavEntries{display:grid;gap:9px;margin:0 0 16px}
+html #overlay .as-favorites-dialog .as-fav-empty{display:grid;justify-items:center;gap:7px;text-align:center;padding:22px 12px;background:var(--unified-day,#EDF1F5);border:1px solid var(--unified-line,#D9E1E8);border-radius:8px;color:var(--unified-ink,#203950)}
+.as-fav-empty svg{width:30px;height:30px;color:var(--unified-accent,#35577F);margin-bottom:3px}
+.as-fav-empty strong{font-size:14px;font-weight:650}
+.as-fav-empty span{font-size:12px;color:var(--unified-muted,#52677C)}
+html #overlay .as-favorites-dialog #asFavEntries .as-fav-item{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:6px;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:7px!important;box-shadow:none!important;padding:8px!important}
+html #overlay .as-favorites-dialog #asFavEntries .as-fav-jt{color:var(--unified-ink,#203950)!important;background:transparent!important;border:0!important;box-shadow:none!important;font-weight:700!important;font-size:17px!important;min-width:0;overflow-wrap:anywhere;white-space:normal}
+html #overlay .as-favorites-dialog #asFavEntries .as-fav-actions{display:flex;flex-direction:row;align-items:center;gap:5px;flex-shrink:0;width:auto}
+html #overlay .as-favorites-dialog #asFavEntries .as-fav-actions button{background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:6px!important;box-shadow:none!important;min-height:34px!important;padding:6px 8px!important;font-size:12px!important}
+html #overlay .as-favorites-dialog #asFavEntries [data-as-fav-remove]{color:#B42332!important}
+html[data-mode="dark"] #overlay .as-favorites-dialog #asFavEntries [data-as-fav-remove]{color:#FFB9B9!important}
+html #overlay .as-favorites-dialog .as-fav-footer{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+html #overlay .as-favorites-dialog .as-fav-footer button{width:100%!important;min-width:0!important;min-height:43px!important;padding:9px 8px!important;border-radius:7px!important;border:1px solid var(--unified-line,#D9E1E8)!important;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;box-shadow:none!important;font-weight:650!important;font-size:14px!important;white-space:normal}
+html #overlay .as-favorites-dialog .as-fav-footer #asFavPrintButton{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
+html[data-mode="dark"] #overlay .as-favorites-dialog .as-fav-footer #asFavPrintButton{color:#172B45!important}
+html #overlay .as-favorites-dialog .as-fav-footer #asFavPrintButton:disabled{opacity:.48!important;cursor:not-allowed;filter:none!important}
+@media(max-width:480px){html[data-mode] #overlay .as-favorites-dialog #dialogBody{padding:12px!important}html #overlay .as-favorites-dialog .as-fav-footer button{font-size:12px!important}html #overlay .as-favorites-dialog #asFavEntries .as-fav-jt{font-size:15px!important}html #overlay .as-favorites-dialog #asFavEntries .as-fav-actions button{padding:6px!important}}
 </style>
 </body></html>
