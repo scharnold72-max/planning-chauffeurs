@@ -1013,6 +1013,19 @@ html[data-mode="dark"] .as-balance-tiles .as-balance-work strong{color:#8fe1b1}
 .as-balance-total{background:var(--unified-date,#DDE8F3);font-weight:700;border-bottom:0}
 html #overlay #asBalancePdf:disabled{opacity:.45!important}
 </style>
+<style id="as-bonus-preview">
+#asBonusResult{display:grid;gap:9px;color:var(--unified-ink,#203950);font-variant-numeric:tabular-nums}
+.as-bonus-period{text-align:center;font-size:12px;color:var(--unified-muted,#52677C)}
+.as-bonus-total,.as-bonus-tiles>div,.as-bonus-split>div{display:grid;gap:5px;padding:11px;border:1px solid var(--unified-line,#D9E1E8);border-radius:8px;background:var(--unified-day,#EDF1F5)}
+.as-bonus-total{text-align:center;background:var(--unified-date,#DDE8F3)}
+.as-bonus-total strong{font-size:28px}
+.as-bonus-total span,.as-bonus-total small,.as-bonus-tiles small,.as-bonus-split small{font-size:12px}
+.as-bonus-tiles,.as-bonus-split{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.as-bonus-tiles strong,.as-bonus-split strong{font-size:17px}
+.as-bonus-pending{margin:0;padding:8px;border-left:3px solid var(--unified-accent,#35577F);font-size:12px;line-height:1.4;background:var(--unified-day,#EDF1F5);border-radius:4px}
+.as-bonus-details{border:1px solid var(--unified-line,#D9E1E8);border-radius:8px;padding:8px;font-size:12px}
+.as-bonus-table{overflow:auto;max-height:220px}.as-bonus-table table{width:100%;border-collapse:collapse;white-space:nowrap}.as-bonus-table td,.as-bonus-table th{padding:5px;border-bottom:1px solid var(--unified-line,#D9E1E8);text-align:center}
+</style>
 </head><body>
 <script>window.asWelcomeStartedAt=performance.now();document.body.classList.add('as-session-resuming')</script>
 <section id="asWelcome" class="as-welcome" aria-live="polite" aria-label="Ouverture de Planning TL">
@@ -2021,14 +2034,15 @@ function printPage(title,subtitle,head,body,footer,notice,themed){
  w.document.open();w.document.write(markup);w.document.close();
 }
 function workday(r){return !(typeof absenceCode==='function'&&absenceCode(r))&&/\d/.test(String(r.job||''))}
-async function bonifications(){
+function bonifications(print){
  var year=Number(document.getElementById('asDocYear').value),mode=document.getElementById('asDocMode').value,status=document.getElementById('asDocStatus');
  var first=mode==='year'?1:Number(document.getElementById('asDocFrom').value),last=mode==='year'?12:mode==='month'?first:Number(document.getElementById('asDocTo').value);
+ var preview=$('asBonusResult'),pdf=$('asDocBonus');if(!preview||!pdf)return;preview.innerHTML='';status.textContent='';pdf.disabled=true;
  if(!Number.isInteger(year)||year<2020||year>2100||first<1||last>12||first>last){status.textContent='Sélectionnez une période valide.';return}
  var dates={from:iso(new Date(year,first-1,1)),to:iso(new Date(year,last,0))};
  if(typeof records==='undefined'||!Array.isArray(records)){status.textContent='Journées non chargées.';return}
  var todayKey=iso(new Date()),effectiveTo=dates.to<todayKey?dates.to:todayKey,isProvisional=dates.to>todayKey;
- var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=effectiveTo&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
+ var driver=personalDriver,rows=records.filter(r=>r.driver===driver&&r.date>=dates.from&&r.date<=dates.to&&workday(r)).sort((a,b)=>a.date.localeCompare(b.date));
  function duration(v){var m=String(v||'').trim().match(/^(\d+)\s*[hH:]\s*([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):null}
  function hours(n){return Math.floor(n/60)+'h'+String(n%60).padStart(2,'0')}
  function clock(v){var m=String(v||'').trim().match(/^(\d{1,2})[:hH]([0-5]\d)$/);return m&&+m[1]<48?+m[1]*60+ +m[2]:null}
@@ -2053,20 +2067,27 @@ async function bonifications(){
  }
  var totalNight=0,totalSunday=0,missingNight=0,missingSunday=0;
  var amount=0,countPaid=0,countMissing=0,totalWork=0,totalBonus=0,missingWork=0,missingBonus=0;
+ var accrued={chs:0,night:0,sunday:0,count:0},future={chs:0,night:0,sunday:0,count:0};
  var body=rows.map(r=>{
    var value=chf(r.pay),work=duration(r.work),bonus=duration(r.rr);
    var prime=night(r),sunday=(fromKey(r.date).getDay()===0||attHoliday(r.date))?(work===null?null:Math.ceil(work/30)*3.5):0;
+   var bucket=r.date>todayKey?future:accrued;bucket.count++;bucket.chs+=value===null?0:value;bucket.night+=prime===null?0:prime;bucket.sunday+=sunday===null?0:sunday;
    if(prime===null)missingNight++;else totalNight+=prime;
    if(sunday===null)missingSunday++;else totalSunday+=sunday;
    if(work===null)missingWork++;else totalWork+=work;
    if(bonus===null)missingBonus++;else totalBonus+=bonus;
    if(value===null)countMissing++;else {amount+=value;if(value!==0)countPaid++}
-   return '<tr><td>'+h(european(r.date))+'</td><td>'+h(r.job)+'</td><td>'+h(work===0||work===null?'':r.work)+'</td><td>'+h(bonus===0||bonus===null?'':r.rr)+'</td><td>'+h(value===null||value===0?'':r.pay)+'</td><td>'+(!prime?'':money(prime))+'</td><td>'+(!sunday?'':money(sunday))+'</td></tr>';
+   return '<tr><td>'+h(european(r.date))+(r.date>todayKey?' *':'')+'</td><td>'+h(r.job)+'</td><td>'+h(work===0||work===null?'':r.work)+'</td><td>'+h(bonus===0||bonus===null?'':r.rr)+'</td><td>'+h(value===null||value===0?'':r.pay)+'</td><td>'+(!prime?'':money(prime))+'</td><td>'+(!sunday?'':money(sunday))+'</td></tr>';
  }).join('');
  if(!rows.length)body='<tr><td colspan="7">Aucune journée de travail enregistrée pour cette période.</td></tr>';
  var title='AS Calendrier · PDF des bonifications · '+year+(isProvisional?' · PROVISOIRE':'');
- status.textContent=(isProvisional?'Provisoire au '+european(todayKey)+' · ':'')+rows.length+' journées · '+countPaid+' avec CHS non nul · '+money(amount)+(countMissing?' · '+countMissing+' CHS manquants':'');
- printPage(title,driver+' · Du '+european(dates.from)+' au '+european(dates.to)+' · Calcul arrêté au '+european(effectiveTo),['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)','Prime Tôt','Dimanche'],body,'<tr><td colspan="2">Total</td><td>'+hours(totalWork)+(missingWork?' *':'')+'</td><td>'+(totalBonus?hours(totalBonus)+(missingBonus?' *':''):'')+'</td><td>'+(!amount?'':money(amount)+(countMissing?' *':''))+'</td><td>'+(totalNight?money(totalNight)+(missingNight?' *':''):'')+'</td><td>'+(totalSunday?money(totalSunday)+(missingSunday?' *':''):'')+'</td></tr>',(isProvisional?'Période en cours : total provisoire calculé uniquement jusqu’au '+european(todayKey)+'. Les journées futures sont exclues. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+(missingWork||missingBonus?'* Durées incomplètes : '+missingWork+' temps de travail et '+missingBonus+' bonifications non interprétables. ':'')+(missingNight||missingSunday?'* Indemnités incomplètes : horaires ou durées manquants. ':'')+'Indemnités estimées selon les tranches enregistrées ; les interruptions non détaillées peuvent modifier le résultat.');
+ var next=fromKey(todayKey);next.setDate(next.getDate()+1);var pendingFrom=dates.from>iso(next)?dates.from:iso(next);
+ var pending=isProvisional?'Du '+european(pendingFrom)+' au '+european(dates.to)+' : prévisions à recalculer après réalisation des services.':'';
+ var total=totalNight+totalSunday;
+ function card(label,value){return '<div><small>'+h(label)+'</small><strong>'+h(money(value))+'</strong></div>'}
+ preview.innerHTML='<div class="as-bonus-period">'+h(european(dates.from))+' – '+h(european(dates.to))+'</div><div class="as-bonus-total"><small>Total estimé · nuit / dimanches et fériés</small><strong>'+h(money(total))+'</strong><span>'+rows.length+' journée(s) de travail enregistrée(s)</span></div><div class="as-bonus-tiles">'+card('Service de nuit',totalNight)+card('Dimanches et fériés',totalSunday)+card('CHS (CHF)',amount)+card('Temps de travail',0).replace(h(money(0)),h(hours(totalWork)))+'</div>'+(isProvisional?'<div class="as-bonus-split"><div><small>Jusqu’au '+h(european(todayKey))+'</small><strong>'+h(money(accrued.night+accrued.sunday))+'</strong></div><div><small>Prévisions restantes</small><strong>'+h(money(future.night+future.sunday))+'</strong></div></div><p class="as-bonus-pending">'+h(pending)+'</p>':'')+((missingNight||missingSunday||countMissing||missingWork)?'<p class="as-bonus-pending">Données incomplètes : certains montants ou horaires restent à vérifier.</p>':'')+'<details class="as-bonus-details"><summary>Détail des journées</summary><div class="as-bonus-table"><table><thead><tr><th>Date</th><th>JT</th><th>Travail</th><th>Bonif.</th><th>CHS</th><th>Nuit</th><th>Dim./fériés</th></tr></thead><tbody>'+body+'</tbody></table></div></details>';
+ pdf.disabled=false;if(print!==true)return;
+ printPage(title,driver+' · Du '+european(dates.from)+' au '+european(dates.to)+''+(isProvisional?' · Prévisions incluses':''),['Date','JT','Temps de travail','Bonif. (temps)','CHS (CHF)','Nuit','Dimanches / fériés'],body,'<tr><td colspan="2">Total</td><td>'+hours(totalWork)+(missingWork?' *':'')+'</td><td>'+(totalBonus?hours(totalBonus)+(missingBonus?' *':''):'')+'</td><td>'+(!amount?'':money(amount)+(countMissing?' *':''))+'</td><td>'+(totalNight?money(totalNight)+(missingNight?' *':''):'')+'</td><td>'+(totalSunday?money(totalSunday)+(missingSunday?' *':''):'')+'</td></tr>',(isProvisional?pending+' * Journées prévisionnelles. Montant estimé jusqu’à aujourd’hui : '+money(accrued.night+accrued.sunday)+' ; prévisions restantes : '+money(future.night+future.sunday)+'. ':'')+(countMissing?'Attention : '+countMissing+' montant(s) CHS absent(s) ou non interprétable(s). Le total peut être incomplet. ':'')+(missingWork||missingBonus?'* Durées incomplètes : '+missingWork+' temps de travail et '+missingBonus+' bonifications non interprétables. ':'')+(missingNight||missingSunday?'* Indemnités incomplètes : horaires ou durées manquants. ':'')+'Indemnités estimées selon les tranches enregistrées ; les interruptions non détaillées peuvent modifier le résultat.',true);
 }
 function dayBalance(print){
  var result=$('asBalanceResult'),pdf=$('asBalancePdf');if(!result||!pdf)return;result.innerHTML='';pdf.disabled=true;
@@ -2216,7 +2237,7 @@ function open(kind){
  modal(titles[kind]||'Mes rapports','<div class="as-doc-panel">'+
  '<div class="as-doc-option"><strong>⭐ PDF des favoris</strong><p>Vos journées J’aime et leurs détails, avec protection des favoris.</p><button type="button" id="asDocFavorites">Créer PDF de favoris</button></div>'+
  '<div class="as-doc-option"><strong>⏱ PDF des heures supplémentaires</strong><p>Calcul par mois civil : écarts par tranche, pauses comptabilisées et total mensuel.</p><div class="as-doc-line"><label>Mois<input type="month" id="asDocMonth" value="'+first.slice(0,7)+'"></label></div><button type="button" id="asDocHours">Créer PDF des heures supplémentaires</button><p class="as-doc-info">Les heures réelles enregistrées sur cet appareil seulement.</p></div>'+
- '<div class="as-doc-option" id="asBonusPanel"><div class="as-doc-line"><label>Année<input type="number" id="asDocYear" min="2020" max="2100" value="'+today.getFullYear()+'"></label><label>Période<select id="asDocMode"><option value="month">Un mois</option><option value="range">Plusieurs mois</option><option value="year">Année entière</option></select></label><label id="asDocFromLabel">Du mois<select id="asDocFrom">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label><label id="asDocToLabel" hidden>Au mois<select id="asDocTo">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label></div><div class="as-fav-footer"><button type="button" id="asBonusClose">Fermer</button><button type="button" id="asDocBonus">Créer PDF</button></div><p id="asDocStatus" class="as-doc-info" role="status"></p></div></div>');
+ '<div class="as-doc-option" id="asBonusPanel"><div class="as-doc-line"><label>Année<input type="number" id="asDocYear" min="2020" max="2100" value="'+today.getFullYear()+'"></label><label>Période<select id="asDocMode"><option value="month">Un mois</option><option value="range">Plusieurs mois</option><option value="year">Année entière</option></select></label><label id="asDocFromLabel">Du mois<select id="asDocFrom">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label><label id="asDocToLabel" hidden>Au mois<select id="asDocTo">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label></div><div id="asBonusResult" aria-live="polite"></div><p id="asDocStatus" class="as-doc-info" role="status"></p><div class="as-fav-footer"><button type="button" id="asBonusClose">Fermer</button><button type="button" id="asDocBonus">Créer PDF</button></div></div></div>');
  var balance=document.createElement('div');balance.className='as-doc-option';balance.id='asBalancePanel';balance.innerHTML='<div class="as-doc-line"><label>Chauffeur<select id="asBalanceDriver">'+(personalDriver==='Arnold'?PEOPLE:[personalDriver]).map(p=>'<option '+(p===personalDriver?'selected':'')+'>'+h(p)+'</option>').join('')+'</select></label><label>Période<select id="asBalanceMode"><option value="month">Mois</option><option value="year">Année</option><option value="custom">Personnalisée</option></select></label><label id="asBalanceMonthLabel">Mois<input id="asBalanceMonth" type="month" value="'+first.slice(0,7)+'"></label><label id="asBalanceYearLabel" hidden>Année<input id="asBalanceYear" type="number" min="1900" max="2100" value="'+today.getFullYear()+'"></label><label id="asBalanceFromLabel" hidden>Du<input id="asBalanceFrom" type="date" value="'+first+'"></label><label id="asBalanceToLabel" hidden>Au<input id="asBalanceTo" type="date" value="'+last+'"></label></div><div id="asBalanceResult" aria-live="polite"></div><div class="as-fav-footer"><button type="button" id="asBalanceClose">Fermer</button><button type="button" id="asBalancePdf">Créer PDF</button></div><p id="asBalanceStatus" class="as-doc-info" role="status"></p>';document.querySelector('.as-doc-panel').appendChild(balance);
  function balanceMode(){var m=$('asBalanceMode').value;$('asBalanceMonthLabel').hidden=m!=='month';$('asBalanceYearLabel').hidden=m!=='year';$('asBalanceFromLabel').hidden=$('asBalanceToLabel').hidden=m!=='custom'}
  $('asBalanceMode').onchange=function(){balanceMode();dayBalance(false)};['asBalanceDriver','asBalanceMonth','asBalanceYear','asBalanceFrom','asBalanceTo'].forEach(id=>$(id).onchange=()=>dayBalance(false));balanceMode();$('asBalancePdf').onclick=()=>dayBalance(true);$('asBalanceClose').onclick=close;if(kind==='balance')dayBalance(false);
@@ -2230,8 +2251,8 @@ function open(kind){
  };
  var mode=document.getElementById('asDocMode'),from=document.getElementById('asDocFrom'),to=document.getElementById('asDocTo');
  function updateRange(){document.getElementById('asDocFromLabel').hidden=mode.value==='year';document.getElementById('asDocToLabel').hidden=mode.value!=='range';if(+to.value<+from.value)to.value=from.value;Array.from(to.options).forEach(o=>o.disabled=+o.value<+from.value)}
- mode.onchange=from.onchange=updateRange;updateRange();
- document.getElementById('asDocBonus').onclick=bonifications;$('asBonusClose').onclick=close;if(kind==='bonus'||kind==='balance'){document.querySelector('.dialog').classList.add('as-favorites-dialog','as-bonus-dialog');$('overlay').classList.add('as-favorites-backdrop');}
+ mode.onchange=from.onchange=function(){updateRange();if(kind==='bonus')bonifications(false)};updateRange();$('asDocYear').onchange=$('asDocTo').onchange=function(){if(kind==='bonus')bonifications(false)};
+ document.getElementById('asDocBonus').onclick=()=>bonifications(true);if(kind==='bonus')bonifications(false);$('asBonusClose').onclick=close;if(kind==='bonus'||kind==='balance'){document.querySelector('.dialog').classList.add('as-favorites-dialog','as-bonus-dialog');$('overlay').classList.add('as-favorites-backdrop');}
  if(titles[kind]){
   var chosen={hours:'asDocHours',bonus:'asDocBonus',balance:'asBalancePdf'}[kind];
   document.querySelectorAll('.as-doc-panel .as-doc-option').forEach(function(section){section.hidden=!section.querySelector('#'+chosen);if(!section.hidden){section.style.borderTop='0';section.style.paddingTop='0';}});
