@@ -940,6 +940,19 @@ html[data-mode="dark"] #overlay #asBonusPanel #asDocBonus{color:#172B45!importan
 #asBonusPanel .as-doc-info:empty{display:none}
 #asBonusPanel .as-fav-footer{margin-top:0!important}
 @media(max-width:450px){#asBonusPanel .as-doc-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+html #overlay .as-bonus-dialog{max-width:560px!important;width:min(560px,calc(100vw - 24px))!important}
+#asBalancePanel:not([hidden]){display:grid!important;gap:14px}
+#asBalancePanel .as-doc-line{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0!important}
+#asBalancePanel label{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:650;color:var(--unified-muted,#52677C)}
+#asBalancePanel label[hidden],#asBalancePanel[hidden]{display:none!important}
+html #overlay #asBalancePanel input,html #overlay #asBalancePanel select{width:100%!important;min-width:0!important;min-height:42px!important;padding:8px!important;border-radius:8px!important;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;box-shadow:none!important;font-size:14px!important}
+html #overlay #asBalancePanel #asBalancePdf{background:var(--unified-accent,#35577F)!important;border-color:var(--unified-accent,#35577F)!important;color:#fff!important}
+html[data-mode="dark"] #overlay #asBalancePanel #asBalancePdf{color:#172B45!important}
+#asBalancePanel .as-doc-info:empty{display:none}
+#asBalancePanel .as-fav-footer{margin-top:0!important}
+@media(max-width:450px){#asBalancePanel .as-doc-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head><body>
 <script>window.asWelcomeStartedAt=performance.now();document.body.classList.add('as-session-resuming')</script>
@@ -2134,9 +2147,9 @@ function open(kind){
  '<div class="as-doc-option"><strong>⭐ PDF des favoris</strong><p>Vos journées J’aime et leurs détails, avec protection des favoris.</p><button type="button" id="asDocFavorites">Créer PDF de favoris</button></div>'+
  '<div class="as-doc-option"><strong>⏱ PDF des heures supplémentaires</strong><p>Calcul par mois civil : écarts par tranche, pauses comptabilisées et total mensuel.</p><div class="as-doc-line"><label>Mois<input type="month" id="asDocMonth" value="'+first.slice(0,7)+'"></label></div><button type="button" id="asDocHours">Créer PDF des heures supplémentaires</button><p class="as-doc-info">Les heures réelles enregistrées sur cet appareil seulement.</p></div>'+
  '<div class="as-doc-option" id="asBonusPanel"><div class="as-doc-line"><label>Année<input type="number" id="asDocYear" min="2020" max="2100" value="'+today.getFullYear()+'"></label><label>Période<select id="asDocMode"><option value="month">Un mois</option><option value="range">Plusieurs mois</option><option value="year">Année entière</option></select></label><label id="asDocFromLabel">Du mois<select id="asDocFrom">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label><label id="asDocToLabel" hidden>Au mois<select id="asDocTo">'+Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'" '+(i===today.getMonth()?'selected':'')+'>'+new Date(2026,i,1).toLocaleDateString('fr-CH',{month:'long'})+'</option>').join('')+'</select></label></div><div class="as-fav-footer"><button type="button" id="asBonusClose">Fermer</button><button type="button" id="asDocBonus">Créer PDF</button></div><p id="asDocStatus" class="as-doc-info" role="status"></p></div></div>');
- var balance=document.createElement('div');balance.className='as-doc-option';balance.innerHTML='<strong>📊 Bilan des journées</strong><div class="as-doc-line"><label>Chauffeur<select id="asBalanceDriver">'+(personalDriver==='Arnold'?PEOPLE:[personalDriver]).map(p=>'<option '+(p===personalDriver?'selected':'')+'>'+h(p)+'</option>').join('')+'</select></label><label>Période<select id="asBalanceMode"><option value="month">Mois</option><option value="year">Année</option><option value="custom">Personnalisée</option></select></label><label id="asBalanceMonthLabel">Mois<input id="asBalanceMonth" type="month" value="'+first.slice(0,7)+'"></label><label id="asBalanceYearLabel" hidden>Année<input id="asBalanceYear" type="number" min="1900" max="2100" value="'+today.getFullYear()+'"></label><label id="asBalanceFromLabel" hidden>Du<input id="asBalanceFrom" type="date" value="'+first+'"></label><label id="asBalanceToLabel" hidden>Au<input id="asBalanceTo" type="date" value="'+last+'"></label></div><button type="button" id="asBalancePdf">Créer PDF du bilan des journées</button><p id="asBalanceStatus" class="as-doc-info" role="status"></p>';document.querySelector('.as-doc-panel').appendChild(balance);
+ var balance=document.createElement('div');balance.className='as-doc-option';balance.id='asBalancePanel';balance.innerHTML='<div class="as-doc-line"><label>Chauffeur<select id="asBalanceDriver">'+(personalDriver==='Arnold'?PEOPLE:[personalDriver]).map(p=>'<option '+(p===personalDriver?'selected':'')+'>'+h(p)+'</option>').join('')+'</select></label><label>Période<select id="asBalanceMode"><option value="month">Mois</option><option value="year">Année</option><option value="custom">Personnalisée</option></select></label><label id="asBalanceMonthLabel">Mois<input id="asBalanceMonth" type="month" value="'+first.slice(0,7)+'"></label><label id="asBalanceYearLabel" hidden>Année<input id="asBalanceYear" type="number" min="1900" max="2100" value="'+today.getFullYear()+'"></label><label id="asBalanceFromLabel" hidden>Du<input id="asBalanceFrom" type="date" value="'+first+'"></label><label id="asBalanceToLabel" hidden>Au<input id="asBalanceTo" type="date" value="'+last+'"></label></div><div class="as-fav-footer"><button type="button" id="asBalanceClose">Fermer</button><button type="button" id="asBalancePdf">Créer PDF</button></div><p id="asBalanceStatus" class="as-doc-info" role="status"></p>';document.querySelector('.as-doc-panel').appendChild(balance);
  function balanceMode(){var m=$('asBalanceMode').value;$('asBalanceMonthLabel').hidden=m!=='month';$('asBalanceYearLabel').hidden=m!=='year';$('asBalanceFromLabel').hidden=$('asBalanceToLabel').hidden=m!=='custom'}
- $('asBalanceMode').onchange=balanceMode;balanceMode();$('asBalancePdf').onclick=dayBalance;
+ $('asBalanceMode').onchange=balanceMode;balanceMode();$('asBalancePdf').onclick=dayBalance;$('asBalanceClose').onclick=close;
  document.getElementById('asDocFavorites').onclick=function(){asOpenFavorites()};
  document.getElementById('asDocHours').onclick=function(){
   if(typeof window.asRealHoursReport!=='function'){alert('Le rapport des heures réelles est indisponible.');return}
@@ -2148,7 +2161,7 @@ function open(kind){
  var mode=document.getElementById('asDocMode'),from=document.getElementById('asDocFrom'),to=document.getElementById('asDocTo');
  function updateRange(){document.getElementById('asDocFromLabel').hidden=mode.value==='year';document.getElementById('asDocToLabel').hidden=mode.value!=='range';if(+to.value<+from.value)to.value=from.value;Array.from(to.options).forEach(o=>o.disabled=+o.value<+from.value)}
  mode.onchange=from.onchange=updateRange;updateRange();
- document.getElementById('asDocBonus').onclick=bonifications;$('asBonusClose').onclick=close;if(kind==='bonus'){document.querySelector('.dialog').classList.add('as-favorites-dialog','as-bonus-dialog');$('overlay').classList.add('as-favorites-backdrop');}
+ document.getElementById('asDocBonus').onclick=bonifications;$('asBonusClose').onclick=close;if(kind==='bonus'||kind==='balance'){document.querySelector('.dialog').classList.add('as-favorites-dialog','as-bonus-dialog');$('overlay').classList.add('as-favorites-backdrop');}
  if(titles[kind]){
   var chosen={hours:'asDocHours',bonus:'asDocBonus',balance:'asBalancePdf'}[kind];
   document.querySelectorAll('.as-doc-panel .as-doc-option').forEach(function(section){section.hidden=!section.querySelector('#'+chosen);if(!section.hidden){section.style.borderTop='0';section.style.paddingTop='0';}});
