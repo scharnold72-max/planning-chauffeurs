@@ -2607,6 +2607,7 @@ function asOpenChoiceAssistant(context){
  const p=asChoiceLoadPrefs(owner);if(context){if(p.from!==context.from||p.to!==context.to)p.target='';p.from=context.from;p.to=context.to;p.att=context.att;p.datesOff=[...new Set([...String(p.datesOff||'').split(/[\s,;]+/).filter(Boolean),...context.free])].join(', ');}let state={sources:[],taken:[]},busy=false,simulation=null,comparisons=null,scenario='personal',lineOrder='rr',shownDate=selected||key(new Date()),tab=context?'sim':'prefs',storageOK=true;
  const E=esc,types=asChoiceTypes,days=['Lu','Ma','Me','Je','Ve','Sa','Di'],active=()=>personalDriver===owner&&sessionToken===token&&$('asChoiceRoot')===root&&!$('overlay').classList.contains('hidden');
  modal('Assistant Choix ATT','<div id="asChoiceRoot"><div class="ac-hero"><span class="ac-symbol">ATT</span><div><h2>Préparez votre Choix ATT</h2><p>'+E(owner)+' · Agent '+E(agentNumber(owner))+'</p></div></div><nav class="ac-tabs" aria-label="Assistant ATT"><button data-tab="prefs">Préférences</button><button data-tab="catalog">PDF / Services</button><button data-tab="results">Mes choix</button><button data-tab="sim">Simulation</button></nav><div id="asChoiceNotice" role="status" aria-live="polite" hidden></div><div id="asChoiceBody"></div><button id="asChoiceClose" type="button">Fermer</button></div>');
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');
  const root=$('asChoiceRoot'),body=$('asChoiceBody'),notice=$('asChoiceNotice');
  function say(s,kind='info'){if(!active())return;notice.hidden=!s;notice.textContent=s;notice.dataset.kind=kind}
  function persist(){try{localStorage.setItem('as-choice-prefs-v1:'+owner,JSON.stringify(p));return true}catch(e){say('Préférences non enregistrées : '+e.message,'error');return false}}
@@ -5241,5 +5242,30 @@ html[data-mode="dark"][data-mode] #overlay #choixForm .as-choice-actions .primar
 html #overlay #choixForm #choixDelete{grid-column:1/-1;color:#a32e40!important}
 html[data-mode="dark"] #overlay #choixForm #choixDelete{color:#ffb9b9!important}
 #choixStatus:empty{display:none}
+</style>
+<style id="as-choice-assistant-theme">
+html[data-mode][data-mode] #overlay .dialog:has(#asChoiceRoot){width:min(780px,calc(100vw - 24px))!important;max-width:780px!important;background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;color-scheme:light!important;border-radius:14px!important;box-shadow:0 14px 40px #20395030!important}
+html[data-mode="dark"][data-mode] #overlay .dialog:has(#asChoiceRoot){color-scheme:dark!important}
+html[data-mode][data-mode] #overlay .dialog:has(#asChoiceRoot) .dialoghead{background:var(--unified-date,#DDE8F3)!important;color:var(--unified-ink,#203950)!important;border-color:var(--unified-line,#D9E1E8)!important;position:sticky;top:0;z-index:4}
+html[data-mode][data-mode] #overlay .dialog:has(#asChoiceRoot) #dialogBody{background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #overlay .dialog:has(#asChoiceRoot) #closeButton{background:transparent!important;color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #asChoiceRoot{color:var(--unified-ink,#203950)!important;color-scheme:inherit!important}
+html[data-mode][data-mode] #asChoiceRoot :is(h2,h3,label,.ac-rank,.ac-weight output,.ac-metrics b){color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #asChoiceRoot :is(p,small,.ac-metrics span){color:var(--unified-muted,#52677C)!important}
+html[data-mode][data-mode] #asChoiceRoot :is(.ac-card,.ac-result,.ac-source,.ac-empty,.ac-review,.ac-simrow,.ac-line-tranches,.ac-line-tranches td,.ac-line-tranches th){border-color:var(--unified-line,#D9E1E8)!important}
+html[data-mode][data-mode] #asChoiceRoot :is(.ac-card,.ac-result,.ac-source){background:var(--unified-panel,#fff)!important;box-shadow:none!important}
+html[data-mode][data-mode] #asChoiceRoot :is(.ac-hero,.ac-symbol,.ac-upload,.ac-metrics span,.ac-line-tranches thead th){background:var(--unified-date,#DDE8F3)!important;color:var(--unified-ink,#203950)!important;border-color:var(--unified-line,#D9E1E8)!important}
+html[data-mode][data-mode] #asChoiceRoot :is(button,input,select,textarea){background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border-color:var(--unified-line,#D9E1E8)!important;box-shadow:none!important;color-scheme:inherit!important}
+html[data-mode][data-mode] #asChoiceRoot :is(input[type=checkbox],input[type=range]){accent-color:var(--unified-accent,#35577F)!important}
+html[data-mode][data-mode] #asChoiceRoot :is(button[aria-pressed=true],button.ac-primary){background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
+html[data-mode="dark"][data-mode] #asChoiceRoot :is(button[aria-pressed=true],button.ac-primary){color:#172B45!important}
+html[data-mode][data-mode] #asChoiceRoot .ac-week button:not([aria-pressed=true]){background:#e8f5ed!important;color:#276744!important}
+html[data-mode="dark"][data-mode] #asChoiceRoot .ac-week button:not([aria-pressed=true]),html[data-mode="dark"][data-mode] #asChoiceRoot .ac-score{background:#29483a!important;color:#d6f3df!important}
+html[data-mode="dark"][data-mode] #asChoiceRoot .ac-long{background:#665023!important;color:#fff0bf!important}
+html[data-mode="dark"][data-mode] #asChoiceRoot .ac-ok{color:#8fe1b1!important}
+html[data-mode][data-mode] #asChoiceNotice{background:var(--unified-date,#DDE8F3)!important;color:var(--unified-ink,#203950)!important}
+html[data-mode="dark"][data-mode] #asChoiceRoot .ac-error,html[data-mode="dark"][data-mode] #asChoiceNotice[data-kind=error]{color:#ffb9b9!important}
+html[data-mode][data-mode] #asChoiceRoot #asChoiceClose{width:100%!important}
+@media(max-width:480px){html[data-mode][data-mode] #asChoiceRoot .ac-tabs button{font-size:11px!important;padding:6px 2px!important}html[data-mode][data-mode] #asChoiceRoot .ac-card{padding:10px}html[data-mode][data-mode] #asChoiceRoot .ac-grid{gap:7px}}
 </style>
 </body></html>
