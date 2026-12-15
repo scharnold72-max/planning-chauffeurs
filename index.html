@@ -948,7 +948,7 @@ setTimeout(function(){if(!document.body.classList.contains('as-session-resuming'
 
 <div id="asMailFolderContent" role="status"></div><div id="asMailComposePanel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="asMailComposeTitle"><div class="as-compose-card"><div class="as-compose-heading"><h3 id="asMailComposeTitle">Nouveau message</h3><button type="button" id="asMailComposeClose" aria-label="Fermer">×</button></div><label>De<select id="asMailFrom"></select></label><label>À<input type="email" id="asMailTo" placeholder="adresse@exemple.com" multiple></label><div class="as-compose-copy"><label>Cc<input type="text" id="asMailCc"></label><label>Cci<input type="text" id="asMailBcc"></label></div><label>Objet<input id="asMailSubject" placeholder="Objet"></label><label>Message<textarea id="asMailBody" rows="8"></textarea></label><label>Pièces jointes<input id="asMailAttachments" type="file" multiple></label><p id="asMailSendStatus" role="status"></p><div class="as-compose-actions"><button type="button" id="asMailComposeCancel">Annuler</button><button type="button" id="asMailSend">Envoyer</button></div></div></div>
 </div></section></main>
-<main id="planningMain" class="hidden"><section id="personalReminder" class="personal-reminder hidden" aria-live="polite"></section><section id="birthdayBanner" class="birthday-banner hidden" aria-live="polite"></section><section id="choixBanner" class="choix-banner hidden"></section><div id="notice" class="notice hidden"></div><div id="swipeArea" class="panel"><div class="nav compact-nav calendar-nav"><button id="todayButton" class="today" type="button">Aujourd’hui</button><div class="month-navigation"><button id="prevButton" type="button" aria-label="Précédent">‹</button><button id="periodButton" type="button" aria-expanded="false"><span id="period" class="period"></span><span id="viewDateLabel" class="view-date-label"></span></button><button id="nextButton" type="button" aria-label="Suivant">›</button><div id="navDatePicker" class="nav-date-picker hidden"></div></div></div><div class="weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div><div id="calendar" class="calendar"></div><div id="liveTimers" class="no-active-timers" aria-label="Comptes à rebours actifs"><section id="shiftCountdown" class="shift-countdown hidden" aria-label="Départs de service à venir"><div id="shiftCountdownRows"></div></section><section id="breakCountdown" class="break-countdown hidden" aria-label="Temps avant reprise du service" aria-live="off"><div id="breakCountdownRows"></div></section></div></div><section id="agenda"></section></main>
+<main id="planningMain" class="hidden"><section id="personalReminder" class="personal-reminder hidden" aria-live="polite"></section><section id="choixBanner" class="choix-banner hidden"></section><div id="notice" class="notice hidden"></div><div id="swipeArea" class="panel"><section id="birthdayBanner" class="birthday-banner hidden" aria-live="polite"></section><div class="nav compact-nav calendar-nav"><button id="todayButton" class="today" type="button">Aujourd’hui</button><div class="month-navigation"><button id="prevButton" type="button" aria-label="Précédent">‹</button><button id="periodButton" type="button" aria-expanded="false"><span id="period" class="period"></span><span id="viewDateLabel" class="view-date-label"></span></button><button id="nextButton" type="button" aria-label="Suivant">›</button><div id="navDatePicker" class="nav-date-picker hidden"></div></div></div><div class="weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div><div id="calendar" class="calendar"></div><div id="liveTimers" class="no-active-timers" aria-label="Comptes à rebours actifs"><section id="shiftCountdown" class="shift-countdown hidden" aria-label="Départs de service à venir"><div id="shiftCountdownRows"></div></section><section id="breakCountdown" class="break-countdown hidden" aria-label="Temps avant reprise du service" aria-live="off"><div id="breakCountdownRows"></div></section></div></div><section id="agenda"></section></main>
 <div id="overlay" class="overlay hidden"><div id="asBackdropWall" aria-hidden="true"><span id="asBackdropDate"></span></div><div class="dialog"><div class="dialoghead"><strong id="dialogTitle"></strong><button id="closeButton">✕</button></div><div id="dialogBody" class="dialogbody"></div></div></div>
 <div id="birthdayPopup" class="birthday-popup hidden" role="dialog" aria-label="Feliz cumpleaños"><div class="birthday-popup-card"><div class="birthday-emoji">🎉🎂🎈</div><strong id="birthdayPopupText"></strong></div></div>
 <script>
@@ -3175,7 +3175,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 
 showASMailFolder('inbox');
 function setASMode(mail){if(mail){asMailNavRestore();showASMailFolder('inbox');}else if(typeof asMailGeneration!=='undefined')asMailGeneration++;document.documentElement.classList.toggle('as-mail-mode',mail);$('asMailMain').classList.toggle('hidden',!mail);$('asLogo').innerHTML=mail?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"m3 7 9 6 9-6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 3v4m10-4v4M3 10h18m-12 5h2m3 0h2\"/></svg>";$('asCalendarCheck').classList.toggle('hidden',mail);$('asMailCheck').classList.toggle('hidden',!mail);$('asCalendarChoice').setAttribute('aria-current',String(!mail));$('asMailChoice').setAttribute('aria-current',String(mail));closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asMailChoice').onclick=function(){setASMode(true)};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=19').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=20').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -4431,5 +4431,35 @@ html:not(.as-mail-mode) #planningHeader #settingsMenu .as-settings-group{border-
 #asWelcome .as-welcome-message{margin:12px 0 34px;color:#d6ecff;font-weight:500;font-size:clamp(19px,4.8vw,24px)}
 #asWelcome .as-welcome-status{margin-top:16px;color:#b8cbe3}
 #asWelcome .as-welcome-symbol,#asWelcome img,#asWelcome svg{display:none!important}
+</style>
+<style id="as-classic-relief-v20">
+/* Le message d'anniversaire appartient au panneau fixe, comme les minuteurs. */
+html:not(.as-mail-mode) #planningMain #swipeArea #birthdayBanner{margin:0 0 8px;padding:8px 10px;font-size:clamp(12px,3.6vw,15px);line-height:1.35;border-radius:10px;overflow-wrap:anywhere}
+html:not(.as-mail-mode) #planningHeader #asCompactToolbar{
+ --classic-top:#3c536e;--classic-bottom:#17283f;--classic-rim:#647e9a;--classic-key-top:#ffffff13;--classic-key-bottom:#00000012;
+ --classic-key-edge:#ffffff20;--classic-highlight:#ffffff38;--classic-shadow:#07162670;
+ background:linear-gradient(180deg,var(--classic-top),var(--classic-bottom))!important;
+ border:1px solid var(--classic-rim)!important;border-radius:14px!important;
+ box-shadow:inset 0 1px 0 var(--classic-highlight),inset 0 -2px 3px #0002,0 3px 7px #0003!important;
+}
+html[data-mode="light"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#ffffff;--classic-bottom:#d9e5f2;--classic-rim:#afc3d8;--classic-key-top:#ffffffc9;--classic-key-bottom:#d8e5f3;--classic-key-edge:#b7c9dd;--classic-highlight:#fff;--classic-shadow:#53708c30;--compact-fg:#24415e}
+html[data-mode="dark"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#475365;--classic-bottom:#202938;--classic-rim:#64748b}
+html[data-mode="swiss"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#d94a5e;--classic-bottom:#941b35;--classic-rim:#ef99a7}
+html[data-mode="colombian"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#fff0a2;--classic-bottom:#e6b337;--classic-rim:#fff2b5;--classic-key-edge:#95701850;--classic-shadow:#86651245;--compact-fg:#183966}
+html[data-mode="ecuadorian"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#ffe88b;--classic-bottom:#e5b630;--classic-rim:#ffeab0;--classic-key-edge:#95701850;--classic-shadow:#86651245;--compact-fg:#183966}
+html[data-mode="kosovo"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#557dca;--classic-bottom:#24427f;--classic-rim:#8ba6e2}
+html[data-mode="dominican"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#416b9c;--classic-bottom:#243a60;--classic-rim:#c77d90}
+html[data-mode="grillos"]:not(.as-mail-mode) #planningHeader #asCompactToolbar{--classic-top:#76a17a;--classic-bottom:#356347;--classic-rim:#a5c6a3}
+html:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick){
+ background:linear-gradient(180deg,var(--classic-key-top),var(--classic-key-bottom))!important;
+ border:1px solid var(--classic-key-edge)!important;border-radius:8px!important;
+ box-shadow:inset 0 1px 0 var(--classic-highlight),0 1px 2px var(--classic-shadow)!important;
+}
+html:not(.as-mail-mode) #planningHeader #asCompactToolbar #asSwitch{border-inline-end:1px solid var(--classic-key-edge)!important;border-radius:8px!important}
+html:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#asSwitch,#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick):is(:active,[aria-expanded="true"]){
+ background:linear-gradient(180deg,var(--classic-key-bottom),var(--classic-key-top))!important;box-shadow:inset 0 2px 4px var(--classic-shadow)!important
+}
+html:not(.as-mail-mode) #planningHeader #asCompactToolbar #addQuick>.tl-icon{color:var(--compact-fg)!important}
+html:not(.as-mail-mode) #planningHeader #asCompactToolbar > .mail-header-only,html:not(.as-mail-mode) #planningHeader #asCompactToolbar > .hidden{display:none!important}
 </style>
 </body></html>
