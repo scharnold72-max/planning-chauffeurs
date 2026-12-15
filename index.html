@@ -5268,4 +5268,29 @@ html[data-mode="dark"][data-mode] #asChoiceRoot .ac-error,html[data-mode="dark"]
 html[data-mode][data-mode] #asChoiceRoot #asChoiceClose{width:100%!important}
 @media(max-width:480px){html[data-mode][data-mode] #asChoiceRoot .ac-tabs button{font-size:11px!important;padding:6px 2px!important}html[data-mode][data-mode] #asChoiceRoot .ac-card{padding:10px}html[data-mode][data-mode] #asChoiceRoot .ac-grid{gap:7px}}
 </style>
+<style id="as-plan-pdf-theme">
+html[data-mode][data-mode] #overlay .dialog:has(#asPlanPdfRoot){width:min(650px,calc(100vw - 24px))!important;max-width:650px!important;background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:14px!important;box-shadow:0 14px 40px #20395030!important;color-scheme:light!important}
+html[data-mode="dark"][data-mode] #overlay .dialog:has(#asPlanPdfRoot){color-scheme:dark!important}
+html[data-mode][data-mode] #overlay .dialog:has(#asPlanPdfRoot) .dialoghead{background:var(--unified-date,#DDE8F3)!important;color:var(--unified-ink,#203950)!important;border-color:var(--unified-line,#D9E1E8)!important;position:sticky;top:0;z-index:4}
+html[data-mode][data-mode] #overlay .dialog:has(#asPlanPdfRoot) #dialogTitle,html[data-mode][data-mode] #overlay .dialog:has(#asPlanPdfRoot) #closeButton{color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #overlay .dialog:has(#asPlanPdfRoot) #closeButton{background:transparent!important}
+html[data-mode][data-mode] #overlay .dialog:has(#asPlanPdfRoot) #dialogBody{background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;padding:16px!important}
+html[data-mode][data-mode] #asPlanPdfRoot{color:var(--unified-ink,#203950)!important;color-scheme:inherit!important;gap:10px}
+html[data-mode][data-mode] #asPlanPdfRoot :is(.as-pdf-hero,.as-pdf-icon,.as-plan-day>summary,.detailbox){background:var(--unified-date,#DDE8F3)!important;color:var(--unified-ink,#203950)!important;border-color:var(--unified-line,#D9E1E8)!important;box-shadow:none!important}
+html[data-mode][data-mode] #asPlanPdfRoot .as-pdf-hero{padding:16px 12px;border-radius:12px}
+html[data-mode][data-mode] #asPlanPdfRoot .as-pdf-hero h2{font-size:clamp(17px,4vw,21px);color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #asPlanPdfRoot :is(p,small,.muted,.as-pdf-hint,#asPlanPdfName){color:var(--unified-muted,#52677C)!important}
+html[data-mode][data-mode] #asPlanPdfRoot :is(label,.segment-title){color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #asPlanPdfRoot :is(button,input:not([type=checkbox]),select,textarea){background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;-webkit-text-fill-color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:8px!important;box-shadow:none!important;color-scheme:inherit!important}
+html[data-mode][data-mode] #asPlanPdfRoot :is(#asPlanPdfSave,#asPlanPdfPick,button.primary){background:var(--unified-accent,#35577F)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
+html[data-mode="dark"][data-mode] #asPlanPdfRoot :is(#asPlanPdfSave,#asPlanPdfPick,button.primary){color:#172B45!important;-webkit-text-fill-color:#172B45!important}
+html[data-mode][data-mode] #asPlanPdfRoot :is(#asAgentList,.as-plan-day,.as-plan-seg,.segment-card,pre){background:var(--unified-panel,#fff)!important;color:var(--unified-ink,#203950)!important;border-color:var(--unified-line,#D9E1E8)!important;box-shadow:none!important}
+html[data-mode][data-mode] #asPlanPdfRoot #asPlanPdfProgress{background:var(--unified-date,#DDE8F3)!important;color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #asPlanPdfRoot #asPlanConfirm{color:var(--unified-ink,#203950)!important}
+html[data-mode][data-mode] #asPlanPdfRoot input[type=checkbox]{accent-color:var(--unified-accent,#35577F)}
+html[data-mode][data-mode] #asPlanPdfRoot #asPlanPdfClose{grid-column:1/-1}
+html[data-mode][data-mode] #asPlanPdfRoot .as-import-agent{margin:4px 0 0}
+html[data-mode][data-mode] #asPlanPdfRoot #asAgentPicker{margin-bottom:0}
+html[data-mode][data-mode] #asPlanPdfRoot button:disabled{opacity:.48!important;cursor:not-allowed}
+</style>
 </body></html>
