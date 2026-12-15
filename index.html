@@ -3425,13 +3425,28 @@ async function openProfileUsers(){
    });
   });
  }
+ function birthFields(value){
+  const m=String(value||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/),months=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+  const opt=(v,label,sel)=>'<option value="'+v+'" '+(v===sel?'selected':'')+'>'+label+'</option>';
+  return '<div class="as-birth-fields"><span>Date de naissance</span><div class="as-birth-grid"><select name="birthDay" aria-label="Jour"><option value="">Jour</option>'+Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')).map(v=>opt(v,v,m?m[3]:'')).join('')+'</select><select name="birthMonth" aria-label="Mois"><option value="">Mois</option>'+months.map((v,i)=>opt(String(i+1).padStart(2,'0'),v,m?m[2]:'')).join('')+'</select><input name="birthYear" aria-label="Année facultative" type="text" inputmode="numeric" maxlength="4" placeholder="Année" value="'+(m&&m[1]?m[1]:'')+'"></div><small>Année facultative</small></div>';
+ }
+ function birthValue(form,partialAllowed){
+  const d=form.elements.birthDay.value,m=form.elements.birthMonth.value,y=form.elements.birthYear.value.trim();
+  if(!d&&!m&&!y)return '';
+  if(!d||!m)throw Error('Sélectionnez le jour et le mois.');
+  if(y&&!/^\d{4}$/.test(y))throw Error('Année invalide.');
+  const date=(y||'2000')+'-'+m+'-'+d,check=new Date(date+'T00:00:00Z');
+  if(isNaN(check)||check.toISOString().slice(0,10)!==date||(y&&(Number(y)<1900||date>key(new Date()))))throw Error('Date de naissance invalide.');
+  if(!y&&!partialAllowed)throw Error('Mise à jour du serveur requise pour une date sans année.');
+  return y?date:m+'-'+d;
+ }
  function openCard(user){
   if(personalDriver!=='Arnold'||!panel.isConnected)return;
   const supported=user.profileVersion===1,admin=user.access==='admin',membership=groups.filter(g=>g.id&&g.members.includes(user.name)).map(g=>String(g.id));
   const form=document.createElement('form');form.className='as-driver-profile';
   form.innerHTML='<div class="as-driver-heading"><span class="as-avatar">'+(admin?'🛡️':'👤')+'</span><div><h3>Fiche conducteur</h3><strong>'+esc(user.name)+'</strong></div></div>'+
    '<div class="as-driver-grid"><label>Prénom<input name="firstName" maxlength="80" value="'+esc(user.firstName||user.name)+'" '+(supported?'':'disabled')+'></label><label>Nom de famille<input name="lastName" maxlength="100" value="'+esc(user.lastName||'')+'" '+(supported?'':'disabled placeholder="Mise à jour serveur requise"')+'></label>'+
-   '<label>Date de naissance<input name="birthDate" type="date" value="'+esc(user.birthDate||'')+'"></label><label>Téléphone<input name="phone" type="tel" maxlength="40" value="'+esc(user.phone||'')+'" '+(supported?'':'disabled placeholder="Mise à jour serveur requise"')+'></label>'+
+   ''+birthFields(user.birthDate)+'<label>Téléphone<input name="phone" type="tel" maxlength="40" value="'+esc(user.phone||'')+'" '+(supported?'':'disabled placeholder="Mise à jour serveur requise"')+'></label>'+
    '<label>N° d’agent<input name="agent" required maxlength="80" value="'+esc(user.agent||'')+'" '+(admin?'readonly':'')+'></label><label>Type d’accès'+(admin?'<span class="as-driver-read">Administrateur</span>':'<select name="groupId"><option value="">Individuel</option>'+(membership.length>1?'<option value="__keep" selected>Groupes actuels ('+membership.length+')</option>':'')+groups.filter(g=>g.id).map(g=>'<option value="'+esc(String(g.id))+'" '+(membership.length===1&&membership[0]===String(g.id)?'selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select>')+'</label></div>'+
    '<h4>Accès</h4><div class="as-credentials"><div><small>Nom de connexion</small><strong>'+esc(user.name)+'</strong></div><div><small>Code d’accès</small><strong data-profile-code>••••••</strong></div><button type="button" data-profile-reveal title="Afficher / masquer le code">Afficher</button><button type="button" data-profile-copy title="Copier les identifiants">Copier</button><button type="button" data-profile-rotate title="Renouveler le code">Renouveler</button></div>'+
    '<p class="as-admin-status" role="status" aria-live="polite"></p><div class="as-fav-footer"><button type="button" data-profile-back>Retour</button><button type="submit" class="primary">Enregistrer</button></div>';
@@ -3442,7 +3457,8 @@ async function openProfileUsers(){
   form.querySelector('[data-profile-reveal]').onclick=e=>run(e.currentTarget,async()=>{if(visibleCode){visibleCode='';form.querySelector('[data-profile-code]').textContent='••••••';return}visibleCode=await getCode();form.querySelector('[data-profile-code]').textContent=visibleCode});
   form.querySelector('[data-profile-copy]').onclick=e=>run(e.currentTarget,async()=>{const code=await getCode();const message='AS Calendrier\nNom de connexion : '+user.name+'\nCode d’accès : '+code+'\n'+location.origin+location.pathname;try{await navigator.clipboard.writeText(message);status('Identifiants copiés. À transmettre en privé.')}catch(err){status('Copie indisponible. Affichez le code pour le copier manuellement.')}});
   form.querySelector('[data-profile-rotate]').onclick=e=>{if(confirm('Remplacer le code de '+user.name+' ?'))run(e.currentTarget,async()=>{const out=await call('rotateUserCode',{name:user.name});visibleCode=String(out.code||'');form.querySelector('[data-profile-code]').textContent=visibleCode||'Indisponible'})};
-  form.onsubmit=e=>{e.preventDefault();if(personalDriver!=='Arnold')return;const data=new FormData(form),newName=user.name,agent=String(data.get('agent')).trim(),birthDate=String(data.get('birthDate')),groupId=String(data.get('groupId')||''),wanted=groupId==='__keep'?membership:groupId?[groupId]:[];if(!newName||!agent)return;if(!supported&&admin){status('Mise à jour du serveur requise.');return;}run(form.querySelector('[type=submit]'),async()=>{
+  form.onsubmit=e=>{e.preventDefault();if(personalDriver!=='Arnold')return;const data=new FormData(form),newName=user.name,agent=String(data.get('agent')).trim(),birthDateRaw=user.birthDate||'',groupId=String(data.get('groupId')||''),wanted=groupId==='__keep'?membership:groupId?[groupId]:[];if(!newName||!agent)return;if(!supported&&admin){status('Mise à jour du serveur requise.');return;}run(form.querySelector('[type=submit]'),async()=>{
+   const birthDate=birthValue(form,user.partialBirthDate===true);
    if(!confirm('Enregistrer la fiche et les groupes de '+user.name+' ?'))return;
    if(supported||agent!==String(user.agent||'')||birthDate!==String(user.birthDate||'')){const payload={name:user.name,newName,agent,birthDate};if(supported)Object.assign(payload,{firstName:String(data.get('firstName')||'').trim(),lastName:String(data.get('lastName')||'').trim(),phone:String(data.get('phone')||'').trim()});await call('updateUser',payload);}
    if(admin){await refresh();status('Fiche administrateur enregistrée.');return;}
@@ -3470,7 +3486,7 @@ async function openProfileUsers(){
    }).join('')+'</div>'+
    '<section class="as-groups-section"><div class="as-admin-sectiontitle"><span>👥 Groupes</span><button type="button" data-add-group>＋ Créer un groupe</button></div>'+
    '<div data-group-list class="as-group-grid"></div></section>'+
-   '<form class="as-add-user-form" hidden><h4>Ajouter une personne</h4><label>Nom <input name="name" required maxlength="50"></label><label>N° d’agent <input name="agent" required inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"></label><label>Date de naissance <input name="birthDate" type="date"></label><button type="submit" class="primary">Enregistrer</button></form>'+
+   '<form class="as-add-user-form" hidden><h4>Ajouter une personne</h4><label>Nom <input name="name" required maxlength="50"></label><label>N° d’agent <input name="agent" required inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8"></label>'+birthFields('')+'<button type="submit" class="primary">Enregistrer</button></form>'+
    '<div class="as-admin-footer"><button type="button" data-copy-link>🔗 Copier le lien</button><output hidden></output><button type="button" data-copy-code hidden>Copier le code</button></div><p role="status" class="as-admin-status" aria-live="polite"></p>';
   drawGroups();
   panel.querySelector('[data-add-group]').onclick=function(){
@@ -3505,7 +3521,7 @@ async function openProfileUsers(){
   const form=panel.querySelector('.as-add-user-form');
   panel.querySelector('[data-add]').onclick=function(){form.hidden=false;form.elements.name.focus()};
   form.onsubmit=function(event){event.preventDefault();run(form.querySelector('[type=submit]'),async function(){
-   const result=await call('createUser',{name:form.elements.name.value,agent:form.elements.agent.value,birthDate:form.elements.birthDate.value,access:"individual"});
+   const result=await call('createUser',{name:form.elements.name.value,agent:form.elements.agent.value,birthDate:birthValue(form,users.some(u=>u.partialBirthDate===true)),access:"individual"});
    await refresh();showCode(result);
   })};
   copy(panel.querySelector('[data-copy-link]'),location.origin+location.pathname);
@@ -5370,5 +5386,12 @@ html[data-mode="dark"][data-mode] #userAdmin .as-danger-button{color:#ffb9b9!imp
 </style>
 <style id="as-plan-pdf-backdrop-fix">
 html[data-mode][data-mode] #overlay:has(#asPlanPdfRoot){background:rgba(32,45,61,.32)!important;backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important}
+</style>
+<style id="as-birth-optional-year">
+#userAdmin .as-birth-fields{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--unified-muted,#52677C)}
+#userAdmin .as-birth-grid{display:grid;grid-template-columns:minmax(45px,.65fr) minmax(75px,1.4fr) minmax(56px,.8fr);gap:4px}
+#userAdmin .as-birth-grid :is(input,select){width:100%!important;max-width:100%!important;min-width:0!important;padding:6px 3px!important;font-size:12px!important;min-height:40px}
+#userAdmin .as-birth-fields small{font-size:10px}
+@media(max-width:580px){#userAdmin .as-birth-fields{grid-column:1/-1}}
 </style>
 </body></html>
