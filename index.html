@@ -3371,6 +3371,7 @@ async function openProfileUsers(){
  if(personalDriver!=='Arnold')return;
  modal('Utilisateurs','<section id="userAdmin"><p role="status">Chargement…</p></section>');
  
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');
  const panel=$('userAdmin');
  let groups=[];
  const emoji={person:'👤',group:'👥',shield:'🛡️',key:'🔑',edit:'✏️',trash:'🗑️'};
@@ -3400,9 +3401,7 @@ async function openProfileUsers(){
   list.innerHTML=groups.map((group,i)=>
    '<form class="as-group-card" data-group-index="'+i+'"><div class="as-group-heading"><span class="as-avatar">👥</span>'+
    '<label>Nom du groupe <input name="groupName" value="'+esc(group.name)+'" maxlength="60" required></label></div>'+
-   '<div class="as-group-memberlist">'+currentUsers.map(({name})=>
-    '<label class="as-group-member"><input type="checkbox" name="members" value="'+esc(name)+'"'+(group.members.includes(name)?' checked':'')+'><span>'+esc(name)+'</span></label>'
-   ).join('')+'</div><div class="as-group-actions"><button type="submit" class="primary">Enregistrer</button><button type="button" data-group-remove>'+(group.id?'Supprimer':'Annuler')+'</button></div></form>'
+   '<div class="as-group-memberlist">'+group.members.map(name=>'<span class="as-group-member">'+esc(name)+'</span>').join('')+'</div><div class="as-group-actions"><button type="submit" class="primary">Enregistrer</button><button type="button" data-group-remove>'+(group.id?'Supprimer':'Annuler')+'</button></div></form>'
   ).join('')||'<p>Aucun groupe créé.</p>';
   list.querySelectorAll('form').forEach(form=>{
    const group=groups[Number(form.dataset.groupIndex)];
@@ -3410,7 +3409,7 @@ async function openProfileUsers(){
     event.preventDefault();
     run(form.querySelector('[type=submit]'),async()=>{
      const data=new FormData(form);
-     await call('saveGroup',{id:group.id,name:data.get('groupName'),members:data.getAll('members')});
+     await call('saveGroup',{id:group.id,name:data.get('groupName'),members:group.members.slice()});
      await refresh();
      status('Groupe enregistré.');
     });
@@ -3424,6 +3423,29 @@ async function openProfileUsers(){
     status('Groupe supprimé.');
    });
   });
+ }
+ function openCard(user){
+  if(personalDriver!=='Arnold'||!panel.isConnected)return;
+  const admin=user.access==='admin',membership=groups.filter(g=>g.id&&g.members.includes(user.name)).map(g=>String(g.id));
+  const form=document.createElement('form');form.className='as-driver-profile';
+  form.innerHTML='<div class="as-driver-heading"><span class="as-avatar">'+(admin?'🛡️':'👤')+'</span><div><h3>Fiche conducteur</h3><strong>'+esc(user.name)+'</strong></div></div>'+
+   '<div class="as-driver-grid"><label>Prénom / Nom de connexion<input name="name" required maxlength="50" value="'+esc(user.name)+'" '+(admin?'readonly':'')+'></label><label>Nom de famille<input disabled placeholder="Synchronisation à configurer"></label>'+
+   '<label>Date de naissance<input name="birthDate" type="date" value="'+esc(user.birthDate||'')+'" '+(admin?'readonly':'')+'></label><label>Téléphone<input type="tel" disabled placeholder="Synchronisation à configurer"></label>'+
+   '<label>N° d’agent<input name="agent" required maxlength="80" value="'+esc(user.agent||'')+'" '+(admin?'readonly':'')+'></label><label>Accès<span class="as-driver-read">'+(admin?'Administrateur':membership.length?'Groupe':'Individuel')+'</span></label></div>'+
+   '<h4>Appartenance aux groupes</h4><div class="as-driver-groups">'+(admin?'<p>Accès administrateur conservé.</p>':groups.filter(g=>g.id).map(g=>'<label><input type="checkbox" name="groupIds" value="'+esc(String(g.id))+'" '+(membership.includes(String(g.id))?'checked':'')+'>'+esc(g.name)+'</label>').join('')||'<p>Aucun groupe créé.</p>')+'</div>'+
+   '<div class="as-user-code"><span>Code d’accès</span><div class="as-code-actions"><span data-profile-code>••••••</span><button type="button" data-profile-reveal>Afficher</button><button type="button" data-profile-rotate>Renouveler</button></div></div>'+
+   '<p class="as-admin-status" role="status" aria-live="polite"></p><div class="as-fav-footer"><button type="button" data-profile-back>Retour</button><button type="submit" class="primary" '+(admin?'disabled':'')+'>Enregistrer</button></div>';
+  panel.replaceChildren(form);
+  form.querySelector('[data-profile-back]').onclick=()=>refresh().catch(e=>status(e.message));
+  form.querySelector('[data-profile-reveal]').onclick=e=>run(e.currentTarget,async()=>{if(!user.canReveal)return status('Code non récupérable.');const out=await call('listUsers',{revealName:user.name});form.querySelector('[data-profile-code]').textContent=out.code||'Indisponible'});
+  form.querySelector('[data-profile-rotate]').onclick=e=>{if(confirm('Remplacer le code de '+user.name+' ?'))run(e.currentTarget,async()=>{const out=await call('rotateUserCode',{name:user.name});form.querySelector('[data-profile-code]').textContent=out.code})};
+  form.onsubmit=e=>{e.preventDefault();if(admin||personalDriver!=='Arnold')return;const data=new FormData(form),newName=String(data.get('name')).trim(),agent=String(data.get('agent')).trim(),birthDate=String(data.get('birthDate')),wanted=data.getAll('groupIds');if(!newName||!agent)return;run(form.querySelector('[type=submit]'),async()=>{
+   if(!confirm('Enregistrer la fiche et les groupes de '+user.name+' ?'))return;
+   if(newName!==user.name||agent!==String(user.agent||'')||birthDate!==String(user.birthDate||''))await call('updateUser',{name:user.name,newName,agent,birthDate});
+   const latest=await call('listGroups');
+   for(const g of latest){const desired=wanted.includes(String(g.id)),has=g.members.includes(newName);if(desired!==has){const members=g.members.filter(n=>n!==newName);if(desired)members.push(newName);await call('saveGroup',{id:g.id,name:g.name,members})}}
+   await refresh();status('Fiche enregistrée.');
+  })};
  }
  async function refresh(){
   const [users,savedGroups]=await Promise.all([call('listUsers'),call('listGroups')]);
@@ -3439,8 +3461,8 @@ async function openProfileUsers(){
      '<div class="as-user-identity"><strong>'+esc(user.name)+'</strong><small>Agent '+esc(user.agent||'—')+'</small></div>'+
      '<span class="as-access-tag '+(admin?'as-tag-admin':'')+'">'+(admin?'Administrateur':user.access==='group'?'Groupe':'Individuel')+'</span></div>'+
      '<div class="as-user-fields"><div class="as-user-code"><span>Code d’accès</span><div class="as-code-actions"><span data-saved-code>••••••</span><button type="button" data-reveal title="Afficher le code">👁️</button><button type="button" data-rotate title="Remplacer le code">🔑</button></div></div></div>'+
-     '<div class="as-user-actions">'+(admin?'<span class="as-admin-hint">Accès total conservé</span>':
-      '<button type="button" data-edit-user>✏️ Modifier</button><button type="button" data-delete-user class="as-danger-button">🗑️ Supprimer</button>')+'</div></article>';
+     '<div class="as-user-actions">'+(admin?'<button type="button" data-edit-user>Fiche conducteur</button>':
+      '<button type="button" data-edit-user>Fiche conducteur</button><button type="button" data-delete-user class="as-danger-button">🗑️ Supprimer</button>')+'</div></article>';
    }).join('')+'</div>'+
    '<section class="as-groups-section"><div class="as-admin-sectiontitle"><span>👥 Groupes</span><button type="button" data-add-group>＋ Créer un groupe</button></div>'+
    '<div data-group-list class="as-group-grid"></div></section>'+
@@ -3455,14 +3477,7 @@ async function openProfileUsers(){
   panel.querySelectorAll('.as-user-card').forEach(function(card,index){
    const user=users[index];
    const editUser=card.querySelector('[data-edit-user]'),deleteUser=card.querySelector('[data-delete-user]');
-   if(editUser)editUser.onclick=()=>run(editUser,async function(){
-    const newName=prompt('Nom du chauffeur :',user.name);if(newName===null)return;
-    const agent=prompt('Numéro d’agent :',user.agent||'');if(agent===null)return;
-    const birthDate=prompt('Date de naissance AAAA-MM-JJ (vide si inconnue) :',user.birthDate||'');if(birthDate===null)return;
-    if(!confirm('Enregistrer les modifications de '+user.name+' en conservant ses données ?'))return;
-    const result=await call('updateUser',{name:user.name,newName:newName.trim(),agent:agent.trim(),birthDate:birthDate.trim()});
-    await refresh();status('Utilisateur modifié : '+result.name);
-   });
+   if(editUser)editUser.onclick=()=>openCard(user);
    if(deleteUser)deleteUser.onclick=()=>run(deleteUser,async function(){
     if(!confirm('Supprimer définitivement '+user.name+' et toutes ses données ? Une sauvegarde doit être disponible.'))return;
     const confirmation=prompt('Tapez exactement '+user.name+' pour confirmer :');
@@ -5316,5 +5331,28 @@ html #overlay #asIcsImport .as-fav-footer{margin-top:0!important}
 html[data-mode][data-mode] #overlay #asIcsImport .primary{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
 html[data-mode="dark"][data-mode] #overlay #asIcsImport .primary{color:#172B45!important}
 #asIcsImport #adminIcsFile{display:none!important}
+</style>
+<style id="as-users-themed-profile">
+html[data-mode][data-mode] #overlay .dialog:has(#userAdmin){width:min(820px,calc(100vw - 24px))!important;max-width:820px!important}
+html[data-mode][data-mode] #overlay .dialog:has(#userAdmin) .dialoghead{position:sticky;top:0;z-index:4}
+html[data-mode][data-mode] #userAdmin{color:var(--unified-ink,#203950)}
+html[data-mode][data-mode] #userAdmin :is(.as-user-card,.as-group-card,.as-add-user-form,.as-driver-profile){background:var(--unified-panel,#fff)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:10px;padding:14px}
+html[data-mode][data-mode] #userAdmin :is(button,input:not([type=checkbox]),select,.as-driver-read){background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:7px!important;box-shadow:none!important}
+html[data-mode][data-mode] #userAdmin button.primary{background:var(--unified-accent,#35577F)!important;color:#fff!important}
+html[data-mode="dark"][data-mode] #userAdmin button.primary{color:#172B45!important}
+html[data-mode][data-mode] #userAdmin :is(.as-avatar,.as-access-tag,.as-group-member){background:var(--unified-date,#DDE8F3)!important;color:var(--unified-ink,#203950)!important;border-color:var(--unified-line,#D9E1E8)!important}
+html[data-mode][data-mode] #userAdmin .as-danger-button{color:#a32e40!important}
+html[data-mode="dark"][data-mode] #userAdmin .as-danger-button{color:#ffb9b9!important}
+#userAdmin .as-driver-profile{display:grid;gap:14px;max-width:620px;margin:auto}
+#userAdmin .as-driver-heading{display:flex;align-items:center;gap:12px}
+#userAdmin .as-driver-heading h3,#userAdmin .as-driver-profile h4{margin:0 0 4px}
+#userAdmin .as-driver-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#userAdmin .as-driver-grid label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--unified-muted,#52677C)}
+#userAdmin .as-driver-grid input,#userAdmin .as-driver-read{width:100%;min-width:0;padding:10px;min-height:40px}
+#userAdmin .as-driver-groups{display:flex;flex-wrap:wrap;gap:8px}
+#userAdmin .as-driver-groups label{display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--unified-line,#D9E1E8);border-radius:7px}
+#userAdmin input[type=checkbox]{accent-color:var(--unified-accent,#35577F)}
+#userAdmin .as-admin-status{color:var(--unified-ink,#203950)!important}
+@media(max-width:390px){#userAdmin .as-driver-grid{grid-template-columns:1fr}}
 </style>
 </body></html>
