@@ -2066,7 +2066,7 @@ function dayBalance(){
  var labels={WORK:'Jours avec service',UNKNOWN:'Sans information',CONFLICT:'À vérifier'};
  var body=Object.keys(groups).filter(c=>groups[c].length>0).map(c=>'<tr><td>'+h(TL_DAY_CODES[c]?c:'—')+'</td><td>'+h(labels[c]||TL_DAY_CODES[c].label)+'</td><td>'+groups[c].length+'</td></tr>').join('');
  $('asBalanceStatus').textContent='Total : '+total+' jours';
- printPage('AS Calendrier · Bilan des journées',driver+' · Du '+european(from)+' au '+european(to),['Code','Catégorie','Jours'],body,'<tr><td colspan="2">Total</td><td>'+total+'</td></tr>','');
+ printPage('AS Calendrier · Décompte des journées',driver+' · Du '+european(from)+' au '+european(to),['Code','Catégorie','Jours'],body,'<tr><td colspan="2">Total</td><td>'+total+'</td></tr>','');
 }
 
 function asHoursLedger(){
@@ -2183,7 +2183,7 @@ function open(kind){
  if(kind==='hours')return asOpenMonthlyHours();
  if(kind==='ledger')return asHoursLedger();
  if(kind==='favorites')return asOpenFavorites();
- var titles={hours:'PDF des heures supplémentaires',bonus:'Bonif. nuit / dimanches et fériés',balance:'Bilan des journées'};
+ var titles={hours:'PDF des heures supplémentaires',bonus:'Bonif. nuit / dimanches et fériés',balance:'Décompte des journées'};
  var today=new Date(),first=iso(new Date(today.getFullYear(),today.getMonth(),1)),last=iso(today);
  modal(titles[kind]||'Mes rapports','<div class="as-doc-panel">'+
  '<div class="as-doc-option"><strong>⭐ PDF des favoris</strong><p>Vos journées J’aime et leurs détails, avec protection des favoris.</p><button type="button" id="asDocFavorites">Créer PDF de favoris</button></div>'+
@@ -2646,7 +2646,7 @@ profileLinks=function(){
   ['Mes journées favorites',function(){open('favorites')}],
   ['Heures de fin réelle',function(){open('hours')}],
   ['Bonif. nuit / dimanches et fériés',function(){open('bonus')}],
-  ['Bilan des journées',function(){open('balance')}],
+  ['Décompte des journées',function(){open('balance')}],
   ['Décompte des heures',function(){open('ledger')}]
  ]]);
  var planning=arr.find(x=>x[0]==='planning'),att=arr.find(x=>x[0]==='att');
