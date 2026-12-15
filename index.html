@@ -906,14 +906,13 @@ html #planningHeader #settingsMenu .as-settings-chevron{transform:rotate(-90deg)
 html #planningHeader #settingsMenu [aria-expanded="true"] .as-settings-chevron{transform:rotate(90deg)!important}
 }
 </style><style id="as-agent-picker-style">#asPlanPdfRoot .as-import-agent{display:block;font-weight:700;color:#193650;margin:12px 0 6px}#asPlanAgent{display:none!important}#asAgentPicker{margin-bottom:12px}#asAgentToggle,#asAgentList button{display:block;width:100%;text-align:left;color:#193650!important;background:#fff!important;border:1px solid #cbdced;border-radius:12px;padding:12px 15px;font:inherit;box-shadow:0 3px 10px #19365012}#asAgentList:not([hidden]){display:grid;gap:5px;background:#fff;border:1px solid #cbdced;border-radius:14px;padding:7px;margin-top:6px;max-height:220px;overflow:auto;box-shadow:0 8px 22px #19365022}#asAgentList button{box-shadow:none;border:0;border-radius:8px}#asAgentList button:hover,#asAgentList button:focus-visible{background:#e8f1fb!important}#asAgentList[hidden]{display:none!important}</style></head><body>
-<script>document.body.classList.add('as-session-resuming')</script>
+<script>window.asWelcomeStartedAt=performance.now();document.body.classList.add('as-session-resuming')</script>
 <section id="asWelcome" class="as-welcome" aria-live="polite" aria-label="Ouverture de Planning TL">
   <div class="as-welcome-content">
-    <h1>Planning TL</h1>
-    <p class="as-welcome-message">Bienvenue et bonne route !</p>
+    <h1>Bienvenue<span id="asWelcomeDriver" hidden></span> !</h1>
+    <p class="as-welcome-message">Bonne route !</p>
     <div class="as-welcome-loader" role="status"><span></span><span></span><span></span></div>
     <p id="asWelcomeStatus" class="as-welcome-status">Chargement de votre planning…</p>
-    <p id="asWelcomeDriver" class="as-welcome-driver" hidden></p>
     <div id="asWelcomeRecovery" class="as-welcome-recovery" hidden>
        <button type="button" onclick="location.reload()">Réessayer</button>
        <button type="button" id="asWelcomeSwitch">Se connecter</button>
@@ -930,7 +929,7 @@ setTimeout(function(){if(!document.body.classList.contains('as-session-resuming'
  try{
   var driver=localStorage.getItem("planning-tl-driver-v3");
   var token=localStorage.getItem("planning-tl-token-v3");
-  if(name&&driver&&driver.trim()&&token){name.textContent=driver.trim();name.hidden=false;}
+  if(name&&driver&&driver.trim()&&token){name.textContent=", "+driver.trim();name.hidden=false;}
  }catch(e){/* La reprise de session existante reste responsable de la connexion. */}
 })();
 </script>
@@ -2937,12 +2936,18 @@ window.addEventListener('online',asSyncRun);window.addEventListener('offline',fu
 window.addEventListener('focus',asSyncRun);
 setInterval(asSyncRun,30000);
 
-let asStartingAccount='';
+let asStartingAccount='',asWelcomeRevealTimer=0;
 function asApplyStartupProfile(profile,token){displayAgents=profile.displayAgents||{};if(Array.isArray(profile.birthdays)){BIRTHDAYS=BIRTHDAYS.filter(x=>!profile.people.includes(x.name)||!profile.birthdays.some(b=>b.name===x.name));for(const b of profile.birthdays){const m=String(b.birthDate||'').match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);if(m)BIRTHDAYS.push({name:b.name,year:m[1]?Number(m[1]):null,month:Number(m[2]),day:Number(m[3])})}BIRTHDAYS=BIRTHDAYS.filter(x=>profile.people.includes(x.name))}birthdayToday=profile.birthdayToday||null;profileToken=token;updateBirthdays();accountAccess=profile.access;setVisiblePeople(Array.isArray(profile.people)?profile.people:PEOPLE);$('driver').replaceChildren(...['Tous',...PEOPLE].map(name=>new Option(name,name)));}
 function asShowStartup(driver,token,mode){
  localStorage.setItem(SESSION_DRIVER,driver);localStorage.setItem(SESSION_TOKEN,token);
  $('demoLogin').classList.add('hidden');$('planningHeader').classList.remove('hidden');$('planningMain').classList.remove('hidden');
- document.body.classList.remove('as-session-resuming');setPlanningMode(mode);
+ setPlanningMode(mode);
+ if(document.body.classList.contains('as-session-resuming')){
+  clearTimeout(asWelcomeRevealTimer);
+  asWelcomeRevealTimer=setTimeout(function(){
+   if(sessionToken===token&&!$('planningMain').classList.contains('hidden'))document.body.classList.remove('as-session-resuming');
+  },Math.max(0,3000-(performance.now()-window.asWelcomeStartedAt)));
+ }
 }
 async function enterAccount(driver,token){
  setASMode(false);personalDriver=driver;sessionToken=token;asStartingAccount=token;personalItems=[];
@@ -3170,7 +3175,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 
 showASMailFolder('inbox');
 function setASMode(mail){if(mail){asMailNavRestore();showASMailFolder('inbox');}else if(typeof asMailGeneration!=='undefined')asMailGeneration++;document.documentElement.classList.toggle('as-mail-mode',mail);$('asMailMain').classList.toggle('hidden',!mail);$('asLogo').innerHTML=mail?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"m3 7 9 6 9-6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 3v4m10-4v4M3 10h18m-12 5h2m3 0h2\"/></svg>";$('asCalendarCheck').classList.toggle('hidden',mail);$('asMailCheck').classList.toggle('hidden',!mail);$('asCalendarChoice').setAttribute('aria-current',String(!mail));$('asMailChoice').setAttribute('aria-current',String(mail));closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asMailChoice').onclick=function(){setASMode(true)};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=17').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=18').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -3515,7 +3520,7 @@ setInterval(function(){if(!document.hidden){updateShiftCountdown();updateBreakCo
 (async function(){
  try{
   var d=localStorage.getItem(SESSION_DRIVER),t=localStorage.getItem(SESSION_TOKEN);
-  if(d&&t)await enterAccount(d,t);else showLogin();
+  if(d&&t)await enterAccount(d,t);else setTimeout(function(){if(!sessionToken)showLogin()},Math.max(0,3000-(performance.now()-window.asWelcomeStartedAt)));
  }catch(e){
   console.warn('Reprise de session',e);
   var msg=String(e&&e.message||e||'');
@@ -4417,5 +4422,14 @@ html:not(.as-mail-mode) #planningHeader #settingsMenu .as-settings-group{border-
  html:not(.as-mail-mode) #planningHeader #asCompactToolbar #profileName{font-size:10px!important}
  html:not(.as-mail-mode) #planningHeader #asCompactToolbar :is(#scopeButton,#addQuick,#menuButton,#themeButton,#profileButton,#logoutQuick)::after{font-size:8px!important}
 }
+</style>
+<style id="as-welcome-text-v18">
+#asWelcome{background:#101f37!important}
+#asWelcome .as-welcome-content{padding:24px 12px;max-width:450px}
+#asWelcome h1{font-size:clamp(30px,7.4vw,43px);font-weight:750;line-height:1.2;letter-spacing:-.4px;overflow-wrap:anywhere}
+#asWelcome #asWelcomeDriver[hidden]{display:none!important}
+#asWelcome .as-welcome-message{margin:12px 0 34px;color:#d6ecff;font-weight:500;font-size:clamp(19px,4.8vw,24px)}
+#asWelcome .as-welcome-status{margin-top:16px;color:#b8cbe3}
+#asWelcome .as-welcome-symbol,#asWelcome img,#asWelcome svg{display:none!important}
 </style>
 </body></html>
