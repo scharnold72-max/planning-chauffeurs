@@ -1344,9 +1344,9 @@ function choixOpen(eventId,adminDriver,returnToPlanning){
  var found=choixEvents.filter(function(x){return x.id===eventId})[0];var driver=found?found.driver:(personalDriver==='Arnold'&&PEOPLE.includes(adminDriver)?adminDriver:personalDriver);
  if(found&&personalDriver!=='Arnold'&&found.driver!==personalDriver){modal('Jour de planification','<p>'+esc(found.driver)+' · '+esc(european(found.date))+' · '+esc(choixTime(found.time))+'</p>');return}
  var canAssign=!found&&personalDriver==='Arnold'&&PEOPLE.includes(adminDriver);
- var picker=canAssign?'<label>Chauffeur<select name="assignedDriver">'+PEOPLE.map(function(p){return '<option'+(p===driver?' selected':'')+'>'+esc(p)+'</option>'}).join('')+'</select></label>':'';
- modal(found?'Modifier le jour de planification':canAssign?'Ajouter un jour de planification':'Ajouter votre jour de planification','<form id="choixForm" class="choix-form">'+picker+'<label>Date<input type="date" name="date" required value="'+esc(found?found.date:selected)+'"></label><label>Heure<input type="time" name="time" required value="'+esc(found?choixTime(found.time):'')+'"></label><div class="actions"><button class="primary" type="submit">Enregistrer</button>'+(found?'<button type="button" id="choixDelete">Supprimer</button>':'')+'</div><p id="choixStatus" class="muted"></p></form>');
- if(returnToPlanning)
+ var picker=canAssign?'<label>Chauffeur<select name="assignedDriver">'+PEOPLE.map(function(p){return '<option'+(p===driver?' selected':'')+'>'+esc(p)+'</option>'}).join('')+'</select></label>':'<label>Chauffeur<span class="as-choice-owner">'+esc(driver)+'</span></label>';
+ modal(found?'Modifier le jour de planification':canAssign?'Ajouter un jour de planification':'Ajouter votre jour de planification','<form id="choixForm" class="choix-form">'+picker+'<div class="as-choice-fields"><label>Date<input type="date" name="date" required value="'+esc(found?found.date:selected)+'"></label><label>Heure<input type="time" name="time" required value="'+esc(found?choixTime(found.time):'')+'"></label></div><div class="as-fav-footer as-choice-actions"><button type="button" id="asChoiceCancel">Annuler</button><button class="primary" type="submit">Enregistrer</button>'+(found?'<button type="button" id="choixDelete">Supprimer</button>':'')+'</div><p id="choixStatus" class="muted"></p></form>');
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');$('asChoiceCancel').onclick=function(){if(returnToPlanning)returnToPlanning();else close()};
  $('choixForm').onsubmit=async function(e){e.preventDefault();var f=e.target,btn=f.querySelector('[type=submit]');btn.disabled=true;try{await call('choixSave',{id:found?found.id:'',driver:canAssign?f.elements.assignedDriver.value:driver,date:f.elements.date.value,time:f.elements.time.value});if(!returnToPlanning)close();await choixLoad();if(returnToPlanning&&f.isConnected)returnToPlanning();}catch(err){$('choixStatus').textContent='Erreur : '+err.message}finally{btn.disabled=false}};
  if(found)$('choixDelete').onclick=async function(){if(!confirm('Supprimer ce choix des horaires ?'))return;try{await call('choixDelete',found.id);var previous=$('choixForm');if(!returnToPlanning)close();await choixLoad();if(returnToPlanning&&previous.isConnected)returnToPlanning()}catch(e){$('choixStatus').textContent='Erreur : '+e.message}};
 }
@@ -5227,5 +5227,19 @@ html[data-mode="dark"][data-mode] #overlay .att-dialog #attSave{color:#172B45!im
 html #overlay .att-dialog #attCount{background:var(--unified-date,#DDE8F3);color:var(--unified-ink,#203950)!important;border-radius:8px;padding:10px;text-align:center;font-weight:650}
 html #overlay .att-dialog #attStatus:empty{display:none}
 @media(max-width:760px){html[data-mode][data-mode] #overlay .att-dialog .att-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}html #overlay .att-dialog .att-columns{grid-template-columns:minmax(0,1fr)}html #overlay .att-dialog .att-table{font-size:11px}html #overlay .att-dialog .att-page-head span{text-align:left}html #overlay .att-dialog .att-actions button{white-space:normal}}
+</style>
+<style id="as-choice-appointment-modern">
+html[data-mode][data-mode] #overlay .dialog:has(#choixForm){width:min(450px,calc(100vw - 24px))!important;max-width:450px!important}
+#choixForm{display:grid;gap:12px;color:var(--unified-ink,#203950)}
+#choixForm label{display:grid;gap:5px;margin:0;min-width:0;font-size:12px;color:var(--unified-muted,#52677C)}
+#choixForm .as-choice-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html[data-mode][data-mode] #overlay #choixForm :is(input,select,.as-choice-owner){display:block;width:100%;min-width:0;min-height:42px;margin:0!important;padding:9px!important;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:8px!important;box-shadow:none!important;font-size:14px!important}
+html[data-mode="dark"] #choixForm :is(input,select){color-scheme:dark}
+html #overlay #choixForm .as-choice-actions{margin-top:0!important}
+html[data-mode][data-mode] #overlay #choixForm .as-choice-actions .primary{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
+html[data-mode="dark"][data-mode] #overlay #choixForm .as-choice-actions .primary{color:#172B45!important}
+html #overlay #choixForm #choixDelete{grid-column:1/-1;color:#a32e40!important}
+html[data-mode="dark"] #overlay #choixForm #choixDelete{color:#ffb9b9!important}
+#choixStatus:empty{display:none}
 </style>
 </body></html>
