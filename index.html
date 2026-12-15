@@ -3509,8 +3509,9 @@ function planningDriverOptions(defaultDriver){
 function openProfileImport(){
  if(!PEOPLE.includes(personalDriver))return;
  var owner=personalDriver,isAdmin=owner==='Arnold';
- modal('Importer un fichier ICS','<div class="choix-form">'+(isAdmin?'<select id="adminIcsDriver" aria-label="Nom">'+planningDriverOptions(owner)+'</select>':'<p><strong>'+esc(owner)+'</strong></p>')+'<div class="actions"><button type="button" class="primary" id="adminChooseIcs">Choisir un fichier ICS</button></div><input id="adminIcsFile" type="file" accept=".ics,text/calendar" class="hidden"></div>');
+ modal('Importer un fichier ICS','<div id="asIcsImport" class="choix-form">'+(isAdmin?'<label>Chauffeur<select id="adminIcsDriver">'+planningDriverOptions(owner)+'</select></label>':'<label>Chauffeur<strong class="as-ics-owner">'+esc(owner)+'</strong></label>')+'<div class="as-fav-footer"><button type="button" id="asIcsImportClose">Fermer</button><button type="button" class="primary" id="adminChooseIcs">Choisir un fichier ICS</button></div><input id="adminIcsFile" type="file" accept=".ics,text/calendar" class="hidden"></div>');
  
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');$('asIcsImportClose').onclick=close;
  $('adminChooseIcs').onclick=function(){$('adminIcsFile').click()};
  $('adminIcsFile').onchange=function(){if(this.files[0]&&personalDriver===owner)importICS(this.files[0],isAdmin?$('adminIcsDriver').value:owner)};
 }
@@ -5304,5 +5305,16 @@ html[data-mode="dark"] #asIcsExport :is(input,select){color-scheme:dark}
 html #overlay #asIcsExport .as-fav-footer{margin-top:0!important}
 html[data-mode][data-mode] #overlay #asIcsExport .primary{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
 html[data-mode="dark"][data-mode] #overlay #asIcsExport .primary{color:#172B45!important}
+</style>
+<style id="as-ics-import-theme">
+html[data-mode][data-mode] #overlay .dialog:has(#asIcsImport){width:min(450px,calc(100vw - 24px))!important;max-width:450px!important}
+#asIcsImport{display:grid;gap:12px;color:var(--unified-ink,#203950)}
+#asIcsImport label{display:grid;gap:5px;margin:0;min-width:0;font-size:12px;color:var(--unified-muted,#52677C)}
+html[data-mode][data-mode] #overlay #asIcsImport :is(select,.as-ics-owner){display:block;width:100%;min-width:0;min-height:42px;margin:0!important;padding:8px!important;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:8px!important;box-shadow:none!important;font-size:14px!important}
+html[data-mode="dark"] #asIcsImport select{color-scheme:dark}
+html #overlay #asIcsImport .as-fav-footer{margin-top:0!important}
+html[data-mode][data-mode] #overlay #asIcsImport .primary{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important}
+html[data-mode="dark"][data-mode] #overlay #asIcsImport .primary{color:#172B45!important}
+#asIcsImport #adminIcsFile{display:none!important}
 </style>
 </body></html>
