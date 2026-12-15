@@ -1865,18 +1865,24 @@ function attach(r){
 
 }
 function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function report(from,to,driver){
- if(driver!==personalDriver){alert('Rapport personnel réservé au chauffeur concerné.');return}
- if(!from||!to||from>to){alert('Choisissez une période valide.');return}
+function reportData(from,to,driver){
+ if(driver!==personalDriver||!from||!to||from>to)return null;
  var list=items().filter(x=>x.r.driver===driver&&x.r.date>=from&&x.r.date<=to).sort((a,b)=>a.r.date.localeCompare(b.r.date)||a.i-b.i);
  var sumDelta=list.reduce((n,x)=>n+x.c.delta,0),sumPause=list.reduce((n,x)=>n+x.c.credited,0),sumTotal=list.reduce((n,x)=>n+x.c.total,0);
+ return {from:from,to:to,driver:driver,list:list,sumDelta:sumDelta,sumPause:sumPause,sumTotal:sumTotal};
+}
+function report(from,to,driver,preview){
+ if(driver!==personalDriver){alert('Rapport personnel réservé au chauffeur concerné.');return}
+ if(!from||!to||from>to){alert('Choisissez une période valide.');return}
+ var data=preview&&preview.driver===driver&&preview.from===from&&preview.to===to?preview:reportData(from,to,driver);
+ var list=data.list,sumDelta=data.sumDelta,sumPause=data.sumPause,sumTotal=data.sumTotal;
  var w=window.open('','_blank');if(!w){alert('Autorisez les fenêtres pop-up pour imprimer le rapport.');return}
  var rows=list.map(x=>'<tr><td>'+h(european(x.r.date))+'</td><td>'+h(x.r.job)+'</td><td>'+(x.i+1)+'</td><td>'+h(x.s.end)+'</td><td>'+h(x.real)+'</td><td>'+format(x.c.delta)+'</td><td>'+(x.c.credited?x.c.credited+' min':'—')+'</td><td>'+format(x.c.total)+'</td></tr>').join('');
  var totalHours=(sumTotal<0?'−':'')+Math.floor(Math.abs(sumTotal)/60)+'h'+String(Math.abs(sumTotal)%60).padStart(2,'0');
  var html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>AS Calendrier · Heures réelles</title><style>body{font:14px Arial;margin:24px auto;max-width:1100px;padding:0 12px;text-align:center;color:#18304b}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #aebbc8;text-align:center}th{background:#edf3fb}h1{font-size:22px}tfoot td{font-weight:bold;background:#edf3fb}tfoot td:first-child{text-align:right}button{margin-top:18px;padding:8px 14px}@media print{button{display:none}}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>AS Calendrier · Heures supplémentaires mensuelles</h1><p>Chauffeur : '+h(driver)+' · Du '+h(european(from))+' au '+h(european(to))+'</p><table><thead><tr><th>Date</th><th>JT</th><th>Tranche</th><th>Fin prévue</th><th>Fin réelle</th><th>Écart</th><th>Pause comptabilisée</th><th>Total retenu</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="7">Total</td><td>'+h(totalHours)+'</td></tr></tfoot></table><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></body></html>';
  w.document.open();w.document.write(html);w.document.close();
 }
-window.asRealHoursReport=report;
+window.asRealHoursReport=report;window.asRealHoursPreview=reportData;
 window.asLedgerActualDelta=function(r){return items().filter(x=>x.r===r).reduce((n,x)=>n+x.c.total,0)};
 var oldDetail=detail;
 detail=function(id){oldDetail(id);var r=records.find(x=>x.id===id);if(r)attach(r)};
@@ -2057,8 +2063,33 @@ function asHoursLedger(){
  $('asCapCalc').onclick=function(){var fields=['asCapTarget','asCapBefore','asCapHours'].map(id=>$(id)),nums=fields.map(x=>Number(x.value));if(fields.some(x=>!x.value)||nums.some(n=>!Number.isFinite(n)||n<0)||nums[0]<=0){$('asCapResult').textContent='Renseignez les trois valeurs.';return}var normal=Math.min(nums[2],Math.max(0,nums[0]-nums[1]));$('asCapResult').textContent='À 100 % : '+normal.toFixed(2)+' h · À 125 % : '+(nums[2]-normal).toFixed(2)+' h'};
 }
 
+function asOpenMonthlyHours(){
+ var today=new Date(),owner=personalDriver,month=iso(today).slice(0,7),snapshot=null;
+ modal('Heures supplémentaires','<div id="asMonthlyHours"><div class="as-monthly-top"><label for="asDocMonth">Mois<input id="asDocMonth" type="month" min="1900-01" max="2100-12" value="'+month+'"></label><span class="as-monthly-owner"><small>Chauffeur</small><strong>'+h(owner)+'</strong></span></div><div id="asMonthlyResult" aria-live="polite"></div><p class="as-monthly-note">Calcul selon les fins réelles enregistrées et les journées chargées sur cet appareil. Les pauses retenues sont déjà comprises dans le total.</p><div class="as-fav-footer"><button type="button" id="asMonthlyClose">Fermer</button><button type="button" id="asDocHours" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Créer PDF</button></div></div>');
+ document.querySelector('.dialog').classList.add('as-favorites-dialog');$('overlay').classList.add('as-favorites-backdrop');
+ var input=$('asDocMonth'),out=$('asMonthlyResult'),button=$('asDocHours');
+ function hm(n,signed){return (n<0?'−':signed&&n>0?'+':'')+String(Math.floor(Math.abs(n)/60)).padStart(2,'0')+':'+String(Math.abs(n)%60).padStart(2,'0')}
+ function tone(n){return n>0?' as-monthly-positive':n<0?' as-monthly-negative':''}
+ function update(){
+  snapshot=null;button.disabled=true;
+  var m=input.value;
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||!input.validity.valid){out.textContent='Choisissez un mois valide.';return}
+  if(!sessionToken||owner!==personalDriver||typeof window.asRealHoursPreview!=='function'){out.textContent='Rapport indisponible.';return}
+  var parts=m.split('-'),from=m+'-01',to=m+'-'+String(new Date(Number(parts[0]),Number(parts[1]),0).getDate()).padStart(2,'0');
+  var d=window.asRealHoursPreview(from,to,owner);if(!d){out.textContent='Rapport indisponible.';return}
+  var days=new Set(d.list.map(x=>x.r.date)).size;
+  var detail=d.list.length?'<details class="as-monthly-details"><summary>Détail des tranches · '+d.list.length+'</summary><div class="as-monthly-rows">'+d.list.map(x=>'<div class="as-monthly-row"><div class="as-monthly-row-head"><strong>'+h(european(x.r.date))+'</strong><span>JT '+h(x.r.job||'—')+' · Tranche '+(x.i+1)+'</span><b class="'+tone(x.c.total).trim()+'">'+hm(x.c.total,true)+'</b></div><div class="as-monthly-row-info"><span>Prévue : '+h(x.s.end)+'</span><span>Réelle : '+h(x.real)+'</span><span>Écart : '+hm(x.c.delta,true)+'</span><span>Pause : '+hm(x.c.credited,false)+'</span></div></div>').join('')+'</div></details>':'<div class="as-monthly-empty">Aucune tranche avec une fin réelle calculable pour ce mois.</div>';
+  out.innerHTML='<div class="as-monthly-total"><small>Total mensuel retenu</small><strong class="'+tone(d.sumTotal).trim()+'">'+hm(d.sumTotal,true)+'</strong><span>'+days+' journée(s) · '+d.list.length+' tranche(s)</span></div><div class="as-monthly-stats"><div><small>Écarts réels</small><strong class="'+tone(d.sumDelta).trim()+'">'+hm(d.sumDelta,true)+'</strong></div><div><small>Pauses comptabilisées</small><strong>'+hm(d.sumPause,false)+'</strong></div></div>'+detail;
+  snapshot=d;button.disabled=false;
+ }
+ input.addEventListener('input',update);input.addEventListener('change',update);
+ $('asMonthlyClose').onclick=close;
+ button.onclick=function(){if(!snapshot||!sessionToken||owner!==personalDriver)return;window.asRealHoursReport(snapshot.from,snapshot.to,owner,snapshot)};
+ update();
+}
 function open(kind){
  if(!sessionToken)return;
+ if(kind==='hours')return asOpenMonthlyHours();
  if(kind==='ledger')return asHoursLedger();
  if(kind==='favorites')return asOpenFavorites();
  var titles={hours:'PDF des heures supplémentaires',bonus:'PDF des bonifications',balance:'Bilan des journées'};
@@ -3180,7 +3211,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=36').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=37').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -4869,5 +4900,41 @@ html #overlay .as-favorites-dialog .as-fav-footer #asFavPrintButton{background:v
 html[data-mode="dark"] #overlay .as-favorites-dialog .as-fav-footer #asFavPrintButton{color:#172B45!important}
 html #overlay .as-favorites-dialog .as-fav-footer #asFavPrintButton:disabled{opacity:.48!important;cursor:not-allowed;filter:none!important}
 @media(max-width:480px){html[data-mode] #overlay .as-favorites-dialog #dialogBody{padding:12px!important}html #overlay .as-favorites-dialog .as-fav-footer button{font-size:12px!important}html #overlay .as-favorites-dialog #asFavEntries .as-fav-jt{font-size:15px!important}html #overlay .as-favorites-dialog #asFavEntries .as-fav-actions button{padding:6px!important}}
+</style>
+<style id="as-monthly-hours-v37">
+#overlay .as-favorites-dialog:has(#asMonthlyHours){max-width:600px!important;width:min(600px,calc(100vw - 24px))!important}
+#asMonthlyHours{display:grid;gap:13px;min-width:0;font-variant-numeric:tabular-nums}
+#asMonthlyHours .as-monthly-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:12px}
+#asMonthlyHours .as-monthly-top label,#asMonthlyHours .as-monthly-owner{display:grid;gap:5px;font-size:12px;font-weight:650;color:var(--unified-muted,#52677C);min-width:0}
+html #overlay #asMonthlyHours input[type=month]{width:100%;min-width:0;min-height:44px!important;background:var(--unified-day,#EDF1F5)!important;color:var(--unified-ink,#203950)!important;border:1px solid var(--unified-line,#D9E1E8)!important;border-radius:7px!important;font:inherit;font-size:14px;padding:8px!important;box-shadow:none!important;color-scheme:light}
+html[data-mode=dark] #overlay #asMonthlyHours input[type=month]{color-scheme:dark}
+#asMonthlyHours .as-monthly-owner strong{font-size:15px;color:var(--unified-ink,#203950);overflow-wrap:anywhere}
+#asMonthlyResult{display:grid;gap:9px}
+#asMonthlyHours .as-monthly-total{display:grid;gap:5px;text-align:center;padding:19px 10px;border:1px solid var(--unified-line,#D9E1E8);background:var(--unified-date,#DDE8F3);border-radius:9px}
+#asMonthlyHours .as-monthly-total small{font-size:13px;font-weight:650;color:var(--unified-ink,#203950)}
+#asMonthlyHours .as-monthly-total strong{font-size:36px;line-height:1.1;letter-spacing:.4px;color:var(--unified-ink,#203950)}
+#asMonthlyHours .as-monthly-total span,#asMonthlyHours .as-monthly-stats small{font-size:12px;color:var(--unified-muted,#52677C)}
+#asMonthlyHours .as-monthly-stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#asMonthlyHours .as-monthly-stats>div{display:grid;gap:6px;min-width:0;padding:12px;background:var(--unified-day,#EDF1F5);border:1px solid var(--unified-line,#D9E1E8);border-radius:7px}
+#asMonthlyHours .as-monthly-stats strong{font-size:21px;color:var(--unified-ink,#203950)}
+#asMonthlyHours .as-monthly-positive{color:#176B42!important}
+#asMonthlyHours .as-monthly-negative{color:#A7273A!important}
+html[data-mode=dark] #asMonthlyHours .as-monthly-positive{color:#8FE1B1!important}
+html[data-mode=dark] #asMonthlyHours .as-monthly-negative{color:#FFB9B9!important}
+#asMonthlyHours .as-monthly-details{border:1px solid var(--unified-line,#D9E1E8);border-radius:7px;padding:10px}
+#asMonthlyHours summary{font-weight:650;font-size:13px;cursor:pointer}
+#asMonthlyHours .as-monthly-rows{display:grid;gap:8px;margin-top:10px}
+#asMonthlyHours .as-monthly-row{background:var(--unified-day,#EDF1F5);border-radius:6px;padding:8px;display:grid;gap:6px}
+#asMonthlyHours .as-monthly-row-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+#asMonthlyHours .as-monthly-row-head b{margin-left:auto;font-size:14px}
+#asMonthlyHours .as-monthly-row-info{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;color:var(--unified-muted,#52677C)}
+#asMonthlyHours .as-monthly-empty{padding:11px;text-align:center;color:var(--unified-muted,#52677C);font-size:12px;border:1px dashed var(--unified-line,#D9E1E8);border-radius:7px}
+#asMonthlyHours .as-monthly-note{font-size:12px;line-height:1.45;color:var(--unified-muted,#52677C);margin:0}
+html #overlay #asMonthlyHours .as-fav-footer{margin-top:0!important}
+html #overlay #asMonthlyHours #asDocHours{background:var(--unified-accent,#35577F)!important;color:#fff!important;border-color:var(--unified-accent,#35577F)!important;display:flex;align-items:center;justify-content:center;gap:6px}
+html[data-mode=dark] #overlay #asMonthlyHours #asDocHours{color:#172B45!important}
+#asMonthlyHours #asDocHours svg{width:18px;height:18px;flex:none}
+#asMonthlyHours #asDocHours:disabled{opacity:.45!important;cursor:not-allowed}
+@media(max-width:400px){#asMonthlyHours{gap:10px}#asMonthlyHours .as-monthly-total strong{font-size:32px}#asMonthlyHours .as-monthly-stats>div{padding:9px}#asMonthlyHours .as-monthly-stats small{font-size:11px}}
 </style>
 </body></html>
