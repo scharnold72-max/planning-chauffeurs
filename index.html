@@ -3431,15 +3431,17 @@ async function openProfileUsers(){
   form.innerHTML='<div class="as-driver-heading"><span class="as-avatar">'+(admin?'🛡️':'👤')+'</span><div><h3>Fiche conducteur</h3><strong>'+esc(user.name)+'</strong></div></div>'+
    '<div class="as-driver-grid"><label>Prénom / Nom de connexion<input name="name" required maxlength="50" value="'+esc(user.name)+'" '+(admin?'readonly':'')+'></label><label>Nom de famille<input disabled placeholder="Synchronisation à configurer"></label>'+
    '<label>Date de naissance<input name="birthDate" type="date" value="'+esc(user.birthDate||'')+'" '+(admin?'readonly':'')+'></label><label>Téléphone<input type="tel" disabled placeholder="Synchronisation à configurer"></label>'+
-   '<label>N° d’agent<input name="agent" required maxlength="80" value="'+esc(user.agent||'')+'" '+(admin?'readonly':'')+'></label><label>Accès<span class="as-driver-read">'+(admin?'Administrateur':membership.length?'Groupe':'Individuel')+'</span></label></div>'+
-   '<h4>Appartenance aux groupes</h4><div class="as-driver-groups">'+(admin?'<p>Accès administrateur conservé.</p>':groups.filter(g=>g.id).map(g=>'<label><input type="checkbox" name="groupIds" value="'+esc(String(g.id))+'" '+(membership.includes(String(g.id))?'checked':'')+'>'+esc(g.name)+'</label>').join('')||'<p>Aucun groupe créé.</p>')+'</div>'+
-   '<div class="as-user-code"><span>Code d’accès</span><div class="as-code-actions"><span data-profile-code>••••••</span><button type="button" data-profile-reveal>Afficher</button><button type="button" data-profile-rotate>Renouveler</button></div></div>'+
+   '<label>N° d’agent<input name="agent" required maxlength="80" value="'+esc(user.agent||'')+'" '+(admin?'readonly':'')+'></label><label>Type d’accès'+(admin?'<span class="as-driver-read">Administrateur</span>':'<select name="groupId"><option value="">Individuel</option>'+(membership.length>1?'<option value="__keep" selected>Groupes actuels ('+membership.length+')</option>':'')+groups.filter(g=>g.id).map(g=>'<option value="'+esc(String(g.id))+'" '+(membership.length===1&&membership[0]===String(g.id)?'selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select>')+'</label></div>'+
+   '<h4>Accès</h4><div class="as-credentials"><div><small>Nom de connexion</small><strong>'+esc(user.name)+'</strong></div><div><small>Code d’accès</small><strong data-profile-code>••••••</strong></div><button type="button" data-profile-reveal title="Afficher / masquer le code">Afficher</button><button type="button" data-profile-copy title="Copier les identifiants">Copier</button><button type="button" data-profile-rotate title="Renouveler le code">Renouveler</button></div>'+
    '<p class="as-admin-status" role="status" aria-live="polite"></p><div class="as-fav-footer"><button type="button" data-profile-back>Retour</button><button type="submit" class="primary" '+(admin?'disabled':'')+'>Enregistrer</button></div>';
   panel.replaceChildren(form);
   form.querySelector('[data-profile-back]').onclick=()=>refresh().catch(e=>status(e.message));
-  form.querySelector('[data-profile-reveal]').onclick=e=>run(e.currentTarget,async()=>{if(!user.canReveal)return status('Code non récupérable.');const out=await call('listUsers',{revealName:user.name});form.querySelector('[data-profile-code]').textContent=out.code||'Indisponible'});
-  form.querySelector('[data-profile-rotate]').onclick=e=>{if(confirm('Remplacer le code de '+user.name+' ?'))run(e.currentTarget,async()=>{const out=await call('rotateUserCode',{name:user.name});form.querySelector('[data-profile-code]').textContent=out.code})};
-  form.onsubmit=e=>{e.preventDefault();if(admin||personalDriver!=='Arnold')return;const data=new FormData(form),newName=String(data.get('name')).trim(),agent=String(data.get('agent')).trim(),birthDate=String(data.get('birthDate')),wanted=data.getAll('groupIds');if(!newName||!agent)return;run(form.querySelector('[type=submit]'),async()=>{
+  let visibleCode='';
+  async function getCode(){if(personalDriver!=='Arnold'||!form.isConnected)throw Error('Accès non autorisé.');if(visibleCode)return visibleCode;if(!user.canReveal)throw Error('Code non récupérable. Renouvelez le code.');const out=await call('listUsers',{revealName:user.name});if(!out.code)throw Error('Code indisponible.');return String(out.code)}
+  form.querySelector('[data-profile-reveal]').onclick=e=>run(e.currentTarget,async()=>{if(visibleCode){visibleCode='';form.querySelector('[data-profile-code]').textContent='••••••';return}visibleCode=await getCode();form.querySelector('[data-profile-code]').textContent=visibleCode});
+  form.querySelector('[data-profile-copy]').onclick=e=>run(e.currentTarget,async()=>{const code=await getCode();const message='AS Calendrier\nNom de connexion : '+user.name+'\nCode d’accès : '+code+'\n'+location.origin+location.pathname;try{await navigator.clipboard.writeText(message);status('Identifiants copiés. À transmettre en privé.')}catch(err){status('Copie indisponible. Affichez le code pour le copier manuellement.')}});
+  form.querySelector('[data-profile-rotate]').onclick=e=>{if(confirm('Remplacer le code de '+user.name+' ?'))run(e.currentTarget,async()=>{const out=await call('rotateUserCode',{name:user.name});visibleCode=String(out.code||'');form.querySelector('[data-profile-code]').textContent=visibleCode||'Indisponible'})};
+  form.onsubmit=e=>{e.preventDefault();if(admin||personalDriver!=='Arnold')return;const data=new FormData(form),newName=String(data.get('name')).trim(),agent=String(data.get('agent')).trim(),birthDate=String(data.get('birthDate')),groupId=String(data.get('groupId')||''),wanted=groupId==='__keep'?membership:groupId?[groupId]:[];if(!newName||!agent)return;run(form.querySelector('[type=submit]'),async()=>{
    if(!confirm('Enregistrer la fiche et les groupes de '+user.name+' ?'))return;
    if(newName!==user.name||agent!==String(user.agent||'')||birthDate!==String(user.birthDate||''))await call('updateUser',{name:user.name,newName,agent,birthDate});
    const latest=await call('listGroups');
@@ -5354,5 +5356,14 @@ html[data-mode="dark"][data-mode] #userAdmin .as-danger-button{color:#ffb9b9!imp
 #userAdmin input[type=checkbox]{accent-color:var(--unified-accent,#35577F)}
 #userAdmin .as-admin-status{color:var(--unified-ink,#203950)!important}
 @media(max-width:390px){#userAdmin .as-driver-grid{grid-template-columns:1fr}}
+</style>
+<style id="as-driver-access-simple">
+#userAdmin .as-driver-grid select{width:100%;min-width:0;min-height:40px;padding:9px}
+#userAdmin .as-credentials{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid var(--unified-line,#D9E1E8);border-radius:8px}
+#userAdmin .as-credentials>div{display:grid;gap:4px;flex:1;min-width:70px;overflow-wrap:anywhere}
+#userAdmin .as-credentials small{font-size:10px;color:var(--unified-muted,#52677C)}
+#userAdmin .as-credentials strong{font-size:13px}
+#userAdmin .as-credentials button{font-size:11px;padding:7px}
+@media(max-width:480px){#userAdmin .as-credentials>div{flex:1 1 40%}#userAdmin .as-credentials button{flex:1}}
 </style>
 </body></html>
