@@ -158,6 +158,13 @@ public class MainActivity extends Activity {
  }
  private void showPermissions(){permissionsBox=column();permissionsDialog=sheet("Autorisations Android","Autorisations nécessaires aux rappels et au minuteur.",permissionsBox,true,null);refreshPermissions();}
  private void testTimer(boolean overlay){if(overlay&&!Settings.canDrawOverlays(this)){Toast.makeText(this,"Autorisez l’affichage flottant.",Toast.LENGTH_LONG).show();return;}try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));if(!overlay)Toast.makeText(this,"Verrouillez puis rallumez l’écran.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,"Test indisponible",Toast.LENGTH_LONG).show();}}
+ private void showNextReminders(){
+  LinearLayout body=column();long now=System.currentTimeMillis();java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("EEE dd.MM · HH:mm",java.util.Locale.FRANCE);
+  try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(String kind:new String[]{"work","pause","personal"}){JSONObject next=null;for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);if(!x.optBoolean("voice")||!kind.equals(x.optString("kind"))||x.optLong("at")<=now||!ReminderReceiver.voiceAllowed(this,x))continue;if(next==null||x.optLong("at")<next.optLong("at"))next=x;}
+   LinearLayout card=section(body,kind.equals("work")?"Travail":kind.equals("pause")?"Pause et reprise":"Rendez-vous personnels");full(card,text(next==null?"Aucune annonce à venir":fmt.format(new java.util.Date(next.optLong("at")))+(kind.equals("personal")?"":" · "+VoiceAnnouncement.fullPlace(next.optString("place"))),14,0xff173b5e,false));}
+  }catch(Exception ignored){full(body,text("Rappels indisponibles.",14,0xffa52a2a,false));}
+  full(body,text("Dernière synchronisation : "+syncState,12,0xff526a80,false));sheet("Prochains rappels","Annonces vocales enregistrées sur cet appareil",body,true,null);
+ }
  private void settings(){
  android.content.SharedPreferences p=ReminderReceiver.prefs(this);LinearLayout body=column();final AlertDialog[] dialog={null};final DurationField[] fields=new DurationField[7];
  Switch enabled=toggle("Activer les rappels",p.getBoolean("enabled",false));full(body,enabled);
@@ -174,7 +181,7 @@ public class MainActivity extends Activity {
  personalField[0].setEnabled(!personalCustom.isChecked());personalCustom.setOnCheckedChangeListener((button,checked)->personalField[0].setEnabled(!checked));
  full(personal,text("Le minuteur et la voix commencent avant le rendez-vous selon ce délai.",12,0xff526a80,false));
  LinearLayout timer=section(body,"05  Minuteurs");Switch floating=toggle("Minuteur flottant · service et pauses",p.getBoolean("floating",false));full(timer,floating);full(timer,text("Une fréquence vide désactive les répétitions.",12,0xff526a80,false));
- LinearLayout checks=section(body,"06  Vérifications facultatives");pair(checks,action("Tester le réveil",()->{try{startForegroundService(new Intent(this,WakeAlarmService.class));}catch(Exception e){Toast.makeText(this,"Réveil indisponible",Toast.LENGTH_LONG).show();}},false),action("Tester la voix",()->VoiceAnnouncement.test(this),false));pair(checks,action("Test flottant",()->testTimer(true),false),action("Test écran verrouillé",()->testTimer(false),false));
+ LinearLayout checks=section(body,"06  Vérifications facultatives");full(checks,action("Prochains rappels programmés",()->showNextReminders(),false));pair(checks,action("Tester le réveil",()->{try{startForegroundService(new Intent(this,WakeAlarmService.class));}catch(Exception e){Toast.makeText(this,"Réveil indisponible",Toast.LENGTH_LONG).show();}},false),action("Tester la voix",()->VoiceAnnouncement.test(this),false));pair(checks,action("Test flottant",()->testTimer(true),false),action("Test écran verrouillé",()->testTimer(false),false));
  dialog[0]=sheet("Réglages des rappels","Durées en heures : minutes · HH:MM",body,true,()->{try{
  int a=fields[0].value(),b=fields[1].value(),c=fields[5].value(),lead=fields[2].value(),first=fields[3].value(),last=fields[4].value(),pa=fields[6].value(),pe=personalField[1].value(),pl=personalField[0].value();
  p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).putBoolean("workVoice",workVoice.isChecked()).putBoolean("pauseVoice",pauseVoice.isChecked()).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putInt("personalLead",pl).putBoolean("personalCustomLead",personalCustom.isChecked()).putBoolean("personalFloating",personalFloat.isChecked()).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
@@ -212,6 +219,7 @@ public class MainActivity extends Activity {
   if(p.getBoolean("personalVoice",true))voices(out,begin,t,t,p.getInt("personalEvery",5),"personal","");
  }} 
  ReminderReceiver.replace(this,out);
+ if(active)ReminderReceiver.catchUpVoice(this,out);
  int count=0;long now=System.currentTimeMillis();for(int k=0;k<out.length();k++)if(out.getJSONObject(k).optLong("end")>now)count++;
  syncState=count+" rappels / minuteurs synchronisés";paintStatus();
  }catch(Exception ex){syncState="Erreur de synchronisation : "+ex.getClass().getSimpleName();paintStatus();}});
