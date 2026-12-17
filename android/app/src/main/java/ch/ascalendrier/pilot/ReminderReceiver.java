@@ -31,7 +31,7 @@ public class ReminderReceiver extends BroadcastReceiver {
   return (place.isEmpty()?"":place+" · ")+time;
  }
  static void show(Context c,JSONObject x){if(!prefs(c).getBoolean("enabled",false))return;channels(c);boolean timer=x.optBoolean("timer");long left=x.optLong("end")-System.currentTimeMillis();if(timer&&left<=0)return;
- Notification.Builder b=new Notification.Builder(c,timer?"timer_details":"alarm").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(x.optString("title")).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(!timer);
+ Notification.Builder b=new Notification.Builder(c,timer?"timer_details":"alarm").setSmallIcon(R.drawable.ic_as_notification).setContentTitle(x.optString("title")).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(!timer);
  if(timer)b.setVisibility("personal".equals(x.optString("kind"))?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_PUBLIC).setContentText(timerDetails(x)).setWhen(x.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(left).setOngoing(true);else b.setCategory(Notification.CATEGORY_ALARM).setContentText("Rappel AS Calendrier");
  try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
  if(timer&&prefs(c).getBoolean("floating",false)){try{c.startForegroundService(new Intent(c,FloatingTimerService.class));}catch(Exception ignored){}}
