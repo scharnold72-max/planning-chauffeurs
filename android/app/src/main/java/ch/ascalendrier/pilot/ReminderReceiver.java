@@ -15,9 +15,28 @@ public class ReminderReceiver extends BroadcastReceiver {
  }
  static int id(JSONObject x){return x.toString().hashCode() & 0x7fffffff;}
  static PendingIntent pending(Context c,JSONObject x,int flags){return PendingIntent.getBroadcast(c,id(x),new Intent(c,ReminderReceiver.class).putExtra("item",x.toString()),flags|PendingIntent.FLAG_IMMUTABLE);}
- static synchronized void replace(Context c,JSONArray next){String raw=next.toString(),old=prefs(c).getString("items","[]");boolean exact=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager.class).canScheduleExactAlarms();boolean reschedule=exact&&!prefs(c).getBoolean("voiceAlarmClockV12",false);if(!exact)prefs(c).edit().remove("voiceAlarmClockV12").apply();if(raw.equals(old)&&!reschedule){try{long now=System.currentTimeMillis();for(int k=0;k<next.length();k++){JSONObject item=next.getJSONObject(k);if(item.optBoolean("timer")&&item.optLong("at")<=now&&item.optLong("end")>now)show(c,item);}}catch(Exception ignored){}return;}
+ static synchronized void replace(Context c,JSONArray next){String raw=next.toString(),old=prefs(c).getString("items","[]");boolean exact=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager.class).canScheduleExactAlarms();boolean reschedule=exact&&!prefs(c).getBoolean("voiceAlarmClockV14",false);if(!exact)prefs(c).edit().remove("voiceAlarmClockV14").apply();if(raw.equals(old)&&!reschedule){try{long now=System.currentTimeMillis();for(int k=0;k<next.length();k++){JSONObject item=next.getJSONObject(k);if(item.optBoolean("timer")&&item.optLong("at")<=now&&item.optLong("end")>now)show(c,item);}}catch(Exception ignored){}return;}
  AlarmManager m=c.getSystemService(AlarmManager.class);NotificationManager n=c.getSystemService(NotificationManager.class);
- try{JSONArray prev=new JSONArray(old);java.util.HashSet<String> keep=new java.util.HashSet<>();for(int i=0;i<next.length();i++)keep.add(next.getJSONObject(i).toString());for(int i=0;i<prev.length();i++){JSONObject x=prev.getJSONObject(i);if(!keep.contains(x.toString())){PendingIntent p=pending(c,x,PendingIntent.FLAG_NO_CREATE);if(p!=null){m.cancel(p);p.cancel();}n.cancel(id(x));}}prefs(c).edit().putString("items",raw).apply();java.util.HashSet<String> before=new java.util.HashSet<>();for(int i=0;i<prev.length();i++)before.add(prev.getJSONObject(i).toString());for(int i=0;i<next.length();i++){JSONObject x=next.getJSONObject(i);if(reschedule||!before.contains(x.toString()))schedule(c,x);}if(reschedule)prefs(c).edit().putBoolean("voiceAlarmClockV12",true).apply();}catch(Exception ignored){}
+ try{JSONArray prev=new JSONArray(old);java.util.HashSet<String> keep=new java.util.HashSet<>();for(int i=0;i<next.length();i++)keep.add(next.getJSONObject(i).toString());for(int i=0;i<prev.length();i++){JSONObject x=prev.getJSONObject(i);if(!keep.contains(x.toString())){PendingIntent p=pending(c,x,PendingIntent.FLAG_NO_CREATE);if(p!=null){m.cancel(p);p.cancel();}n.cancel(id(x));}}prefs(c).edit().putString("items",raw).apply();java.util.HashSet<String> before=new java.util.HashSet<>();for(int i=0;i<prev.length();i++)before.add(prev.getJSONObject(i).toString());for(int i=0;i<next.length();i++){JSONObject x=next.getJSONObject(i);if(reschedule||!before.contains(x.toString()))schedule(c,x);}if(reschedule)prefs(c).edit().putBoolean("voiceAlarmClockV14",true).apply();}catch(Exception ignored){}
+ }
+ static boolean voiceAllowed(Context c,JSONObject x){
+  String kind=x.optString("kind");
+  return prefs(c).getBoolean("enabled",false)&&prefs(c).getBoolean("personal".equals(kind)?"personalVoice":"pause".equals(kind)?"pauseVoice":"workVoice",true);
+ }
+ static synchronized boolean claimVoice(Context c,JSONObject x){
+  if(!voiceAllowed(c,x)||x.optLong("end")<=System.currentTimeMillis())return false;
+  String key="lastVoice_"+x.optString("kind");String event=Long.toString(x.optLong("end"));long at=x.optLong("at");
+  String old=prefs(c).getString(key,"");if(old.startsWith(event+":")){try{if(Long.parseLong(old.substring(event.length()+1))>=at)return false;}catch(Exception ignored){}}
+  prefs(c).edit().putString(key,event+":"+at).apply();return true;
+ }
+ // Opening the calendar after the start of a reminder window must not silently miss every elapsed announcement.
+ static void catchUpVoice(Context c,JSONArray items){
+  long now=System.currentTimeMillis();JSONObject chosen=null;
+  try{for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);if(!x.optBoolean("voice")||!voiceAllowed(c,x)||x.optLong("end")<=now||x.optLong("at")>now||now-x.optLong("at")>20*60000L)continue;
+   String key="lastVoice_"+x.optString("kind");if(prefs(c).getString(key,"").startsWith(x.optLong("end")+":"))continue;
+   if(chosen==null||x.optLong("at")>chosen.optLong("at"))chosen=x;
+  }}catch(Exception ignored){}
+  if(chosen!=null&&claimVoice(c,chosen))VoiceAnnouncement.speak(c,chosen,null);
  }
  static void restore(Context c){if(!prefs(c).getBoolean("enabled",false))return;try{JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int i=0;i<a.length();i++)schedule(c,a.getJSONObject(i));}catch(Exception ignored){}}
  static void schedule(Context c,JSONObject x){long now=System.currentTimeMillis(),at=x.optLong("at"),end=x.optLong("end");boolean timer=x.optBoolean("timer");if(timer&&end<=now||!timer&&at<now)return;
@@ -37,5 +56,5 @@ public class ReminderReceiver extends BroadcastReceiver {
  try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
  if(timer&&floatingEnabled(c,x)){try{c.startForegroundService(new Intent(c,FloatingTimerService.class));}catch(Exception ignored){}}
  }
- @Override public void onReceive(Context c,Intent i){try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){if(x.optBoolean("voice")){if(prefs(c).getBoolean("enabled",false)&&x.optLong("end")>System.currentTimeMillis()&&System.currentTimeMillis()-x.optLong("at")<120000)VoiceAnnouncement.speak(c,x,goAsync());}else if("Réveil".equals(x.optString("title"))&&prefs(c).getBoolean("enabled",false)&&System.currentTimeMillis()-x.optLong("at")<120000){try{c.startForegroundService(new Intent(c,WakeAlarmService.class));}catch(Exception ex){show(c,x);}}else show(c,x);return;}}catch(Exception ignored){}}
+ @Override public void onReceive(Context c,Intent i){try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){if(x.optBoolean("voice")){if(System.currentTimeMillis()-x.optLong("at")<120000&&claimVoice(c,x))VoiceAnnouncement.speak(c,x,goAsync());}else if("Réveil".equals(x.optString("title"))&&prefs(c).getBoolean("enabled",false)&&System.currentTimeMillis()-x.optLong("at")<120000){try{c.startForegroundService(new Intent(c,WakeAlarmService.class));}catch(Exception ex){show(c,x);}}else show(c,x);return;}}catch(Exception ignored){}}
 }
