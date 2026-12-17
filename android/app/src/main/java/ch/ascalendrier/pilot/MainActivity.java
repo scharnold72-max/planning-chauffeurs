@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
- web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/1.5");
+ web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/1.6");
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.setWebViewClient(new WebViewClient(){
@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
  @Override public void onPageCommitVisible(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  });
- web.loadUrl(SITE+"?android=15"); ReminderReceiver.channels(this);
+ web.loadUrl(SITE+"?android=16"); ReminderReceiver.channels(this);
  }
  @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();}
  private void installHourInput(){if(ready&&web!=null&&web.getUrl()!=null&&trusted(Uri.parse(web.getUrl())))web.evaluateJavascript("(()=>{if(window.__asHourInputV15)return;window.__asHourInputV15=true;\nconst selector='input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"start\"],input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"end\"]';\nfunction format(v,finish){const s=String(v).trim();if(!/^[0-9:.hH,]*$/.test(s))return v;\nlet m=/^([0-9]{1,2})[:.hH,]([0-9]{0,2})$/.exec(s);\nif(m)return (finish&&m[2].length===2?m[1].padStart(2,'0'):m[1])+':'+m[2];\nif(/^[0-9]{3,4}$/.test(s)){if(finish&&s.length===3)return '0'+s[0]+':'+s.slice(1);return s.slice(0,2)+':'+s.slice(2);}\nreturn s;}\nfunction apply(e,finish){const el=e.target;if(!el.matches||!el.matches(selector)||e.isComposing)return;const old=el.value;\nconst next=format(old,finish);if(next===old)return;const pos=el.selectionStart;el.value=next;if(!finish&&pos!==null){const digits=(old.slice(0,pos).match(/[0-9]/g)||[]).length;let p=0,n=0;while(p<next.length&&n<digits){if(/[0-9]/.test(next[p]))n++;p++;}if(pos===old.length)p=next.length;try{el.setSelectionRange(p,p);}catch(_){}}\n}\ndocument.addEventListener('input',e=>apply(e,false),true);document.addEventListener('focusout',e=>apply(e,true),true);\n})()",null);}
@@ -169,11 +169,11 @@ public class MainActivity extends Activity {
  private void settings(){
  android.content.SharedPreferences p=ReminderReceiver.prefs(this);LinearLayout body=column();final AlertDialog[] dialog={null};final DurationField[] fields=new DurationField[7];
  Switch enabled=toggle("Activer les rappels",p.getBoolean("enabled",false));LinearLayout intro=section(body,"Rappels automatiques");full(intro,enabled);
- LinearLayout work=section(body,"01  Réveil et départ");Switch wakeOn=toggle("Réveil auto.",p.getBoolean("wakeOn",true));Switch leaveOn=toggle("Alerte départ",p.getBoolean("leaveOn",true));full(work,wakeOn);full(work,field("Avant le début du travail",p.getInt("wake",80),false,fields,0));space(work,5);full(work,leaveOn);full(work,field("Avant le début du travail",p.getInt("leave",20),false,fields,1));
+ LinearLayout work=section(body,"01  Réveil et départ");Switch wakeOn=toggle("Réveil automatique · sonnerie",p.getBoolean("wakeOn",true));Switch leaveOn=toggle("Alerte de départ · son bref",p.getBoolean("leaveOn",true));full(work,wakeOn);full(work,field("Avant le départ du domicile",wakeLead(p),false,fields,0));space(work,5);full(work,leaveOn);full(work,field("Avant le début du service",p.getInt("leave",20),false,fields,1));full(work,text("Le réveil sonne à l’heure prévue. Le départ est une alerte distincte.",12,0xff64788b,false));
 
- LinearLayout voice=section(body,"02  Avant le travail");Switch workVoice=toggle("Annonces vocales",p.getBoolean("workVoice",true));full(voice,workVoice);
- full(voice,field("Première annonce avant le service",p.getInt("firstLead",60),false,fields,2));full(voice,field("Répéter avant le départ",p.getInt("firstEvery",10),true,fields,3));full(voice,field("Répéter après le départ",p.getInt("lastEvery",5),true,fields,4));full(voice,text("Première prise de service uniquement. La voix annonce le temps restant et le lieu.",12,0xff64788b,false));
- LinearLayout pause=section(body,"03  Pause et reprise");Switch pauseVoice=toggle("Annonces vocales",p.getBoolean("pauseVoice",true));full(pause,pauseVoice);full(pause,field("Alerte avant la fin de pause",p.getInt("pause",10),false,fields,5));full(pause,field("Répéter pendant la pause",p.getInt("pauseEvery",10),true,fields,6));full(pause,text("La voix commence au début de la pause. L’alarme de fin de pause est indépendante.",12,0xff526a80,false));
+ LinearLayout voice=section(body,"02  Annonces vocales · travail");Switch workVoice=toggle("Annonces vocales",p.getBoolean("workVoice",true));full(voice,workVoice);
+ full(voice,field("Première annonce avant le service",p.getInt("firstLead",60),false,fields,2));full(voice,field("Voix avant le départ · toutes les",p.getInt("firstEvery",10),true,fields,3));full(voice,field("Voix après le départ · toutes les",p.getInt("lastEvery",5),true,fields,4));full(voice,text("Un carillon bref, puis la voix indique le temps restant et le lieu de prise de service. Aucune sonnerie de réveil.",12,0xff64788b,false));
+ LinearLayout pause=section(body,"03  Pause et reprise");Switch pauseVoice=toggle("Annonces vocales",p.getBoolean("pauseVoice",true));full(pause,pauseVoice);Switch pauseAlert=toggle("Alerte de fin de pause · son bref",p.getBoolean("pauseAlert",true));full(pause,pauseAlert);full(pause,field("Avant la fin de pause",p.getInt("pause",10),false,fields,5));full(pause,field("Voix pendant la pause · toutes les",p.getInt("pauseEvery",10),true,fields,6));full(pause,text("Carillon et voix dès le début de la pause : temps restant et lieu de reprise. L’alerte de fin de pause est indépendante.",12,0xff526a80,false));
  LinearLayout personal=section(body,"04  Rendez-vous personnels");
  Switch personalVoice=toggle("Annonces vocales",p.getBoolean("personalVoice",true));Switch personalFloat=toggle("Minuteur flottant",p.getBoolean("personalFloating",p.getBoolean("floating",false)));full(personal,personalVoice);full(personal,personalFloat);
  DurationField[] personalField=new DurationField[2];full(personal,field("Avant le rendez-vous",p.getInt("personalLead",60),false,personalField,0));full(personal,field("Répéter toutes les",p.getInt("personalEvery",5),true,personalField,1));
@@ -185,11 +185,12 @@ public class MainActivity extends Activity {
  FloatingTimerService.settingsVisible=true;
  dialog[0]=sheet("Réglages des rappels","Durées en heures et minutes · HH:MM",body,true,()->{try{
  int a=fields[0].value(),b=fields[1].value(),c=fields[5].value(),lead=fields[2].value(),first=fields[3].value(),last=fields[4].value(),pa=fields[6].value(),pe=personalField[1].value(),pl=personalField[0].value();
- p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).putBoolean("workVoice",workVoice.isChecked()).putBoolean("pauseVoice",pauseVoice.isChecked()).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putInt("personalLead",pl).putBoolean("personalCustomLead",personalCustom.isChecked()).putBoolean("personalFloating",personalFloat.isChecked()).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
+ p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putBoolean("wakeBeforeDepartureV16",true).putInt("leave",b).putInt("pause",c).putBoolean("pauseAlert",pauseAlert.isChecked()).putBoolean("workVoice",workVoice.isChecked()).putBoolean("pauseVoice",pauseVoice.isChecked()).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putInt("personalLead",pl).putBoolean("personalCustomLead",personalCustom.isChecked()).putBoolean("personalFloating",personalFloat.isChecked()).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
  if(!enabled.isChecked()||(!floating.isChecked()&&!personalFloat.isChecked()))stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked()){stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());}paintStatus();sync();dialog[0].dismiss();Toast.makeText(this,"Réglages enregistrés",Toast.LENGTH_SHORT).show();
  }catch(Exception e){Toast.makeText(this,"Vérifiez les durées : de 00:00 à 24:00.",Toast.LENGTH_LONG).show();}});
  dialog[0].setOnDismissListener(d->FloatingTimerService.settingsVisible=false);
  }
+ private int wakeLead(android.content.SharedPreferences p){int old=p.getInt("wake",80);return p.getBoolean("wakeBeforeDepartureV16",false)?old:Math.max(0,old-p.getInt("leave",20));}
  private int optionalMinutes(EditText e){return e.getText().toString().trim().isEmpty()?0:minutes(e);}
  private int minutes(EditText e){int n=Integer.parseInt(e.getText().toString());if(n<0||n>1440)throw new IllegalArgumentException();return n;}
  private void sync(){
@@ -201,7 +202,7 @@ public class MainActivity extends Activity {
  if(kind.equals("work")){
   int leaveMin=p.getInt("leave",20),first=p.getInt("firstLead",60);
   long split=t-leaveMin*60000L;
-  if(p.getBoolean("wakeOn",true))add(out,t-p.getInt("wake",80)*60000L,t,"Réveil",false);
+  if(p.getBoolean("wakeOn",true))add(out,split-wakeLead(p)*60000L,t,"Réveil",false);
   if(p.getBoolean("leaveOn",true))add(out,split,t,"Départ du domicile",false);
   addTimer(out,t-x.optInt("lead",60)*60000L,t,t,"Début du service",place,"work");
   if(p.getBoolean("workVoice",true)){
@@ -212,7 +213,7 @@ public class MainActivity extends Activity {
  }else if(kind.equals("pause")){
   long begin=x.getLong("start");
   addTimer(out,begin,t,x.optLong("eventAt",t),"Reprise du service",place,"pause");
-  add(out,Math.max(begin,t-p.getInt("pause",10)*60000L),t,"Fin de pause",false);
+  if(p.getBoolean("pauseAlert",true))add(out,Math.max(begin,t-p.getInt("pause",10)*60000L),t,"Fin de pause",false);
   if(p.getBoolean("pauseVoice",true))voices(out,begin,t,t,p.getInt("pauseEvery",10),"pause",place);
  }else{
   long begin=t-(p.getBoolean("personalCustomLead",false)?x.optInt("lead",60):p.getInt("personalLead",60))*60000L;
