@@ -14,6 +14,7 @@ import java.util.Locale;
 
 public class FloatingTimerService extends Service {
  private static final int ID=908235;
+ static volatile boolean settingsVisible=false;
  private Handler handler=new Handler(Looper.getMainLooper());
  private WindowManager wm;
  private LinearLayout bubble;
@@ -68,7 +69,7 @@ public class FloatingTimerService extends Service {
   String title=item.optString("title");
   boolean promote=shouldPromote(item);
   if(end!=notifiedEnd||!title.equals(notifiedTitle)||promote!=notifiedPromoted){getSystemService(NotificationManager.class).notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;notifiedPromoted=promote;}
-  if(!Settings.canDrawOverlays(this)){removeBubble();handler.postDelayed(tick,1000);return;}
+  if((settingsVisible&&testUntil<=now)||!Settings.canDrawOverlays(this)){removeBubble();handler.postDelayed(tick,1000);return;}
   if(getSystemService(KeyguardManager.class).isKeyguardLocked()){removeBubble();handler.postDelayed(tick,1000);return;}
   if(bubble==null){try{createBubble();}catch(Exception ex){stopSelf();return;}}
   details.setText(item.optString("title")+"\n"+ReminderReceiver.timerDetails(item));
