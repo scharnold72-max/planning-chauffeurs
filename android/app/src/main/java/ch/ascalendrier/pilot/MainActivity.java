@@ -90,13 +90,18 @@ public class MainActivity extends Activity {
 
  LinearLayout voice=section(body,"02  Annonces avant service");pair(voice,field("Début (min avant)",p.getInt("firstLead",60),false,fields,2),field("Répéter (min)",p.getInt("firstEvery",10),true,fields,3));full(voice,field("Après départ (min)",p.getInt("lastEvery",5),true,fields,4));
  LinearLayout pause=section(body,"03  Pause et reprise");pair(pause,field("Alerte (min avant)",p.getInt("pause",10),false,fields,5),field("Répéter (min)",p.getInt("pauseEvery",10),true,fields,6));
- LinearLayout personal=section(body,"04  Rendez-vous personnels");Switch personalVoice=toggle("Annonces vocales",p.getBoolean("personalVoice",true));EditText[] personalField=new EditText[1];pair(personal,personalVoice,field("Répéter (min)",p.getInt("personalEvery",5),true,personalField,0));
- LinearLayout timer=section(body,"05  Minuteurs");Switch floating=toggle("Minuteur flottant",p.getBoolean("floating",false));full(timer,floating);full(timer,text("Une fréquence vide désactive les répétitions.",12,0xff526a80,false));
+ LinearLayout personal=section(body,"04  Rendez-vous personnels");
+ Switch personalVoice=toggle("Annonces vocales",p.getBoolean("personalVoice",true));Switch personalFloat=toggle("Minuteur flottant",p.getBoolean("personalFloating",p.getBoolean("floating",false)));pair(personal,personalVoice,personalFloat);
+ EditText[] personalField=new EditText[2];pair(personal,field("Début (min avant)",p.getInt("personalLead",60),false,personalField,0),field("Répéter (min)",p.getInt("personalEvery",5),true,personalField,1));
+ Switch personalCustom=toggle("Utiliser le rappel de chaque rendez-vous",p.getBoolean("personalCustomLead",false));full(personal,personalCustom);
+ personalField[0].setEnabled(!personalCustom.isChecked());personalCustom.setOnCheckedChangeListener((button,checked)->personalField[0].setEnabled(!checked));
+ full(personal,text("Le minuteur et la voix commencent avant le rendez-vous selon ce délai.",12,0xff526a80,false));
+ LinearLayout timer=section(body,"05  Minuteurs");Switch floating=toggle("Minuteur flottant · service et pauses",p.getBoolean("floating",false));full(timer,floating);full(timer,text("Une fréquence vide désactive les répétitions.",12,0xff526a80,false));
  LinearLayout checks=column();checks.setVisibility(View.GONE);Button checkButton=action("Vérifications facultatives  ›",()->checks.setVisibility(checks.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE),false);full(body,checkButton);pair(checks,action("Tester le réveil",()->{try{startForegroundService(new Intent(this,WakeAlarmService.class));}catch(Exception e){Toast.makeText(this,"Réveil indisponible",Toast.LENGTH_LONG).show();}},false),action("Tester la voix",()->VoiceAnnouncement.test(this),false));pair(checks,action("Test flottant",()->testTimer(true),false),action("Test écran verrouillé",()->testTimer(false),false));full(body,checks);
  dialog[0]=sheet("Réglages des rappels","Durées en minutes · paramètres personnels",body,true,()->{try{
- int a=minutes(fields[0]),b=minutes(fields[1]),c=minutes(fields[5]),lead=minutes(fields[2]),first=optionalMinutes(fields[3]),last=optionalMinutes(fields[4]),pa=optionalMinutes(fields[6]),pe=optionalMinutes(personalField[0]);
- p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
- if(!enabled.isChecked()||!floating.isChecked())stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked()){stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());}paintStatus();sync();dialog[0].dismiss();Toast.makeText(this,"Réglages enregistrés",Toast.LENGTH_SHORT).show();
+ int a=minutes(fields[0]),b=minutes(fields[1]),c=minutes(fields[5]),lead=minutes(fields[2]),first=optionalMinutes(fields[3]),last=optionalMinutes(fields[4]),pa=optionalMinutes(fields[6]),pe=optionalMinutes(personalField[1]),pl=minutes(personalField[0]);
+ p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putInt("personalLead",pl).putBoolean("personalCustomLead",personalCustom.isChecked()).putBoolean("personalFloating",personalFloat.isChecked()).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
+ if(!enabled.isChecked()||(!floating.isChecked()&&!personalFloat.isChecked()))stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked()){stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());}paintStatus();sync();dialog[0].dismiss();Toast.makeText(this,"Réglages enregistrés",Toast.LENGTH_SHORT).show();
  }catch(Exception e){Toast.makeText(this,"Vérifiez les durées (0 à 1440 min).",Toast.LENGTH_LONG).show();}});
  }
  private int optionalMinutes(EditText e){return e.getText().toString().trim().isEmpty()?0:minutes(e);}
@@ -122,7 +127,7 @@ public class MainActivity extends Activity {
   add(out,Math.max(begin,t-p.getInt("pause",10)*60000L),t,"Fin de pause",false);
   voices(out,begin,t,t,p.getInt("pauseEvery",10),"pause",place);
  }else{
-  long begin=t-x.optInt("lead",60)*60000L;
+  long begin=t-(p.getBoolean("personalCustomLead",false)?x.optInt("lead",60):p.getInt("personalLead",60))*60000L;
   addTimer(out,begin,t,t,"Rendez-vous personnel",x.optString("label",""),"personal");
   add(out,t,t,"Rendez-vous personnel",false);
   if(p.getBoolean("personalVoice",true))voices(out,begin,t,t,p.getInt("personalEvery",5),"personal","");
