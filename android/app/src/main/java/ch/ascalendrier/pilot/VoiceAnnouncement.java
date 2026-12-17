@@ -6,8 +6,19 @@ import android.media.AudioAttributes;
 import java.util.Locale;
 import org.json.*;
 public final class VoiceAnnouncement {
+ static String fullPlace(String code){
+  String s=code.trim();
+  switch(s.toUpperCase(Locale.ROOT)){
+   case "BO":return "Dépôt de la Borde";
+   case "DP":return "Dépôt de Perrelet";
+   case "SFN":return "Saint-François Nord";
+   case "SFS":return "Saint-François Sud";
+   case "SFP":return "Saint-François Poste";
+   default:return s;
+  }
+ }
  static String place(String code){
-  String s=code.trim();if(s.equalsIgnoreCase("SFS"))return "Saint-François Sud";
+  String s=fullPlace(code);
   if(s.matches("[A-Z0-9]{2,6}"))return String.join(" ",s.split(""));
   return s;
  }
@@ -41,7 +52,7 @@ public final class VoiceAnnouncement {
      long min=(left+59999)/60000;String kind=x.optString("kind"),where=place(x.optString("place"));
      String duration=min==60?"une heure":min==1?"une minute":min+" minutes";
      String msg="Il vous reste "+duration+(kind.equals("pause")?" avant la reprise du service":kind.equals("personal")?" avant votre rendez-vous":" pour commencer votre journée");
-     if(!where.isEmpty())msg+=" à "+where;
+     if(!where.isEmpty())msg+=where.startsWith("Dépôt ")? " au "+Character.toLowerCase(where.charAt(0))+where.substring(1):" à "+where;
      if(t.speak(msg,TextToSpeech.QUEUE_FLUSH,null,"as-reminder")==TextToSpeech.ERROR)done.run();
     }));
    }catch(Exception e){done.run();}
