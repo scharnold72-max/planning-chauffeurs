@@ -21,6 +21,7 @@ public class FloatingTimerService extends Service {
  private WindowManager.LayoutParams params;
  private long testUntil=0, notifiedEnd=0;
  private String notifiedTitle="";
+ private boolean notifiedPromoted=false;
  private PendingIntent stopAction;
  private static final String CHANNEL="lockscreen_countdown_v7";
  private final Runnable tick=new Runnable(){public void run(){refresh();}};
@@ -36,8 +37,13 @@ public class FloatingTimerService extends Service {
   if(i!=null)testUntil=Math.max(testUntil,i.getLongExtra("testUntil",0));
   JSONObject item=currentTimer();
   startForeground(ID,countdown(item));
-  notifiedEnd=item==null?0:item.optLong("end");notifiedTitle=item==null?"":item.optString("title");
+  notifiedEnd=item==null?0:item.optLong("end");notifiedTitle=item==null?"":item.optString("title");notifiedPromoted=shouldPromote(item);
   wm=getSystemService(WindowManager.class);handler.removeCallbacks(tick);refresh();return START_NOT_STICKY;
+ }
+ private boolean shouldPromote(JSONObject item){
+  if(Build.VERSION.SDK_INT<36||item==null)return false;
+  long left=item.optLong("end")-System.currentTimeMillis();
+  return left>0&&(testUntil>System.currentTimeMillis()||"pause".equals(item.optString("kind"))||("work".equals(item.optString("kind"))&&left<=20*60000L));
  }
  private Notification countdown(JSONObject item){
   long end=item==null?0:item.optLong("end");
@@ -45,6 +51,7 @@ public class FloatingTimerService extends Service {
   // No personal title or place on the public lock screen.
   Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_as_notification).setContentTitle(title).setContentText(item==null||"personal".equals(item.optString("kind"))||testUntil>System.currentTimeMillis()?"Temps restant":ReminderReceiver.timerDetails(item)).setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_STOPWATCH).addAction(new Notification.Action.Builder(null,"Masquer",stopAction).build());
   if(end>System.currentTimeMillis())b.setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
+  if(shouldPromote(item)){Bundle extras=new Bundle();extras.putBoolean("android.requestPromotedOngoing",true);b.addExtras(extras);}
   return b.build();
  }
  private long currentEnd(){JSONObject x=currentTimer();return x==null?0:x.optLong("end");}
@@ -59,7 +66,8 @@ public class FloatingTimerService extends Service {
   long now=System.currentTimeMillis();JSONObject item=currentTimer();long end=item==null?0:item.optLong("end");
   if(end<=now||(testUntil<=now&&end<=ReminderReceiver.prefs(this).getLong("floatingDismissedUntil",0))){stopSelf();return;}
   String title=item.optString("title");
-  if(end!=notifiedEnd||!title.equals(notifiedTitle)){getSystemService(NotificationManager.class).notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;}
+  boolean promote=shouldPromote(item);
+  if(end!=notifiedEnd||!title.equals(notifiedTitle)||promote!=notifiedPromoted){getSystemService(NotificationManager.class).notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;notifiedPromoted=promote;}
   if(!Settings.canDrawOverlays(this)){removeBubble();handler.postDelayed(tick,1000);return;}
   if(getSystemService(KeyguardManager.class).isKeyguardLocked()){removeBubble();handler.postDelayed(tick,1000);return;}
   if(bubble==null){try{createBubble();}catch(Exception ex){stopSelf();return;}}
