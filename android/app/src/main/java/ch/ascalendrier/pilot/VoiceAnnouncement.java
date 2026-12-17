@@ -3,6 +3,8 @@ import android.content.*;
 import android.os.*;
 import android.speech.tts.*;
 import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import java.util.Locale;
 import org.json.*;
 public final class VoiceAnnouncement {
@@ -21,6 +23,14 @@ public final class VoiceAnnouncement {
   String s=fullPlace(code);
   if(s.matches("[A-Z0-9]{2,6}"))return String.join(" ",s.split(""));
   return s;
+ }
+ static void chime(){
+  try{
+   final int rate=16000, note=3200, gap=960; double[] hz={784,587.33,784};short[] pcm=new short[3*note+2*gap];
+   for(int k=0;k<hz.length;k++)for(int j=0;j<note;j++){double t=(double)j/rate, envelope=Math.min(1,j/160.0)*Math.exp(-5*t)*Math.min(1,(note-j)/320.0);double wave=Math.sin(2*Math.PI*hz[k]*t)+.23*Math.sin(4*Math.PI*hz[k]*t);pcm[k*(note+gap)+j]=(short)(6500*envelope*wave);}
+   AudioTrack a=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).setAudioFormat(new AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.length*2).build();
+   if(a.write(pcm,0,pcm.length)!=pcm.length){a.release();return;}a.play();new Handler(Looper.getMainLooper()).postDelayed(()->{try{a.stop();}catch(Exception ignored){}a.release();},900);
+  }catch(Exception ignored){}
  }
  static void speak(Context c,JSONObject x,BroadcastReceiver.PendingResult pending){speak(c,x,pending,null);}
  static void test(Context c){
@@ -51,9 +61,9 @@ public final class VoiceAnnouncement {
      long left=x.optLong("end")-System.currentTimeMillis();if(left<=0){done.run();return;}
      long min=(left+59999)/60000;String kind=x.optString("kind"),where=place(x.optString("place"));
      String duration=min==60?"une heure":min==1?"une minute":min+" minutes";
-     String msg="Il vous reste "+duration+(kind.equals("pause")?" avant la reprise du service":kind.equals("personal")?" avant votre rendez-vous":" pour commencer votre journée");
+     String msg="Il vous reste "+duration+(kind.equals("pause")?" avant la reprise du service":kind.equals("personal")?" avant votre rendez-vous":" avant votre prise de service");
      if(!where.isEmpty())msg+=where.startsWith("Dépôt ")? " au "+Character.toLowerCase(where.charAt(0))+where.substring(1):" à "+where;
-     if(t.speak(msg,TextToSpeech.QUEUE_FLUSH,null,"as-reminder")==TextToSpeech.ERROR)done.run();
+     final String phrase=msg;chime();h.postDelayed(()->{if(!finished[0]&&t.speak(phrase,TextToSpeech.QUEUE_FLUSH,null,"as-reminder")==TextToSpeech.ERROR)done.run();},800);
     }));
    }catch(Exception e){done.run();}
   });
