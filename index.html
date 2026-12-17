@@ -1184,6 +1184,31 @@ function shiftStartMinutes(value){
  var match=String(value||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)(?!\d)/);
  return match?Number(match[1])*60+Number(match[2]):null;
 }
+// Android only: share a minimal reminder snapshot from inside the private calendar scope.
+var asAndroidApp=/\bASCalendrierAndroid\//.test(navigator.userAgent);
+if(asAndroidApp){
+ window.asAndroidReminderSnapshot=function(){
+  try{
+   if(!sessionToken||!personalDriver){if(document.body.classList.contains('as-session-resuming'))return {loaded:false};return {logout:true};}
+   if(!loaded||asStartingAccount===sessionToken||asPersonalRefreshJob||asPersonalWriteCount)return {loaded:false};
+   var now=Date.now(),max=now+7*86400000,items=[],seen=new Set();
+   for(var x of personalItems){
+    var t=new Date(x.date+'T'+x.start).getTime(),k=[x.date,x.start,x.end,x.title].join('|');
+    if(t>now&&t<max&&!seen.has(k)){seen.add(k);items.push({kind:'personal',t:t,label:String(x.title||'').slice(0,120),lead:x.lead==null?reminderLead('personal'):Number(x.lead)});}
+   }
+   for(var r of records.filter(function(x){return x.driver===personalDriver;})){
+    try{
+     if(absenceCode(r))continue;
+     var ss=serviceTranches(r),m=trancheMinutes(r.start);
+     if(m===null&&ss.length)m=trancheMinutes(ss[0].start);
+     if(m!==null){var t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:String(r.service||(ss[0]||{}).from||'').slice(0,120)});}
+     for(var b of trancheBreaks(r)){if(b.end>now&&b.start<max&&b.end>b.start)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:String(b.segment.from||'').slice(0,120)});}
+    }catch(e){console.warn('Rappel journée indisponible',e);}
+   }
+   return {items:items,loaded:true};
+  }catch(e){return {error:String(e)};}
+ };
+}
 function reminderLead(kind){
  var stored=localStorage.getItem('tl-reminder:'+personalDriver+':'+kind);
  return stored!==null&&/^\d+$/.test(stored)&&Number(stored)<=1440?Number(stored):60;
@@ -3734,7 +3759,13 @@ $('profileButton').onclick=function(){
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong><small>Organisation et outils de travail</small>';
   const descriptions={reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès'};
-  panel.replaceChildren(heading,...profileLinks().map(function(link){
+  var links=profileLinks();
+  if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[
+   ['Réglages Android',function(){location.href='https://scharnold72-max.github.io/planning-chauffeurs/__android__/settings';}],
+   ['Autorisations Android',function(){location.href='https://scharnold72-max.github.io/planning-chauffeurs/__android__/permissions';}],
+   ['Rappels du calendrier',link[3]]
+  ];return item;});}
+  panel.replaceChildren(heading,...links.map(function(link){
    const button=document.createElement('button');
    button.type='button';
    button.innerHTML='<svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+link[2]+'</svg><span class="as-enterprise-menu-copy"><strong>'+esc(link[1])+'</strong><small>'+esc(descriptions[link[0]]||'')+'</small></span>';
