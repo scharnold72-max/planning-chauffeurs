@@ -15,10 +15,15 @@ import android.graphics.drawable.GradientDrawable;
 import android.content.res.ColorStateList;
 import android.widget.*;
 import org.json.*;
+import java.io.*;
+import java.util.UUID;
 
 public class MainActivity extends Activity {
  private static final String SITE="https://scharnold72-max.github.io/planning-chauffeurs/";
  private WebView web;
+ private boolean pdfLoading=false;
+ private File pendingPdf;
+ private static final int SAVE_PDF=131;
  private TextView status;
  private AlertDialog permissionsDialog;
  private LinearLayout permissionsBox;
@@ -31,27 +36,88 @@ public class MainActivity extends Activity {
  private final Runnable tick=new Runnable(){public void run(){if(!active)return; sync(); handler.postDelayed(this,5000);}};
  @Override public void onCreate(Bundle b){
  super.onCreate(b);
+ if(b!=null&&b.getString("pendingPdf")!=null)pendingPdf=new File(b.getString("pendingPdf"));
  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
  layout.setBackgroundColor(0xffedf2f7);
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
- web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/1.0");
+ web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/1.3");
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.setWebViewClient(new WebViewClient(){
- @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;Uri u=r.getUrl();String path=u.getPath();if(trusted(u)&&path!=null&&path.startsWith("/planning-chauffeurs/__android__/")){if(v.getUrl()!=null&&trusted(Uri.parse(v.getUrl()))&&active){if(path.equals("/planning-chauffeurs/__android__/settings"))settings();else if(path.equals("/planning-chauffeurs/__android__/permissions"))showPermissions();}return true;}if(trusted(u))return false;try{if("https".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}return true;}
+ @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;Uri u=r.getUrl();String path=u.getPath();if(trusted(u)&&path!=null&&path.startsWith("/planning-chauffeurs/__android__/")){if(v.getUrl()!=null&&trusted(Uri.parse(v.getUrl()))&&active){if(path.equals("/planning-chauffeurs/__android__/settings"))settings();else if(path.equals("/planning-chauffeurs/__android__/permissions"))showPermissions();else if(path.equals("/planning-chauffeurs/__android__/pdf"))receivePdf(u.getQueryParameter("id"));}return true;}if(trusted(u))return false;try{if("https".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}return true;}
  @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;}
  @Override public void onPageCommitVisible(WebView v,String url){ready=trusted(Uri.parse(url));sync();}
  @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));sync();}
  });
- web.loadUrl(SITE+"?android=10"); ReminderReceiver.channels(this);
+ web.loadUrl(SITE+"?android=13"); ReminderReceiver.channels(this);
  }
  @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();}
  private boolean trusted(Uri u){return "https".equals(u.getScheme())&&"scharnold72-max.github.io".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/planning-chauffeurs/");}
  @Override protected void onResume(){super.onResume();paintStatus();refreshPermissions();active=true;handler.removeCallbacks(tick);handler.post(tick);}
  @Override protected void onPause(){active=false;handler.removeCallbacks(tick);super.onPause();}
  @Override protected void onDestroy(){handler.removeCallbacks(tick);super.onDestroy();}
+ private void pdfError(String message){pdfLoading=false;Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+ private void receivePdf(String token){
+  if(pdfLoading||token==null||!token.matches("[a-f0-9]{32}"))return;
+  pdfLoading=true;
+  web.evaluateJavascript("window.asNativePdfMeta?window.asNativePdfMeta("+JSONObject.quote(token)+"):null",v->{
+   try{JSONObject m=new JSONObject(v);int length=m.getInt("length");if(length<8||length>7000000)throw new IOException();
+    String name=m.optString("name","Carte-agent.pdf").replaceAll("[^\\p{L}\\p{N} ._()-]","_").trim();
+    if(name.length()>100)name=name.substring(0,100);
+    if(name.isEmpty()||name.startsWith("."))name="Carte-agent.pdf";
+    if(!name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))name+=".pdf";
+    readPdfChunk(token,name,length,new StringBuilder(length),0);
+   }catch(Exception e){pdfError("PDF indisponible. Réessayez.");}
+  });
+ }
+ private void readPdfChunk(String token,String name,int length,StringBuilder out,int offset){
+  if(web==null||web.getUrl()==null||!trusted(Uri.parse(web.getUrl()))){pdfError("Ouverture interrompue.");return;}
+  if(offset>=length){
+   web.evaluateJavascript("window.asNativePdfClear&&window.asNativePdfClear("+JSONObject.quote(token)+")",null);
+   new Thread(()->{
+    try{byte[] bytes=android.util.Base64.decode(out.toString(),android.util.Base64.DEFAULT);
+     if(bytes.length<5||bytes.length>5*1024*1024||bytes[0]!='%'||bytes[1]!='P'||bytes[2]!='D'||bytes[3]!='F'||bytes[4]!='-')throw new IOException();
+     File root=PrivatePdfProvider.root(this);
+     File[] old=root.listFiles();if(old!=null)for(File d:old)if(d.isDirectory()&&System.currentTimeMillis()-d.lastModified()>86400000L){File[] files=d.listFiles();if(files!=null)for(File x:files)x.delete();d.delete();}
+     File dir=new File(root,UUID.randomUUID().toString());if(!dir.mkdirs())throw new IOException();
+     File f=new File(dir,name);try(FileOutputStream stream=new FileOutputStream(f)){stream.write(bytes);}
+     runOnUiThread(()->{pdfLoading=false;if(!isFinishing()&&!isDestroyed())pdfActions(f);});
+    }catch(Exception ex){runOnUiThread(()->pdfError("Impossible de préparer ce PDF."));}
+   }).start();return;
+  }
+  int count=Math.min(131072,length-offset);
+  web.evaluateJavascript("window.asNativePdfChunk?window.asNativePdfChunk("+JSONObject.quote(token)+","+offset+","+count+"):null",v->{
+   try{Object value=new JSONTokener(v).nextValue();if(!(value instanceof String)||((String)value).length()!=count)throw new IOException();out.append((String)value);readPdfChunk(token,name,length,out,offset+count);}
+   catch(Exception e){pdfError("Transfert du PDF interrompu. Réessayez.");}
+  });
+ }
+ private void pdfActions(File f){
+  new AlertDialog.Builder(this).setTitle("Carte d’agent").setMessage(f.getName())
+   .setNegativeButton("Fermer",null)
+   .setNeutralButton("Télécharger",(d,w)->savePdf(f))
+   .setPositiveButton("Ouvrir",(d,w)->openPdf(f)).show();
+ }
+ private void openPdf(File f){
+  Uri uri=new Uri.Builder().scheme("content").authority(getPackageName()+".agentpdf").appendPath(f.getParentFile().getName()).appendPath(f.getName()).build();
+  Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+  i.setClipData(ClipData.newRawUri(f.getName(),uri));
+  try{startActivity(i);}catch(ActivityNotFoundException e){new AlertDialog.Builder(this).setTitle("Lecteur PDF indisponible").setMessage("Enregistrez la carte d’agent dans vos fichiers.").setNegativeButton("Annuler",null).setPositiveButton("Télécharger",(d,w)->savePdf(f)).show();}
+ }
+ private void savePdf(File f){
+  pendingPdf=f;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE,f.getName());
+  try{startActivityForResult(i,SAVE_PDF);}catch(Exception e){pendingPdf=null;Toast.makeText(this,"Enregistrement indisponible.",Toast.LENGTH_LONG).show();}
+ }
+ @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(pendingPdf!=null)b.putString("pendingPdf",pendingPdf.getAbsolutePath());}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=SAVE_PDF)return;File f=pendingPdf;pendingPdf=null;
+  if(result!=RESULT_OK||data==null||data.getData()==null||f==null)return;
+  Uri dest=data.getData();new Thread(()->{try{
+   if(!f.getCanonicalPath().startsWith(PrivatePdfProvider.root(this).getCanonicalPath()+File.separator))throw new IOException();
+   try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(dest,"wt")){if(out==null)throw new IOException();byte[] buffer=new byte[32768];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);}
+   runOnUiThread(()->Toast.makeText(this,"Carte d’agent enregistrée.",Toast.LENGTH_LONG).show());
+  }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Erreur d’enregistrement du PDF.",Toast.LENGTH_LONG).show());}}).start();
+ }
  private void openSetting(String action,boolean packageUri){
   try{Intent i=new Intent(action);if(packageUri)i.setData(Uri.parse("package:"+getPackageName()));startActivity(i);}
   catch(Exception e){try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}}
