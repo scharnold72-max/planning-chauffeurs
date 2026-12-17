@@ -9,6 +9,10 @@ import android.os.*;
 import android.provider.Settings;
 import android.webkit.*;
 import android.view.WindowInsets;
+import android.view.View;
+import android.view.Gravity;
+import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
 import android.widget.*;
 import org.json.*;
 
@@ -28,9 +32,10 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){
  super.onCreate(b);
  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
- Button settings=new Button(this);settings.setText("⚙ Rappels · réglages Android");settings.setAllCaps(false);settings.setOnClickListener(v->settings());layout.addView(settings);
- Button permissions=new Button(this);permissions.setText("Autorisations · configuration");permissions.setAllCaps(false);permissions.setOnClickListener(v->showPermissions());layout.addView(permissions);
- status=new TextView(this);status.setTextSize(11);status.setPadding(12,2,12,5);status.setOnClickListener(v->settings());layout.addView(status);paintStatus();
+ layout.setBackgroundColor(0xffedf2f7);
+ Button settings=action("Rappels Android  ›",()->showReminderMenu(),false);
+ LinearLayout.LayoutParams headerParams=new LinearLayout.LayoutParams(-1,dp(44));headerParams.setMargins(dp(8),dp(5),dp(8),dp(2));layout.addView(settings,headerParams);
+ status=new TextView(this);status.setTextSize(11);status.setPadding(12,2,12,5);status.setOnClickListener(v->showReminderMenu());layout.addView(status);paintStatus();
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
@@ -54,58 +59,49 @@ public class MainActivity extends Activity {
   try{Intent i=new Intent(action);if(packageUri)i.setData(Uri.parse("package:"+getPackageName()));startActivity(i);}
   catch(Exception e){try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}}
  }
- private void permissionRow(String title,Boolean ok,Runnable action){
-  Button b=new Button(this);b.setAllCaps(false);b.setText((ok==null?"• ":ok?"✓ ":"! ")+title);b.setTextColor(ok==null?0xff344054:ok?0xff157347:0xffb42318);b.setOnClickListener(v->action.run());permissionsBox.addView(b);
- }
+ private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ private GradientDrawable bg(int fill,int border,float radius){GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(radius));if(border!=0)g.setStroke(dp(1),border);return g;}
+ private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+ private TextView text(String value,int sp,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(sp);t.setTextColor(color);if(bold)t.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);return t;}
+ private Button action(String label,Runnable click,boolean primary){Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setTextColor(primary?0xffffffff:0xff243d57);b.setBackground(bg(primary?0xff245b91:0xffe8eff6,primary?0:0xffcedbe8,12));b.setElevation(0);b.setStateListAnimator(null);b.setMinHeight(dp(44));b.setMinimumHeight(dp(44));b.setPadding(dp(8),dp(7),dp(8),dp(7));b.setOnClickListener(v->click.run());return b;}
+ private void space(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
+ private void pair(LinearLayout l,View a,View b){LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);r.setGravity(Gravity.TOP);LinearLayout.LayoutParams x=new LinearLayout.LayoutParams(0,-2,1);x.setMargins(0,0,dp(5),dp(8));r.addView(a,x);LinearLayout.LayoutParams y=new LinearLayout.LayoutParams(0,-2,1);y.setMargins(dp(5),0,0,dp(8));r.addView(b,y);l.addView(r,new LinearLayout.LayoutParams(-1,-2));}
+ private void full(LinearLayout l,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);l.addView(v,p);}
+ private LinearLayout section(LinearLayout parent,String title){LinearLayout card=column();card.setPadding(dp(12),dp(10),dp(12),dp(4));card.setBackground(bg(0xffffffff,0xffd5e1eb,14));TextView h=text(title,15,0xff213e59,true);full(card,h);full(parent,card);return card;}
+ private Switch toggle(String title,boolean value){Switch sw=new Switch(this);sw.setText(title);sw.setTextSize(13);sw.setTextColor(0xff263e55);sw.setChecked(value);sw.setMinHeight(dp(42));return sw;}
+ private LinearLayout field(String label,int value,boolean optional,EditText[] result,int ix){LinearLayout cell=column();TextView t=text(label,12,0xff405a72,false);t.setMinHeight(dp(32));cell.addView(t);EditText ed=new EditText(this);ed.setSingleLine(true);ed.setInputType(2);ed.setTextSize(17);ed.setTextColor(0xff173b5e);ed.setBackground(bg(0xfff4f7fa,0xffd3deea,10));ed.setPadding(dp(10),dp(7),dp(10),dp(7));ed.setHint(optional?"Aucune":"min");ed.setText(optional&&value==0?"":String.valueOf(value));cell.addView(ed,new LinearLayout.LayoutParams(-1,dp(46)));result[ix]=ed;return cell;}
+ private AlertDialog sheet(String title,String subtitle,LinearLayout body,boolean scrollable,Runnable save){AlertDialog d=new AlertDialog.Builder(this).create();LinearLayout frame=column();frame.setPadding(dp(16),dp(14),dp(16),dp(12));frame.setBackground(bg(0xffedf2f7,0,20));LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);TextView heading=text(title,21,0xff173b5e,true);bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));Button close=action("×",()->d.dismiss(),false);close.setTextSize(22);close.setContentDescription("Fermer");bar.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));frame.addView(bar);TextView sub=text(subtitle,12,0xff526a80,false);full(frame,sub);
+ if(scrollable){ScrollView sc=new ScrollView(this);sc.setFillViewport(false);sc.addView(body);frame.addView(sc,new LinearLayout.LayoutParams(-1,0,1));}else{frame.addView(body,new LinearLayout.LayoutParams(-1,-2));}
+ space(frame,8);if(save!=null){pair(frame,action("Annuler",()->d.dismiss(),false),action("Enregistrer",save,true));}else full(frame,action("Fermer",()->d.dismiss(),true));
+ d.setView(frame,0,0,0,0);d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);android.util.DisplayMetrics m=getResources().getDisplayMetrics();d.getWindow().setLayout(Math.min(m.widthPixels-dp(20),dp(540)),scrollable?(int)(m.heightPixels*.86f):-2);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}return d;}
+ private void showReminderMenu(){LinearLayout body=column();final AlertDialog[] d={null};full(body,action("Réglages des rappels  ›",()->{d[0].dismiss();settings();},false));full(body,action("Autorisations Android  ›",()->{d[0].dismiss();showPermissions();},false));d[0]=sheet("Rappels","Alarmes, voix et minuteurs",body,false,null);}
+ private Button permissionCard(String title,Boolean ok,Runnable action){Button b=action((ok==null?"À vérifier":ok?"✓ Autorisé":"! À autoriser")+"\n"+title,action,false);b.setMinHeight(dp(76));b.setMinimumHeight(dp(76));b.setTextColor(ok==null?0xff405a72:ok?0xff13734b:0xffa52a2a);return b;}
+ private void notificationSettings(){startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
  private void refreshPermissions(){
-  if(permissionsBox==null||permissionsDialog==null||!permissionsDialog.isShowing())return;
-  permissionsBox.removeAllViews();
-  TextView hint=new TextView(this);hint.setText("Appuyez sur chaque autorisation manquante. Android demande votre accord. Revenez ici après chaque étape.");permissionsBox.addView(hint);
-  permissionRow("Notifications",getSystemService(NotificationManager.class).areNotificationsEnabled(),()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
-  permissionRow("Alarmes exactes",Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms(),()->{if(Build.VERSION.SDK_INT>=31)openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true);});
-  permissionRow("Affichage flottant",Settings.canDrawOverlays(this),()->openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true));
-  permissionRow("Batterie · vérifier les restrictions",getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())?Boolean.TRUE:null,()->openSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true));
-  permissionRow("Accès restreint · si Android refuse",null,()->openSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true));
-  permissionRow("Écran verrouillé · vérifier les notifications",null,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
-  permissionRow("Tester la voix française",null,()->VoiceAnnouncement.test(this));
-  permissionRow("Réglages de la voix Android",null,()->openSetting("com.android.settings.TTS_SETTINGS",false));
+ if(permissionsBox==null||permissionsDialog==null||!permissionsDialog.isShowing())return;permissionsBox.removeAllViews();
+ pair(permissionsBox,permissionCard("Notifications",getSystemService(NotificationManager.class).areNotificationsEnabled(),()->notificationSettings()),permissionCard("Alarmes exactes",Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms(),()->{if(Build.VERSION.SDK_INT>=31)openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true);}));
+ pair(permissionsBox,permissionCard("Affichage flottant",Settings.canDrawOverlays(this),()->openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true)),permissionCard("Batterie",getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())?Boolean.TRUE:null,()->openSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true)));
+ pair(permissionsBox,permissionCard("Accès restreint",null,()->openSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true)),permissionCard("Écran verrouillé",null,()->notificationSettings()));
+ pair(permissionsBox,action("Tester la voix",()->VoiceAnnouncement.test(this),false),action("Voix Android",()->openSetting("com.android.settings.TTS_SETTINGS",false),false));
  }
- private void showPermissions(){
-  permissionsBox=new LinearLayout(this);permissionsBox.setOrientation(1);permissionsBox.setPadding(24,12,24,12);
-  ScrollView scroll=new ScrollView(this);scroll.addView(permissionsBox);
-  permissionsDialog=new AlertDialog.Builder(this).setTitle("Configuration Android").setView(scroll).setPositiveButton("Fermer",null).create();
-  permissionsDialog.show();refreshPermissions();
- }
+ private void showPermissions(){permissionsBox=column();permissionsDialog=sheet("Autorisations Android","Touchez une carte pour vérifier ou modifier un réglage.",permissionsBox,true,null);refreshPermissions();}
+ private void testTimer(boolean overlay){if(overlay&&!Settings.canDrawOverlays(this)){Toast.makeText(this,"Autorisez l’affichage flottant.",Toast.LENGTH_LONG).show();return;}try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));if(!overlay)Toast.makeText(this,"Verrouillez puis rallumez l’écran.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,"Test indisponible",Toast.LENGTH_LONG).show();}}
  private void settings(){
- android.content.SharedPreferences p=ReminderReceiver.prefs(this);
- LinearLayout box=new LinearLayout(this);box.setPadding(24,12,24,0);box.setOrientation(1);
- Switch enabled=new Switch(this);enabled.setText("Activer les rappels natifs");enabled.setChecked(p.getBoolean("enabled",false));box.addView(enabled);
- TextView intro=new TextView(this);intro.setText("1 · Réveil automatique\n2 · Rappels périodiques\n3 · Rappels avant le début du service\nUne fréquence vide désactive les répétitions.");box.addView(intro);
- Button exactButton=new Button(this);exactButton.setText("Autoriser les alarmes exactes");exactButton.setOnClickListener(v->{if(Build.VERSION.SDK_INT>=31)startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));});box.addView(exactButton);
- Button notificationButton=new Button(this);notificationButton.setText("Réglages des notifications");notificationButton.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));box.addView(notificationButton);
- EditText wake=number(box,"Réveil · minutes avant",p.getInt("wake",80));EditText leave=number(box,"Départ du domicile · minutes avant",p.getInt("leave",20));
- EditText pause=number(box,"Alarme de pause · minutes avant",p.getInt("pause",10));
- Switch wakeOn=new Switch(this);wakeOn.setText("Réveil automatique");wakeOn.setChecked(p.getBoolean("wakeOn",true));box.addView(wakeOn);
- Button testWake=new Button(this);testWake.setText("Tester le réveil maintenant");testWake.setOnClickListener(v->{try{startForegroundService(new Intent(this,WakeAlarmService.class));}catch(Exception ex){Toast.makeText(this,"Réveil indisponible",Toast.LENGTH_LONG).show();}});box.addView(testWake);
- Switch leaveOn=new Switch(this);leaveOn.setText("Alerte départ du domicile");leaveOn.setChecked(p.getBoolean("leaveOn",true));box.addView(leaveOn);
- EditText firstLead=number(box,"Annonces · commencer X min avant service",p.getInt("firstLead",60));
- EditText firstEvery=optional(box,"Annonces · toutes les X minutes (vide = aucune)",p.getInt("firstEvery",10));
- EditText lastEvery=optional(box,"Après l'heure de départ · toutes les X minutes",p.getInt("lastEvery",5));
- EditText pauseEvery=optional(box,"Pause · annonces toutes les X minutes",p.getInt("pauseEvery",10));
- EditText personalEvery=optional(box,"Rendez-vous personnel · annonces toutes les X minutes",p.getInt("personalEvery",5));
- Switch personalVoice=new Switch(this);personalVoice.setText("Prononcer les rappels personnels");personalVoice.setChecked(p.getBoolean("personalVoice",true));box.addView(personalVoice);
- Button testVoice=new Button(this);testVoice.setText("Tester la voix");testVoice.setOnClickListener(v->VoiceAnnouncement.test(this));box.addView(testVoice);
- Switch floating=new Switch(this);floating.setText("Minuteur flottant");floating.setChecked(p.getBoolean("floating",false));box.addView(floating);
- Button overlayPermission=new Button(this);overlayPermission.setText("Autoriser l’affichage par-dessus les applications");overlayPermission.setOnClickListener(v->{try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception ex){Toast.makeText(this,"Autorisation indisponible",Toast.LENGTH_LONG).show();}});box.addView(overlayPermission);
- Button testLock=new Button(this);testLock.setText("Tester le minuteur sur écran verrouillé · 2 minutes");testLock.setOnClickListener(v->{try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));Toast.makeText(this,"Verrouillez puis rallumez l’écran.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,"Test indisponible",Toast.LENGTH_LONG).show();}});box.addView(testLock);
- Button testFloat=new Button(this);testFloat.setText("Tester le minuteur flottant · 2 minutes");testFloat.setOnClickListener(v->{if(!Settings.canDrawOverlays(this)){Toast.makeText(this,"Autorisez d’abord l’affichage flottant.",Toast.LENGTH_LONG).show();return;}try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));}catch(Exception ex){Toast.makeText(this,"Minuteur indisponible",Toast.LENGTH_LONG).show();}});box.addView(testFloat);
- ScrollView scroll=new ScrollView(this);scroll.addView(box);
- new AlertDialog.Builder(this).setTitle("Rappels Android (pilote)").setView(scroll).setNegativeButton("Annuler",null).setNeutralButton("Autorisations",(d,w)->{showPermissions();}).setPositiveButton("Enregistrer",(d,w)->{
- try{int a=minutes(wake),b=minutes(leave),c=minutes(pause);p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",minutes(firstLead)).putInt("firstEvery",optionalMinutes(firstEvery)).putInt("lastEvery",optionalMinutes(lastEvery)).putInt("pauseEvery",optionalMinutes(pauseEvery)).putInt("personalEvery",optionalMinutes(personalEvery)).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();if(!enabled.isChecked()||!floating.isChecked())stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked())stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());paintStatus();sync();if(enabled.isChecked()&&Build.VERSION.SDK_INT>=31&&!getSystemService(AlarmManager.class).canScheduleExactAlarms())Toast.makeText(this,"Autorisez les alarmes exactes dans Rappels Android.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Durée invalide",Toast.LENGTH_LONG).show();}
- }).show();
+ android.content.SharedPreferences p=ReminderReceiver.prefs(this);LinearLayout body=column();final AlertDialog[] dialog={null};final EditText[] fields=new EditText[7];
+ Switch enabled=toggle("Activer les rappels",p.getBoolean("enabled",false));full(body,enabled);
+ LinearLayout work=section(body,"01  Réveil et départ");Switch wakeOn=toggle("Réveil auto.",p.getBoolean("wakeOn",true));Switch leaveOn=toggle("Alerte départ",p.getBoolean("leaveOn",true));pair(work,wakeOn,leaveOn);
+ pair(work,field("Réveil (min avant)",p.getInt("wake",80),false,fields,0),field("Départ (min avant)",p.getInt("leave",20),false,fields,1));
+ full(work,action("Tester le réveil",()->{try{startForegroundService(new Intent(this,WakeAlarmService.class));}catch(Exception e){Toast.makeText(this,"Réveil indisponible",Toast.LENGTH_LONG).show();}},false));
+ LinearLayout voice=section(body,"02  Annonces avant service");pair(voice,field("Début (min avant)",p.getInt("firstLead",60),false,fields,2),field("Répéter (min)",p.getInt("firstEvery",10),true,fields,3));pair(voice,field("Après départ (min)",p.getInt("lastEvery",5),true,fields,4),action("Tester la voix",()->VoiceAnnouncement.test(this),false));
+ LinearLayout pause=section(body,"03  Pause et reprise");pair(pause,field("Alerte (min avant)",p.getInt("pause",10),false,fields,5),field("Répéter (min)",p.getInt("pauseEvery",10),true,fields,6));
+ LinearLayout personal=section(body,"04  Rendez-vous personnels");Switch personalVoice=toggle("Annonces vocales",p.getBoolean("personalVoice",true));EditText[] personalField=new EditText[1];pair(personal,personalVoice,field("Répéter (min)",p.getInt("personalEvery",5),true,personalField,0));
+ LinearLayout timer=section(body,"05  Minuteurs");Switch floating=toggle("Minuteur flottant",p.getBoolean("floating",false));full(timer,floating);pair(timer,action("Test flottant",()->testTimer(true),false),action("Test écran verrouillé",()->testTimer(false),false));full(timer,text("Tests de 2 minutes. Une fréquence vide désactive les répétitions.",12,0xff526a80,false));
+ dialog[0]=sheet("Réglages des rappels","Durées en minutes · paramètres personnels",body,true,()->{try{
+ int a=minutes(fields[0]),b=minutes(fields[1]),c=minutes(fields[5]),lead=minutes(fields[2]),first=optionalMinutes(fields[3]),last=optionalMinutes(fields[4]),pa=optionalMinutes(fields[6]),pe=optionalMinutes(personalField[0]);
+ p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
+ if(!enabled.isChecked()||!floating.isChecked())stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked()){stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());}paintStatus();sync();dialog[0].dismiss();Toast.makeText(this,"Réglages enregistrés",Toast.LENGTH_SHORT).show();
+ }catch(Exception e){Toast.makeText(this,"Vérifiez les durées (0 à 1440 min).",Toast.LENGTH_LONG).show();}});
  }
- private EditText number(LinearLayout l,String label,int value){TextView t=new TextView(this);t.setText(label);l.addView(t);EditText e=new EditText(this);e.setInputType(2);e.setText(""+value);l.addView(e);return e;}
- private EditText optional(LinearLayout l,String label,int value){EditText e=number(l,label,value);if(value==0)e.setText("");return e;}
  private int optionalMinutes(EditText e){return e.getText().toString().trim().isEmpty()?0:minutes(e);}
  private int minutes(EditText e){int n=Integer.parseInt(e.getText().toString());if(n<0||n>1440)throw new IllegalArgumentException();return n;}
  private void sync(){
