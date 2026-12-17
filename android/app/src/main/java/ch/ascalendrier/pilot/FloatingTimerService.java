@@ -19,7 +19,10 @@ public class FloatingTimerService extends Service {
  private LinearLayout bubble;
  private TextView value,details;
  private WindowManager.LayoutParams params;
- private long testUntil=0;
+ private long testUntil=0, notifiedEnd=0;
+ private String notifiedTitle="";
+ private PendingIntent stopAction;
+ private static final String CHANNEL="lockscreen_countdown_v7";
  private final Runnable tick=new Runnable(){public void run(){refresh();}};
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int startId){
@@ -28,12 +31,21 @@ public class FloatingTimerService extends Service {
    stopSelf();return START_NOT_STICKY;
   }
   NotificationManager n=getSystemService(NotificationManager.class);
-  NotificationChannel ch=new NotificationChannel("floating_active","Minuteur flottant",NotificationManager.IMPORTANCE_LOW);n.createNotificationChannel(ch);
-  PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,FloatingTimerService.class).setAction("STOP"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-  Notification note=new Notification.Builder(this,"floating_active").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("AS Calendrier · Minuteur flottant").setContentText("Masquer le minuteur").setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true).addAction(new Notification.Action.Builder(null,"Masquer",stop).build()).build();
-  startForeground(ID,note);
+  NotificationChannel ch=new NotificationChannel(CHANNEL,"Minuteur · écran verrouillé",NotificationManager.IMPORTANCE_DEFAULT);ch.setSound(null,null);ch.enableVibration(false);ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);n.createNotificationChannel(ch);
+  stopAction=PendingIntent.getService(this,2,new Intent(this,FloatingTimerService.class).setAction("STOP"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   if(i!=null)testUntil=Math.max(testUntil,i.getLongExtra("testUntil",0));
+  JSONObject item=currentTimer();
+  startForeground(ID,countdown(item));
+  notifiedEnd=item==null?0:item.optLong("end");notifiedTitle=item==null?"":item.optString("title");
   wm=getSystemService(WindowManager.class);handler.removeCallbacks(tick);refresh();return START_NOT_STICKY;
+ }
+ private Notification countdown(JSONObject item){
+  long end=item==null?0:item.optLong("end");
+  String title=item==null?"Minuteur":item.optString("title","Minuteur");
+  // No personal title or place on the public lock screen.
+  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("AS Calendrier · "+title).setContentText("Temps restant").setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_STOPWATCH).addAction(new Notification.Action.Builder(null,"Masquer",stopAction).build());
+  if(end>System.currentTimeMillis())b.setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
+  return b.build();
  }
  private long currentEnd(){JSONObject x=currentTimer();return x==null?0:x.optLong("end");}
  private JSONObject currentTimer(){
@@ -45,7 +57,10 @@ public class FloatingTimerService extends Service {
  }
  private void refresh(){
   long now=System.currentTimeMillis();JSONObject item=currentTimer();long end=item==null?0:item.optLong("end");
-  if(!Settings.canDrawOverlays(this)||end<=now||(testUntil<=now&&end<=ReminderReceiver.prefs(this).getLong("floatingDismissedUntil",0))){stopSelf();return;}
+  if(end<=now||(testUntil<=now&&end<=ReminderReceiver.prefs(this).getLong("floatingDismissedUntil",0))){stopSelf();return;}
+  String title=item.optString("title");
+  if(end!=notifiedEnd||!title.equals(notifiedTitle)){getSystemService(NotificationManager.class).notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;}
+  if(!Settings.canDrawOverlays(this)){removeBubble();handler.postDelayed(tick,1000);return;}
   if(getSystemService(KeyguardManager.class).isKeyguardLocked()){removeBubble();handler.postDelayed(tick,1000);return;}
   if(bubble==null){try{createBubble();}catch(Exception ex){stopSelf();return;}}
   details.setText(item.optString("title")+"\n"+ReminderReceiver.timerDetails(item));
