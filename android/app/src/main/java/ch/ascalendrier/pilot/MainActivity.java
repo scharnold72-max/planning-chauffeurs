@@ -77,25 +77,25 @@ public class MainActivity extends Activity {
  private void sync(){
  if(!ready||web.getUrl()==null||!trusted(Uri.parse(web.getUrl())))return;
  if(!ReminderReceiver.prefs(this).getBoolean("enabled",false)){paintStatus();return;}
- String js="(()=>{try{if(typeof personalDriver==='undefined'||typeof loaded==='undefined')return null;if(!sessionToken||!personalDriver){if(document.body.classList.contains('as-session-resuming'))return null;return JSON.stringify({logout:true});}let now=Date.now(),max=now+7*86400000,items=[],seen=new Set();for(let x of (typeof personalItems==='undefined'?[]:personalItems)){let t=new Date(x.date+'T'+x.start).getTime(),k=[x.date,x.start,x.end,x.title].join('|');if(t>now&&t<max&&!seen.has(k)){seen.add(k);items.push({kind:'personal',t:t,lead:x.lead==null?reminderLead('personal'):Number(x.lead)});}}if(loaded){for(let r of records.filter(x=>x.driver===personalDriver)){try{let ss=serviceTranches(r),m=trancheMinutes(r.start);if(m===null&&ss.length)m=trancheMinutes(ss[0].start);if(m!==null){let t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:ss.length&&ss[0].from!==r.service?String(ss[0].from||''):''});}for(let b of trancheBreaks(r)){if(b.end>now&&b.start<max)items.push({kind:'pause',t:b.end,start:b.start,place:String(b.segment.from||'')});}}catch(e){}}}return JSON.stringify({items:items,loaded:loaded});}catch(e){return JSON.stringify({error:String(e)});}})()";
+ String js="(()=>{try{if(typeof personalDriver==='undefined'||typeof loaded==='undefined')return null;if(!sessionToken||!personalDriver){if(document.body.classList.contains('as-session-resuming'))return null;return JSON.stringify({logout:true});}let now=Date.now(),max=now+7*86400000,items=[],seen=new Set();for(let x of (typeof personalItems==='undefined'?[]:personalItems)){let t=new Date(x.date+'T'+x.start).getTime(),k=[x.date,x.start,x.end,x.title].join('|');if(t>now&&t<max&&!seen.has(k)){seen.add(k);items.push({kind:'personal',t:t,label:String(x.title||''),lead:x.lead==null?reminderLead('personal'):Number(x.lead)});}}if(loaded){for(let r of records.filter(x=>x.driver===personalDriver)){try{let ss=serviceTranches(r),m=trancheMinutes(r.start);if(m===null&&ss.length)m=trancheMinutes(ss[0].start);if(m!==null){let t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:String(ss.length?(ss[0].from||r.service||''):(r.service||''))});}for(let b of trancheBreaks(r)){if(b.end>now&&b.start<max)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:String(b.segment.from||'')});}}catch(e){}}}return JSON.stringify({items:items,loaded:loaded});}catch(e){return JSON.stringify({error:String(e)});}})()";
  web.evaluateJavascript(js,value->{try{Object decoded=new JSONTokener(value).nextValue();if(!(decoded instanceof String)){syncState="Calendrier en attente";paintStatus();return;}JSONObject data=new JSONObject((String)decoded);if(data.has("error")){syncState="Erreur calendrier : "+data.optString("error");paintStatus();return;}if(data.optBoolean("logout")){ReminderReceiver.replace(this,new JSONArray());stopService(new Intent(this,FloatingTimerService.class));stopService(new Intent(this,WakeAlarmService.class));return;}if(!data.optBoolean("loaded",false)){syncState="Chargement des données";paintStatus();return;}JSONArray input=data.getJSONArray("items"),out=new JSONArray();android.content.SharedPreferences p=ReminderReceiver.prefs(this);for(int i=0;i<input.length();i++){JSONObject x=input.getJSONObject(i);long t=x.getLong("t");String kind=x.getString("kind");String place=x.optString("place","");
  if(kind.equals("work")){
   int leaveMin=p.getInt("leave",20),first=p.getInt("firstLead",60);
   long split=t-leaveMin*60000L;
   if(p.getBoolean("wakeOn",true))add(out,t-p.getInt("wake",80)*60000L,t,"Réveil",false);
   if(p.getBoolean("leaveOn",true))add(out,split,t,"Départ du domicile",false);
-  add(out,t-x.optInt("lead",60)*60000L,t,"Début du service",true);
+  addTimer(out,t-x.optInt("lead",60)*60000L,t,t,"Début du service",place,"work");
   voices(out,t-first*60000L,t,Math.min(t,split),p.getInt("firstEvery",10),"work",place);
   voices(out,split,t,t,p.getInt("lastEvery",5),"work",place);
   if(p.getBoolean("leaveOn",true)&&p.getInt("lastEvery",5)==0)voices(out,split,t,t,Math.max(1,leaveMin+1),"work",place);
  }else if(kind.equals("pause")){
   long begin=x.getLong("start");
-  add(out,begin,t,"Temps avant reprise",true);
+  addTimer(out,begin,t,x.optLong("eventAt",t),"Reprise du service",place,"pause");
   add(out,Math.max(begin,t-p.getInt("pause",10)*60000L),t,"Fin de pause",false);
   voices(out,begin,t,t,p.getInt("pauseEvery",10),"pause",place);
  }else{
   long begin=t-x.optInt("lead",60)*60000L;
-  add(out,begin,t,"Rendez-vous personnel",true);
+  addTimer(out,begin,t,t,"Rendez-vous personnel",x.optString("label",""),"personal");
   add(out,t,t,"Rendez-vous personnel",false);
   if(p.getBoolean("personalVoice",true))voices(out,begin,t,t,p.getInt("personalEvery",5),"personal","");
  }} 
@@ -112,6 +112,10 @@ public class MainActivity extends Activity {
   for(int count=0;at<until&&at<end&&count<96;count++,at+=step){
    JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("title","Annonce vocale");o.put("timer",false);o.put("voice",true);o.put("kind",kind);o.put("place",place.length()>80?place.substring(0,80):place);a.put(o);
   }
+ }
+ private void addTimer(JSONArray a,long at,long end,long eventAt,String title,String place,String kind)throws JSONException{
+  if(end<=System.currentTimeMillis())return;
+  JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("eventAt",eventAt);o.put("title",title);o.put("timer",true);o.put("kind",kind);o.put("place",place.length()>120?place.substring(0,120):place);a.put(o);
  }
  private void add(JSONArray a,long at,long end,String title,boolean timer)throws JSONException{if(end<=System.currentTimeMillis())return;JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("title",title);o.put("timer",timer);a.put(o);}
 }
