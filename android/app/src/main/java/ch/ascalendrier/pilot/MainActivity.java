@@ -1,0 +1,62 @@
+package ch.ascalendrier.pilot;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.webkit.*;
+import android.widget.*;
+import org.json.*;
+
+public class MainActivity extends Activity {
+ private static final String SITE="https://scharnold72-max.github.io/planning-chauffeurs/";
+ private WebView web;
+ private final Handler handler=new Handler(Looper.getMainLooper());
+ private boolean active=false;
+ private boolean ready=false;
+ private final Runnable tick=new Runnable(){public void run(){if(!active)return; sync(); handler.postDelayed(this,5000);}};
+ @Override public void onCreate(Bundle b){
+ super.onCreate(b);
+ LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
+ Button settings=new Button(this);settings.setText("Rappels Android · pilote");settings.setOnClickListener(v->settings());layout.addView(settings);
+ web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);
+ web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
+ web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
+ web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+ web.setWebViewClient(new WebViewClient(){
+ @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;Uri u=r.getUrl();if(trusted(u))return false;try{if("https".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}return true;}
+ @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;}
+ @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));sync();}
+ });
+ web.loadUrl(SITE); ReminderReceiver.channels(this);
+ if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
+ }
+ private boolean trusted(Uri u){return "https".equals(u.getScheme())&&"scharnold72-max.github.io".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/planning-chauffeurs/");}
+ @Override protected void onResume(){super.onResume();active=true;handler.removeCallbacks(tick);handler.post(tick);}
+ @Override protected void onPause(){active=false;handler.removeCallbacks(tick);super.onPause();}
+ @Override protected void onDestroy(){handler.removeCallbacks(tick);super.onDestroy();}
+ private void settings(){
+ android.content.SharedPreferences p=ReminderReceiver.prefs(this);
+ LinearLayout box=new LinearLayout(this);box.setPadding(24,12,24,0);box.setOrientation(1);
+ Switch enabled=new Switch(this);enabled.setText("Activer les rappels natifs");enabled.setChecked(p.getBoolean("enabled",false));box.addView(enabled);
+ EditText wake=number(box,"Réveil · minutes avant",p.getInt("wake",80));EditText leave=number(box,"Départ du domicile · minutes avant",p.getInt("leave",20));
+ EditText pause=number(box,"Alarme de pause · minutes avant",p.getInt("pause",10));
+ new AlertDialog.Builder(this).setTitle("Rappels Android (pilote)").setView(box).setNegativeButton("Annuler",null).setNeutralButton("Autorisations",(d,w)->{if(Build.VERSION.SDK_INT>=31)startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}).setPositiveButton("Enregistrer",(d,w)->{
+ try{int a=minutes(wake),b=minutes(leave),c=minutes(pause);p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).apply();ReminderReceiver.replace(this,new JSONArray());sync();if(enabled.isChecked()&&Build.VERSION.SDK_INT>=31&&!getSystemService(AlarmManager.class).canScheduleExactAlarms())Toast.makeText(this,"Autorisez les alarmes exactes dans Rappels Android.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Durée invalide",Toast.LENGTH_LONG).show();}
+ }).show();
+ }
+ private EditText number(LinearLayout l,String label,int value){TextView t=new TextView(this);t.setText(label);l.addView(t);EditText e=new EditText(this);e.setInputType(2);e.setText(""+value);l.addView(e);return e;}
+ private int minutes(EditText e){int n=Integer.parseInt(e.getText().toString());if(n<0||n>1440)throw new IllegalArgumentException();return n;}
+ private void sync(){
+ if(!ready||web.getUrl()==null||!trusted(Uri.parse(web.getUrl())))return;
+ if(!ReminderReceiver.prefs(this).getBoolean("enabled",false))return;
+ String js="(()=>{try{if(typeof personalDriver==='undefined'||typeof loaded==='undefined')return null;if(!sessionToken||!personalDriver)return JSON.stringify({logout:true});if(!loaded)return null;let now=Date.now(),max=now+7*86400000,items=[];for(let r of records.filter(x=>x.driver===personalDriver)){let ss=serviceTranches(r),m=trancheMinutes(r.start);if(m===null&&ss.length)m=trancheMinutes(ss[0].start);if(m!==null){let t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work')});}for(let b of trancheBreaks(r)){if(b.end>now&&b.start<max)items.push({kind:'pause',t:b.end,start:b.start});}}for(let x of personalItems){let t=new Date(x.date+'T'+x.start).getTime();if(t>now&&t<max)items.push({kind:'personal',t:t,lead:x.lead==null?reminderLead('personal'):Number(x.lead)});}return JSON.stringify({items:items});}catch(e){return null}})()";
+ web.evaluateJavascript(js,value->{try{Object decoded=new JSONTokener(value).nextValue();if(!(decoded instanceof String))return;JSONObject data=new JSONObject((String)decoded);if(data.optBoolean("logout")){ReminderReceiver.replace(this,new JSONArray());return;}JSONArray input=data.getJSONArray("items"),out=new JSONArray();android.content.SharedPreferences p=ReminderReceiver.prefs(this);for(int i=0;i<input.length();i++){JSONObject x=input.getJSONObject(i);long t=x.getLong("t");String kind=x.getString("kind");if(kind.equals("work")){add(out,t-p.getInt("wake",80)*60000L,t,"Réveil",false);add(out,t-p.getInt("leave",20)*60000L,t,"Départ du domicile",false);add(out,t-x.optInt("lead",60)*60000L,t,"Début du service",true);}else if(kind.equals("pause")){add(out,x.getLong("start"),t,"Temps avant reprise",true);add(out,Math.max(x.getLong("start"),t-p.getInt("pause",10)*60000L),t,"Fin de pause",false);}else{add(out,t-x.optInt("lead",60)*60000L,t,"Rendez-vous personnel",true);add(out,t,t,"Rendez-vous personnel",false);}}
+ ReminderReceiver.replace(this,out);
+ }catch(Exception ignored){}});
+ }
+ private void add(JSONArray a,long at,long end,String title,boolean timer)throws JSONException{if(end<=System.currentTimeMillis())return;JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("title",title);o.put("timer",timer);a.put(o);}
+}

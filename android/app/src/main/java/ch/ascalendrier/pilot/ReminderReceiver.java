@@ -1,0 +1,33 @@
+package ch.ascalendrier.pilot;
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import org.json.*;
+public class ReminderReceiver extends BroadcastReceiver {
+ static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("native_reminders",Context.MODE_PRIVATE);}
+ static void channels(Context c){
+ NotificationManager n=c.getSystemService(NotificationManager.class);
+ NotificationChannel timer=new NotificationChannel("timer","Minuteurs",NotificationManager.IMPORTANCE_LOW);timer.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);n.createNotificationChannel(timer);
+ NotificationChannel alarm=new NotificationChannel("alarm","Sonneries",NotificationManager.IMPORTANCE_HIGH);alarm.enableVibration(true);alarm.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());alarm.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);n.createNotificationChannel(alarm);
+ }
+ static int id(JSONObject x){return x.toString().hashCode() & 0x7fffffff;}
+ static PendingIntent pending(Context c,JSONObject x,int flags){return PendingIntent.getBroadcast(c,id(x),new Intent(c,ReminderReceiver.class).putExtra("item",x.toString()),flags|PendingIntent.FLAG_IMMUTABLE);}
+ static synchronized void replace(Context c,JSONArray next){String raw=next.toString(),old=prefs(c).getString("items","[]");if(raw.equals(old))return;
+ AlarmManager m=c.getSystemService(AlarmManager.class);NotificationManager n=c.getSystemService(NotificationManager.class);
+ try{JSONArray prev=new JSONArray(old);java.util.HashSet<String> keep=new java.util.HashSet<>();for(int i=0;i<next.length();i++)keep.add(next.getJSONObject(i).toString());for(int i=0;i<prev.length();i++){JSONObject x=prev.getJSONObject(i);if(!keep.contains(x.toString())){PendingIntent p=pending(c,x,PendingIntent.FLAG_NO_CREATE);if(p!=null){m.cancel(p);p.cancel();}n.cancel(id(x));}}prefs(c).edit().putString("items",raw).apply();java.util.HashSet<String> before=new java.util.HashSet<>();for(int i=0;i<prev.length();i++)before.add(prev.getJSONObject(i).toString());for(int i=0;i<next.length();i++){JSONObject x=next.getJSONObject(i);if(!before.contains(x.toString()))schedule(c,x);}}catch(Exception ignored){}
+ }
+ static void restore(Context c){if(!prefs(c).getBoolean("enabled",false))return;try{JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int i=0;i<a.length();i++)schedule(c,a.getJSONObject(i));}catch(Exception ignored){}}
+ static void schedule(Context c,JSONObject x){long now=System.currentTimeMillis(),at=x.optLong("at"),end=x.optLong("end");boolean timer=x.optBoolean("timer");if(timer&&end<=now||!timer&&at<now)return;
+ AlarmManager m=c.getSystemService(AlarmManager.class);if(timer&&at<=now){show(c,x);return;}PendingIntent p=pending(c,x,PendingIntent.FLAG_UPDATE_CURRENT);
+ try{if(Build.VERSION.SDK_INT<31||m.canScheduleExactAlarms()){if(timer)m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);else m.setAlarmClock(new AlarmManager.AlarmClockInfo(at,open(c)),p);}else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);}catch(SecurityException ignored){}
+ }
+ static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+ static void show(Context c,JSONObject x){if(!prefs(c).getBoolean("enabled",false))return;channels(c);boolean timer=x.optBoolean("timer");long left=x.optLong("end")-System.currentTimeMillis();if(timer&&left<=0)return;
+ Notification.Builder b=new Notification.Builder(c,timer?"timer":"alarm").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(x.optString("title")).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(!timer);
+ if(timer)b.setContentText("Temps restant").setWhen(x.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(left).setOngoing(true);else b.setCategory(Notification.CATEGORY_ALARM).setContentText("Rappel AS Calendrier");
+ try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
+ }
+ @Override public void onReceive(Context c,Intent i){try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){show(c,x);return;}}catch(Exception ignored){}}
+}
