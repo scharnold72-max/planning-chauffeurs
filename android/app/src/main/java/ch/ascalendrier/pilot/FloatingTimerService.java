@@ -43,7 +43,7 @@ public class FloatingTimerService extends Service {
   long end=item==null?0:item.optLong("end");
   String title=item==null?"Minuteur":item.optString("title","Minuteur");
   // No personal title or place on the public lock screen.
-  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("AS Calendrier · "+title).setContentText("Temps restant").setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_STOPWATCH).addAction(new Notification.Action.Builder(null,"Masquer",stopAction).build());
+  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_as_notification).setContentTitle(title).setContentText(item==null||"personal".equals(item.optString("kind"))||testUntil>System.currentTimeMillis()?"Temps restant":ReminderReceiver.timerDetails(item)).setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_STOPWATCH).addAction(new Notification.Action.Builder(null,"Masquer",stopAction).build());
   if(end>System.currentTimeMillis())b.setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
   return b.build();
  }
