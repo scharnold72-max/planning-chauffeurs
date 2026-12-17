@@ -43,7 +43,7 @@ public class FloatingTimerService extends Service {
  private boolean shouldPromote(JSONObject item){
   if(Build.VERSION.SDK_INT<36||item==null)return false;
   long left=item.optLong("end")-System.currentTimeMillis();
-  return left>0&&(testUntil>System.currentTimeMillis()||"pause".equals(item.optString("kind"))||("work".equals(item.optString("kind"))&&left<=20*60000L));
+  return left>0&&(testUntil>System.currentTimeMillis()||"pause".equals(item.optString("kind"))||"personal".equals(item.optString("kind"))||("work".equals(item.optString("kind"))&&left<=20*60000L));
  }
  private Notification countdown(JSONObject item){
   long end=item==null?0:item.optLong("end");
@@ -58,8 +58,8 @@ public class FloatingTimerService extends Service {
  private JSONObject currentTimer(){
   long now=System.currentTimeMillis(),best=Long.MAX_VALUE;
   if(testUntil>now){JSONObject test=new JSONObject();try{test.put("end",testUntil);test.put("title","Test du minuteur");}catch(JSONException ignored){}return test;}
-  if(!ReminderReceiver.prefs(this).getBoolean("enabled",false)||!ReminderReceiver.prefs(this).getBoolean("floating",false))return null;
-  JSONObject chosen=null;try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(int j=0;j<items.length();j++){JSONObject x=items.getJSONObject(j);long end=x.optLong("end");if(x.optBoolean("timer")&&x.optLong("at")<=now&&end>now&&end<best){best=end;chosen=x;}}}catch(Exception ignored){}
+  if(!ReminderReceiver.prefs(this).getBoolean("enabled",false))return null;
+  JSONObject chosen=null;try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(int j=0;j<items.length();j++){JSONObject x=items.getJSONObject(j);long end=x.optLong("end");if(x.optBoolean("timer")&&ReminderReceiver.floatingEnabled(this,x)&&x.optLong("at")<=now&&end>now&&end<best){best=end;chosen=x;}}}catch(Exception ignored){}
   return chosen;
  }
  private void refresh(){
