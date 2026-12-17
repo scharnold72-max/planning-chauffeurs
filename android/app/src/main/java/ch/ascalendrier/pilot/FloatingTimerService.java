@@ -17,7 +17,7 @@ public class FloatingTimerService extends Service {
  private Handler handler=new Handler(Looper.getMainLooper());
  private WindowManager wm;
  private LinearLayout bubble;
- private TextView value;
+ private TextView value,details;
  private WindowManager.LayoutParams params;
  private long testUntil=0;
  private final Runnable tick=new Runnable(){public void run(){refresh();}};
@@ -35,18 +35,20 @@ public class FloatingTimerService extends Service {
   if(i!=null)testUntil=Math.max(testUntil,i.getLongExtra("testUntil",0));
   wm=getSystemService(WindowManager.class);handler.removeCallbacks(tick);refresh();return START_NOT_STICKY;
  }
- private long currentEnd(){
+ private long currentEnd(){JSONObject x=currentTimer();return x==null?0:x.optLong("end");}
+ private JSONObject currentTimer(){
   long now=System.currentTimeMillis(),best=Long.MAX_VALUE;
-  if(testUntil>now)return testUntil;
-  if(!ReminderReceiver.prefs(this).getBoolean("enabled",false)||!ReminderReceiver.prefs(this).getBoolean("floating",false))return 0;
-  try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(int j=0;j<items.length();j++){JSONObject x=items.getJSONObject(j);long end=x.optLong("end");if(x.optBoolean("timer")&&x.optLong("at")<=now&&end>now&&end<best)best=end;}}catch(Exception ignored){}
-  return best==Long.MAX_VALUE?0:best;
+  if(testUntil>now){JSONObject test=new JSONObject();try{test.put("end",testUntil);test.put("title","Test du minuteur");}catch(JSONException ignored){}return test;}
+  if(!ReminderReceiver.prefs(this).getBoolean("enabled",false)||!ReminderReceiver.prefs(this).getBoolean("floating",false))return null;
+  JSONObject chosen=null;try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(int j=0;j<items.length();j++){JSONObject x=items.getJSONObject(j);long end=x.optLong("end");if(x.optBoolean("timer")&&x.optLong("at")<=now&&end>now&&end<best){best=end;chosen=x;}}}catch(Exception ignored){}
+  return chosen;
  }
  private void refresh(){
-  long now=System.currentTimeMillis(),end=currentEnd();
+  long now=System.currentTimeMillis();JSONObject item=currentTimer();long end=item==null?0:item.optLong("end");
   if(!Settings.canDrawOverlays(this)||end<=now||(testUntil<=now&&end<=ReminderReceiver.prefs(this).getLong("floatingDismissedUntil",0))){stopSelf();return;}
   if(getSystemService(KeyguardManager.class).isKeyguardLocked()){removeBubble();handler.postDelayed(tick,1000);return;}
   if(bubble==null){try{createBubble();}catch(Exception ex){stopSelf();return;}}
+  details.setText(item.optString("title")+"\n"+ReminderReceiver.timerDetails(item));
   long s=(end-now+999)/1000;value.setText(String.format(Locale.ROOT,"%02d:%02d:%02d",s/3600,(s%3600)/60,s%60));
   handler.postDelayed(tick,500);
  }
@@ -54,7 +56,9 @@ public class FloatingTimerService extends Service {
  private void createBubble(){
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(5),dp(7),dp(5));
   GradientDrawable bg=new GradientDrawable();bg.setColor(Color.rgb(156,32,45));bg.setCornerRadius(dp(12));row.setBackground(bg);row.setElevation(dp(4));
-  value=new TextView(this);value.setTextColor(Color.WHITE);value.setTextSize(19);value.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);value.setContentDescription("Temps restant");row.addView(value);
+  LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);row.addView(info);
+  details=new TextView(this);details.setTextColor(Color.WHITE);details.setTextSize(12);details.setMaxWidth(dp(220));info.addView(details);
+  value=new TextView(this);value.setTextColor(Color.WHITE);value.setTextSize(19);value.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);value.setContentDescription("Temps restant");info.addView(value);
   TextView close=new TextView(this);close.setText(" × ");close.setTextColor(Color.WHITE);close.setTextSize(24);close.setContentDescription("Masquer");row.addView(close);
   close.setOnClickListener(v->{ReminderReceiver.prefs(this).edit().putLong("floatingDismissedUntil",currentEnd()).apply();stopSelf();});
   params=new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
