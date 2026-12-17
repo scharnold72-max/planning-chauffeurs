@@ -14,7 +14,7 @@ public class ReminderReceiver extends BroadcastReceiver {
  }
  static int id(JSONObject x){return x.toString().hashCode() & 0x7fffffff;}
  static PendingIntent pending(Context c,JSONObject x,int flags){return PendingIntent.getBroadcast(c,id(x),new Intent(c,ReminderReceiver.class).putExtra("item",x.toString()),flags|PendingIntent.FLAG_IMMUTABLE);}
- static synchronized void replace(Context c,JSONArray next){String raw=next.toString(),old=prefs(c).getString("items","[]");if(raw.equals(old))return;
+ static synchronized void replace(Context c,JSONArray next){String raw=next.toString(),old=prefs(c).getString("items","[]");if(raw.equals(old)){try{long now=System.currentTimeMillis();for(int k=0;k<next.length();k++){JSONObject item=next.getJSONObject(k);if(item.optBoolean("timer")&&item.optLong("at")<=now&&item.optLong("end")>now)show(c,item);}}catch(Exception ignored){}return;}
  AlarmManager m=c.getSystemService(AlarmManager.class);NotificationManager n=c.getSystemService(NotificationManager.class);
  try{JSONArray prev=new JSONArray(old);java.util.HashSet<String> keep=new java.util.HashSet<>();for(int i=0;i<next.length();i++)keep.add(next.getJSONObject(i).toString());for(int i=0;i<prev.length();i++){JSONObject x=prev.getJSONObject(i);if(!keep.contains(x.toString())){PendingIntent p=pending(c,x,PendingIntent.FLAG_NO_CREATE);if(p!=null){m.cancel(p);p.cancel();}n.cancel(id(x));}}prefs(c).edit().putString("items",raw).apply();java.util.HashSet<String> before=new java.util.HashSet<>();for(int i=0;i<prev.length();i++)before.add(prev.getJSONObject(i).toString());for(int i=0;i<next.length();i++){JSONObject x=next.getJSONObject(i);if(!before.contains(x.toString()))schedule(c,x);}}catch(Exception ignored){}
  }
