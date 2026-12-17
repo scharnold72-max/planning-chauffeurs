@@ -15,11 +15,40 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Require permanent signing credentials
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.AS_CALENDRIER_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.AS_CALENDRIER_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" ]]; then
+            echo "::error::Permanent Android signing secrets are missing; refusing to generate a disposable signing key."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/as-calendrier.p12"
+          keytool -list -keystore "$RUNNER_TEMP/as-calendrier.p12" -storetype PKCS12 -storepass:env STORE_PASSWORD -alias as-calendrier > /dev/null
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle -p android :app:assembleDebug --no-daemon
+      - run: gradle -p android :app:assembleRelease --no-daemon
+      - name: Sign and verify APK
+        shell: bash
+        env:
+          STORE_PASSWORD: ${{ secrets.AS_CALENDRIER_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$signer"
+          mkdir -p "$RUNNER_TEMP/as-calendrier-apk"
+          "$signer" sign --ks "$RUNNER_TEMP/as-calendrier.p12" --ks-type PKCS12 --ks-key-alias as-calendrier --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --out "$RUNNER_TEMP/as-calendrier-apk/AS-Calendrier.apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --verbose --print-certs "$RUNNER_TEMP/as-calendrier-apk/AS-Calendrier.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: AS-Calendrier-Android-Pilot
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/as-calendrier-apk/AS-Calendrier.apk
+          if-no-files-found: error
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/as-calendrier.p12"
