@@ -7,6 +7,7 @@ import android.media.RingtoneManager;
 import org.json.*;
 public class ReminderReceiver extends BroadcastReceiver {
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("native_reminders",Context.MODE_PRIVATE);}
+ static boolean floatingEnabled(Context c,JSONObject x){return "personal".equals(x.optString("kind"))?prefs(c).getBoolean("personalFloating",prefs(c).getBoolean("floating",false)):prefs(c).getBoolean("floating",false);}
  static void channels(Context c){
  NotificationManager n=c.getSystemService(NotificationManager.class);
  NotificationChannel timer=new NotificationChannel("timer_details","Minuteurs · heure et lieu",NotificationManager.IMPORTANCE_LOW);timer.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);n.createNotificationChannel(timer);
@@ -34,7 +35,7 @@ public class ReminderReceiver extends BroadcastReceiver {
  Notification.Builder b=new Notification.Builder(c,timer?"timer_details":"alarm").setSmallIcon(R.drawable.ic_as_notification).setContentTitle(x.optString("title")).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(!timer);
  if(timer)b.setVisibility("personal".equals(x.optString("kind"))?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_PUBLIC).setContentText(timerDetails(x)).setWhen(x.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(left).setOngoing(true);else b.setCategory(Notification.CATEGORY_ALARM).setContentText("Rappel AS Calendrier");
  try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
- if(timer&&prefs(c).getBoolean("floating",false)){try{c.startForegroundService(new Intent(c,FloatingTimerService.class));}catch(Exception ignored){}}
+ if(timer&&floatingEnabled(c,x)){try{c.startForegroundService(new Intent(c,FloatingTimerService.class));}catch(Exception ignored){}}
  }
  @Override public void onReceive(Context c,Intent i){try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){if(x.optBoolean("voice")){if(prefs(c).getBoolean("enabled",false)&&x.optLong("end")>System.currentTimeMillis()&&System.currentTimeMillis()-x.optLong("at")<120000)VoiceAnnouncement.speak(c,x,goAsync());}else if("Réveil".equals(x.optString("title"))&&prefs(c).getBoolean("enabled",false)&&System.currentTimeMillis()-x.optLong("at")<120000){try{c.startForegroundService(new Intent(c,WakeAlarmService.class));}catch(Exception ex){show(c,x);}}else show(c,x);return;}}catch(Exception ignored){}}
 }
