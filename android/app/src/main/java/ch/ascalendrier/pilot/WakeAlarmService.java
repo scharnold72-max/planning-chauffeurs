@@ -15,7 +15,7 @@ public class WakeAlarmService extends Service {
  NotificationChannel ch=new NotificationChannel("wake_active","Réveil en cours",NotificationManager.IMPORTANCE_HIGH);
  ch.setSound(null,null);ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);n.createNotificationChannel(ch);
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,WakeAlarmService.class).setAction("STOP"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
- Notification note=new Notification.Builder(this,"wake_active").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Réveil AS Calendrier").setContentText("Appuyez sur Arrêter").setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setContentIntent(ReminderReceiver.open(this)).addAction(new Notification.Action.Builder(null,"Arrêter",stop).build()).build();
+ Notification note=new Notification.Builder(this,"wake_active").setSmallIcon(R.drawable.ic_as_notification).setContentTitle("Réveil AS Calendrier").setContentText("Appuyez sur Arrêter").setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setContentIntent(ReminderReceiver.open(this)).addAction(new Notification.Action.Builder(null,"Arrêter",stop).build()).build();
  startForeground(ID,note);
  if(player==null){try{
  player=new MediaPlayer();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
