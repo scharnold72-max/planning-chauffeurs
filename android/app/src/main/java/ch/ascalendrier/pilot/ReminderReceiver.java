@@ -9,7 +9,7 @@ public class ReminderReceiver extends BroadcastReceiver {
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("native_reminders",Context.MODE_PRIVATE);}
  static void channels(Context c){
  NotificationManager n=c.getSystemService(NotificationManager.class);
- NotificationChannel timer=new NotificationChannel("timer","Minuteurs",NotificationManager.IMPORTANCE_LOW);timer.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);n.createNotificationChannel(timer);
+ NotificationChannel timer=new NotificationChannel("timer_details","Minuteurs · heure et lieu",NotificationManager.IMPORTANCE_LOW);timer.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);n.createNotificationChannel(timer);
  NotificationChannel alarm=new NotificationChannel("alarm","Sonneries",NotificationManager.IMPORTANCE_HIGH);alarm.enableVibration(true);alarm.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());alarm.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);n.createNotificationChannel(alarm);
  }
  static int id(JSONObject x){return x.toString().hashCode() & 0x7fffffff;}
@@ -24,9 +24,15 @@ public class ReminderReceiver extends BroadcastReceiver {
  try{if(Build.VERSION.SDK_INT<31||m.canScheduleExactAlarms()){if(timer||x.optBoolean("voice"))m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);else m.setAlarmClock(new AlarmManager.AlarmClockInfo(at,open(c)),p);}else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);}catch(SecurityException ignored){}
  }
  static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+ static String timerDetails(JSONObject x){
+  String time=new java.text.SimpleDateFormat("HH:mm",java.util.Locale.FRANCE).format(new java.util.Date(x.optLong("eventAt",x.optLong("end"))));
+  String place=x.optString("place","").trim();
+  if(place.equalsIgnoreCase("SFS"))place="Saint-François Sud";
+  return (place.isEmpty()?"":place+" · ")+time;
+ }
  static void show(Context c,JSONObject x){if(!prefs(c).getBoolean("enabled",false))return;channels(c);boolean timer=x.optBoolean("timer");long left=x.optLong("end")-System.currentTimeMillis();if(timer&&left<=0)return;
- Notification.Builder b=new Notification.Builder(c,timer?"timer":"alarm").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(x.optString("title")).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(!timer);
- if(timer)b.setContentText("Temps restant").setWhen(x.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(left).setOngoing(true);else b.setCategory(Notification.CATEGORY_ALARM).setContentText("Rappel AS Calendrier");
+ Notification.Builder b=new Notification.Builder(c,timer?"timer_details":"alarm").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(x.optString("title")).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(!timer);
+ if(timer)b.setVisibility("personal".equals(x.optString("kind"))?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_PUBLIC).setContentText(timerDetails(x)).setWhen(x.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(left).setOngoing(true);else b.setCategory(Notification.CATEGORY_ALARM).setContentText("Rappel AS Calendrier");
  try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
  if(timer&&prefs(c).getBoolean("floating",false)&&android.provider.Settings.canDrawOverlays(c)){try{c.startForegroundService(new Intent(c,FloatingTimerService.class));}catch(Exception ignored){}}
  }
