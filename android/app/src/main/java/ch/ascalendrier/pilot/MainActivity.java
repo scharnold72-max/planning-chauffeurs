@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
   add(out,t-x.optInt("lead",60)*60000L,t,"Début du service",true);
   voices(out,t-first*60000L,t,Math.min(t,split),p.getInt("firstEvery",10),"work",place);
   voices(out,split,t,t,p.getInt("lastEvery",5),"work",place);
+  if(p.getBoolean("leaveOn",true)&&p.getInt("lastEvery",5)==0)voices(out,split,t,t,Math.max(1,leaveMin+1),"work",place);
  }else if(kind.equals("pause")){
   long begin=x.getLong("start");
   add(out,begin,t,"Temps avant reprise",true);
@@ -92,7 +93,7 @@ public class MainActivity extends Activity {
   if(every<=0)return;
   long step=every*60000L,now=System.currentTimeMillis();
   // Skip past announcements, bound total scheduled events, preserve the configured phase.
-  long at=first;if(at<now)at+=((now-at+step-1)/step)*step;
+  long at=first;
   for(int count=0;at<until&&at<end&&count<96;count++,at+=step){
    JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("title","Annonce vocale");o.put("timer",false);o.put("voice",true);o.put("kind",kind);o.put("place",place.length()>80?place.substring(0,80):place);a.put(o);
   }
