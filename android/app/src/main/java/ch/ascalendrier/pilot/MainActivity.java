@@ -16,6 +16,8 @@ public class MainActivity extends Activity {
  private static final String SITE="https://scharnold72-max.github.io/planning-chauffeurs/";
  private WebView web;
  private TextView status;
+ private AlertDialog permissionsDialog;
+ private LinearLayout permissionsBox;
  private String syncState="En attente du calendrier";
  private void paintStatus(){if(status==null)return;android.content.SharedPreferences p=ReminderReceiver.prefs(this);boolean exact=Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms();boolean notify=getSystemService(NotificationManager.class).areNotificationsEnabled();status.setText((p.getBoolean("enabled",false)?"Rappels actifs":"Rappels désactivés")+" · "+(exact?"Alarmes OK":"Alarmes à autoriser")+" · "+(notify?"Notifications OK":"Notifications à autoriser")+"\n"+syncState);}
 
@@ -27,6 +29,7 @@ public class MainActivity extends Activity {
  super.onCreate(b);
  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
  Button settings=new Button(this);settings.setText("⚙ Rappels · réglages Android");settings.setAllCaps(false);settings.setOnClickListener(v->settings());layout.addView(settings);
+ Button permissions=new Button(this);permissions.setText("Autorisations · configuration");permissions.setAllCaps(false);permissions.setOnClickListener(v->showPermissions());layout.addView(permissions);
  status=new TextView(this);status.setTextSize(11);status.setPadding(12,2,12,5);status.setOnClickListener(v->settings());layout.addView(status);paintStatus();
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
@@ -39,11 +42,39 @@ public class MainActivity extends Activity {
  });
  web.loadUrl(SITE); ReminderReceiver.channels(this);
  if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
+ else if(!ReminderReceiver.prefs(this).getBoolean("setupShownV6",false)){ReminderReceiver.prefs(this).edit().putBoolean("setupShownV6",true).apply();showPermissions();}
  }
+ @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1&&!ReminderReceiver.prefs(this).getBoolean("setupShownV6",false)){ReminderReceiver.prefs(this).edit().putBoolean("setupShownV6",true).apply();showPermissions();}}
  private boolean trusted(Uri u){return "https".equals(u.getScheme())&&"scharnold72-max.github.io".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/planning-chauffeurs/");}
- @Override protected void onResume(){super.onResume();paintStatus();active=true;handler.removeCallbacks(tick);handler.post(tick);}
+ @Override protected void onResume(){super.onResume();paintStatus();refreshPermissions();active=true;handler.removeCallbacks(tick);handler.post(tick);}
  @Override protected void onPause(){active=false;handler.removeCallbacks(tick);super.onPause();}
  @Override protected void onDestroy(){handler.removeCallbacks(tick);super.onDestroy();}
+ private void openSetting(String action,boolean packageUri){
+  try{Intent i=new Intent(action);if(packageUri)i.setData(Uri.parse("package:"+getPackageName()));startActivity(i);}
+  catch(Exception e){try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}}
+ }
+ private void permissionRow(String title,Boolean ok,Runnable action){
+  Button b=new Button(this);b.setAllCaps(false);b.setText((ok==null?"• ":ok?"✓ ":"! ")+title);b.setTextColor(ok==null?0xff344054:ok?0xff157347:0xffb42318);b.setOnClickListener(v->action.run());permissionsBox.addView(b);
+ }
+ private void refreshPermissions(){
+  if(permissionsBox==null||permissionsDialog==null||!permissionsDialog.isShowing())return;
+  permissionsBox.removeAllViews();
+  TextView hint=new TextView(this);hint.setText("Appuyez sur chaque autorisation manquante. Android demande votre accord. Revenez ici après chaque étape.");permissionsBox.addView(hint);
+  permissionRow("Notifications",getSystemService(NotificationManager.class).areNotificationsEnabled(),()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+  permissionRow("Alarmes exactes",Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms(),()->{if(Build.VERSION.SDK_INT>=31)openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true);});
+  permissionRow("Affichage flottant",Settings.canDrawOverlays(this),()->openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true));
+  permissionRow("Batterie · vérifier les restrictions",getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())?Boolean.TRUE:null,()->openSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true));
+  permissionRow("Accès restreint · si Android refuse",null,()->openSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true));
+  permissionRow("Écran verrouillé · vérifier les notifications",null,()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+  permissionRow("Tester la voix française",null,()->VoiceAnnouncement.test(this));
+  permissionRow("Réglages de la voix Android",null,()->openSetting("com.android.settings.TTS_SETTINGS",false));
+ }
+ private void showPermissions(){
+  permissionsBox=new LinearLayout(this);permissionsBox.setOrientation(1);permissionsBox.setPadding(24,12,24,12);
+  ScrollView scroll=new ScrollView(this);scroll.addView(permissionsBox);
+  permissionsDialog=new AlertDialog.Builder(this).setTitle("Configuration Android").setView(scroll).setPositiveButton("Fermer",null).create();
+  permissionsDialog.show();refreshPermissions();
+ }
  private void settings(){
  android.content.SharedPreferences p=ReminderReceiver.prefs(this);
  LinearLayout box=new LinearLayout(this);box.setPadding(24,12,24,0);box.setOrientation(1);
@@ -62,11 +93,12 @@ public class MainActivity extends Activity {
  EditText pauseEvery=optional(box,"Pause · annonces toutes les X minutes",p.getInt("pauseEvery",10));
  EditText personalEvery=optional(box,"Rendez-vous personnel · annonces toutes les X minutes",p.getInt("personalEvery",5));
  Switch personalVoice=new Switch(this);personalVoice.setText("Prononcer les rappels personnels");personalVoice.setChecked(p.getBoolean("personalVoice",true));box.addView(personalVoice);
+ Button testVoice=new Button(this);testVoice.setText("Tester la voix");testVoice.setOnClickListener(v->VoiceAnnouncement.test(this));box.addView(testVoice);
  Switch floating=new Switch(this);floating.setText("Minuteur flottant");floating.setChecked(p.getBoolean("floating",false));box.addView(floating);
  Button overlayPermission=new Button(this);overlayPermission.setText("Autoriser l’affichage par-dessus les applications");overlayPermission.setOnClickListener(v->{try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception ex){Toast.makeText(this,"Autorisation indisponible",Toast.LENGTH_LONG).show();}});box.addView(overlayPermission);
  Button testFloat=new Button(this);testFloat.setText("Tester le minuteur flottant · 2 minutes");testFloat.setOnClickListener(v->{if(!Settings.canDrawOverlays(this)){Toast.makeText(this,"Autorisez d’abord l’affichage flottant.",Toast.LENGTH_LONG).show();return;}try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));}catch(Exception ex){Toast.makeText(this,"Minuteur indisponible",Toast.LENGTH_LONG).show();}});box.addView(testFloat);
  ScrollView scroll=new ScrollView(this);scroll.addView(box);
- new AlertDialog.Builder(this).setTitle("Rappels Android (pilote)").setView(scroll).setNegativeButton("Annuler",null).setNeutralButton("Autorisations",(d,w)->{if(Build.VERSION.SDK_INT>=31)startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}).setPositiveButton("Enregistrer",(d,w)->{
+ new AlertDialog.Builder(this).setTitle("Rappels Android (pilote)").setView(scroll).setNegativeButton("Annuler",null).setNeutralButton("Autorisations",(d,w)->{showPermissions();}).setPositiveButton("Enregistrer",(d,w)->{
  try{int a=minutes(wake),b=minutes(leave),c=minutes(pause);p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putInt("leave",b).putInt("pause",c).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",minutes(firstLead)).putInt("firstEvery",optionalMinutes(firstEvery)).putInt("lastEvery",optionalMinutes(lastEvery)).putInt("pauseEvery",optionalMinutes(pauseEvery)).putInt("personalEvery",optionalMinutes(personalEvery)).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();if(!enabled.isChecked()||!floating.isChecked())stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked())stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());paintStatus();sync();if(enabled.isChecked()&&Build.VERSION.SDK_INT>=31&&!getSystemService(AlarmManager.class).canScheduleExactAlarms())Toast.makeText(this,"Autorisez les alarmes exactes dans Rappels Android.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Durée invalide",Toast.LENGTH_LONG).show();}
  }).show();
  }
