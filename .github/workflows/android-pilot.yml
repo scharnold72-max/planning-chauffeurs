@@ -15,6 +15,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p android :app:assembleRelease --no-daemon
       - name: Require permanent signing credentials
         shell: bash
         env:
@@ -29,10 +33,6 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/as-calendrier.p12"
           keytool -list -keystore "$RUNNER_TEMP/as-calendrier.p12" -storetype PKCS12 -storepass:env STORE_PASSWORD -alias as-calendrier > /dev/null
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - run: gradle -p android :app:assembleRelease --no-daemon
       - name: Sign and verify APK
         shell: bash
         env:
