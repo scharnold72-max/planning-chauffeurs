@@ -21,7 +21,7 @@ public class ReminderReceiver extends BroadcastReceiver {
  static void restore(Context c){if(!prefs(c).getBoolean("enabled",false))return;try{JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int i=0;i<a.length();i++)schedule(c,a.getJSONObject(i));}catch(Exception ignored){}}
  static void schedule(Context c,JSONObject x){long now=System.currentTimeMillis(),at=x.optLong("at"),end=x.optLong("end");boolean timer=x.optBoolean("timer");if(timer&&end<=now||!timer&&at<now)return;
  AlarmManager m=c.getSystemService(AlarmManager.class);if(timer&&at<=now){show(c,x);return;}PendingIntent p=pending(c,x,PendingIntent.FLAG_UPDATE_CURRENT);
- try{if(Build.VERSION.SDK_INT<31||m.canScheduleExactAlarms()){if(timer)m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);else m.setAlarmClock(new AlarmManager.AlarmClockInfo(at,open(c)),p);}else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);}catch(SecurityException ignored){}
+ try{if(Build.VERSION.SDK_INT<31||m.canScheduleExactAlarms()){if(timer||x.optBoolean("voice"))m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);else m.setAlarmClock(new AlarmManager.AlarmClockInfo(at,open(c)),p);}else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,p);}catch(SecurityException ignored){}
  }
  static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
  static void show(Context c,JSONObject x){if(!prefs(c).getBoolean("enabled",false))return;channels(c);boolean timer=x.optBoolean("timer");long left=x.optLong("end")-System.currentTimeMillis();if(timer&&left<=0)return;
@@ -29,5 +29,5 @@ public class ReminderReceiver extends BroadcastReceiver {
  if(timer)b.setContentText("Temps restant").setWhen(x.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(left).setOngoing(true);else b.setCategory(Notification.CATEGORY_ALARM).setContentText("Rappel AS Calendrier");
  try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
  }
- @Override public void onReceive(Context c,Intent i){try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){show(c,x);return;}}catch(Exception ignored){}}
+ @Override public void onReceive(Context c,Intent i){try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){if(x.optBoolean("voice")){if(prefs(c).getBoolean("enabled",false)&&x.optLong("end")>System.currentTimeMillis()&&System.currentTimeMillis()-x.optLong("at")<120000)VoiceAnnouncement.speak(c,x,goAsync());}else show(c,x);return;}}catch(Exception ignored){}}
 }

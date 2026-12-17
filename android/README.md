@@ -23,3 +23,6 @@ Le site de production (`main`) reste inchangé. Le pilote conserve les accès et
 ## Distribution et mises à jour
 - APK pilote séparé, installation volontaire. Conserver le lien web et la base de données existants. Mise à jour directe du contenu web, sans réinstallation ; une nouvelle version APK signée est nécessaire pour modifier les fonctions natives (installation selon les règles Android).
 - Aucun déploiement sur main avant validation. Le présent fichier définit les exigences ; ce n'est pas encore une application compilée ni testée.
+
+## Réglages du pilote 0.2
+Réveil et départ activables séparément. Annonces avant le service : délai initial (60 min), fréquence (10 min), puis fréquence après l'heure de départ (5 min par défaut). Champ vide ou 0 = aucune répétition pour cette phase. Pause et rendez-vous ont leurs propres fréquences ; les annonces de rendez-vous sont désactivées par défaut. SFS = Saint-François Sud (confirmé par le conducteur). Les autres codes sont lus tels quels en attendant le PDF TL. Le pilote utilise les notifications Android et la synthèse vocale ; pas encore de répertoire partagé, de fenêtre flottante, ni de validation sur téléphone. Les annonces à intervalle court peuvent être retardées par Android en veille profonde. Le APK de débogage n'a pas encore de signature de distribution pérenne.
