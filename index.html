@@ -5622,4 +5622,57 @@ html[data-mode="dark"][data-mode] #overlay .service-detail-dialog .as-real-end i
  window.addEventListener('resize',reset);
 })();
 </script>
+<style id="as-service-focus-v20">
+/* Opaque, theme-aware backdrop. No competing calendar cards behind the detail. */
+html[data-mode][data-mode] #overlay.as-detail-backdrop{
+ background:var(--unified-page,#52677e)!important;
+ background:color-mix(in srgb,var(--unified-page,#52677e) 30%,var(--unified-panel,#fff) 70%)!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html[data-mode="dark"][data-mode] #overlay.as-detail-backdrop{
+ background:color-mix(in srgb,var(--unified-page,#1b293a) 85%,#0b1420 15%)!important;
+}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog{
+ background:var(--unified-panel,#fff)!important;
+ box-shadow:0 18px 42px #14253630,0 4px 12px #14253617!important;
+ border:1px solid var(--unified-line)!important;
+}
+html[data-mode][data-mode] #overlay .service-detail-dialog{
+ --as-tr1:color-mix(in srgb,var(--sd-blue) 58%,var(--unified-accent) 42%);
+ --as-tr2:color-mix(in srgb,var(--sd-violet) 72%,var(--unified-accent) 28%);
+ --as-tr3:color-mix(in srgb,var(--sd-gold) 78%,var(--unified-accent) 22%);
+}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card{
+ --tr-accent:var(--as-tr1);
+ --tr-bg:color-mix(in srgb,var(--unified-panel) 86%,var(--tr-accent) 14%);
+ --tr-end:color-mix(in srgb,var(--unified-panel) 94%,var(--tr-accent) 6%);
+ background:var(--tr-bg)!important;
+ border-color:var(--tr-accent)!important;
+ box-shadow:0 2px 5px #1425360b!important;
+}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-tone-2{--tr-accent:var(--as-tr2)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-tone-3{--tr-accent:var(--as-tr3)}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card .segment-title{color:var(--tr-accent)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card .segment-head{border-bottom-color:color-mix(in srgb,var(--tr-accent) 55%,var(--unified-panel))!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .segment-card .segment-bus{background:var(--tr-end)!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #saveNoteButton,
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #editButton{
+ background:color-mix(in srgb,var(--unified-panel) 87%,var(--unified-accent) 13%)!important;
+ color:var(--unified-ink)!important;border-color:var(--unified-accent)!important;
+}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #deleteButton{
+ background:color-mix(in srgb,var(--unified-panel) 88%,var(--sd-red) 12%)!important;
+ color:var(--sd-red)!important;border-color:var(--sd-red)!important;
+}
+html[data-mode][data-mode] #overlay .service-detail-dialog .service-actions #pdfChoose{
+ background:color-mix(in srgb,var(--unified-panel) 88%,var(--sd-green) 12%)!important;
+ color:var(--sd-green)!important;border-color:var(--sd-green)!important;
+}
+@media(max-width:600px){
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid{gap:5px!important;margin:0 0 5px!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailgrid .detailbox{padding:4px 4px!important;border-top-width:1px!important;min-height:0!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailbox small{margin:0 0 2px!important;line-height:1.1!important}
+html[data-mode][data-mode] #overlay .service-detail-dialog .detailbox strong{line-height:1.15!important}
+}
+</style>
 </body></html>
