@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
- web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.1");
+ web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.2");
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.setWebViewClient(new WebViewClient(){
@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
  @Override public void onPageCommitVisible(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  });
- web.loadUrl(SITE+"?android=21"); ReminderReceiver.channels(this);
+ web.loadUrl(SITE+"?android=22"); ReminderReceiver.channels(this);
  }
  @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();}
  private void installHourInput(){if(ready&&web!=null&&web.getUrl()!=null&&trusted(Uri.parse(web.getUrl())))web.evaluateJavascript("(()=>{if(window.__asHourInputV15)return;window.__asHourInputV15=true;\nconst selector='input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"start\"],input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"end\"]';\nfunction format(v,finish){const s=String(v).trim();if(!/^[0-9:.hH,]*$/.test(s))return v;\nlet m=/^([0-9]{1,2})[:.hH,]([0-9]{0,2})$/.exec(s);\nif(m)return (finish&&m[2].length===2?m[1].padStart(2,'0'):m[1])+':'+m[2];\nif(/^[0-9]{3,4}$/.test(s)){if(finish&&s.length===3)return '0'+s[0]+':'+s.slice(1);return s.slice(0,2)+':'+s.slice(2);}\nreturn s;}\nfunction apply(e,finish){const el=e.target;if(!el.matches||!el.matches(selector)||e.isComposing)return;const old=el.value;\nconst next=format(old,finish);if(next===old)return;const pos=el.selectionStart;el.value=next;if(!finish&&pos!==null){const digits=(old.slice(0,pos).match(/[0-9]/g)||[]).length;let p=0,n=0;while(p<next.length&&n<digits){if(/[0-9]/.test(next[p]))n++;p++;}if(pos===old.length)p=next.length;try{el.setSelectionRange(p,p);}catch(_){}}\n}\ndocument.addEventListener('input',e=>apply(e,false),true);document.addEventListener('focusout',e=>apply(e,true),true);\n})()",null);}
@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
   long split=t-leaveMin*60000L;
   if(p.getBoolean("wakeOn",true))add(out,split-wakeLead(p)*60000L,t,"Réveil",false);
   if(p.getBoolean("leaveOn",true))add(out,split,t,"Départ du domicile",false);
-  addTimer(out,t-x.optInt("lead",60)*60000L,t,t,"Début du service",place,"work");
+  addTimer(out,t-x.optInt("lead",60)*60000L,t,t,"Début du service",place,"work",x);
   if(p.getBoolean("workVoice",true)){
    long start=t-first*60000L;
    voices(out,start,t,Math.min(t,split),p.getInt("firstEvery",10),"work",place);
@@ -282,12 +282,12 @@ public class MainActivity extends Activity {
   }
  }else if(kind.equals("pause")){
   long begin=x.getLong("start");
-  addTimer(out,begin,t,x.optLong("eventAt",t),"Reprise du service",place,"pause");
+  addTimer(out,begin,t,x.optLong("eventAt",t),"Reprise du service",place,"pause",x);
   if(p.getBoolean("pauseAlert",true))add(out,Math.max(begin,t-p.getInt("pause",10)*60000L),t,"Fin de pause",false);
   if(p.getBoolean("pauseVoice",true))voices(out,begin,t,t,p.getInt("pauseEvery",10),"pause",place);
  }else{
   long begin=t-(p.getBoolean("personalCustomLead",false)?x.optInt("lead",60):p.getInt("personalLead",60))*60000L;
-  addTimer(out,begin,t,t,"Rendez-vous personnel",x.optString("label",""),"personal");
+  addTimer(out,begin,t,t,"Rendez-vous personnel",x.optString("label",""),"personal",x);
   add(out,t,t,"Rendez-vous personnel",false);
   if(p.getBoolean("personalVoice",true))voices(out,begin,t,t,p.getInt("personalEvery",5),"personal","");
  }} 
@@ -306,9 +306,9 @@ public class MainActivity extends Activity {
    JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("title","Annonce vocale");o.put("timer",false);o.put("voice",true);o.put("kind",kind);o.put("place",place.length()>80?place.substring(0,80):place);a.put(o);
   }
  }
- private void addTimer(JSONArray a,long at,long end,long eventAt,String title,String place,String kind)throws JSONException{
+ private void addTimer(JSONArray a,long at,long end,long eventAt,String title,String place,String kind,JSONObject source)throws JSONException{
   if(end<=System.currentTimeMillis())return;
-  JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("eventAt",eventAt);o.put("title",title);o.put("timer",true);o.put("kind",kind);o.put("place",place.length()>120?place.substring(0,120):place);a.put(o);
+  JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("eventAt",eventAt);o.put("title",title);o.put("timer",true);o.put("kind",kind);o.put("place",place.length()>120?place.substring(0,120):place);if(!"personal".equals(kind)){for(String key:new String[]{"driver","vehicle","displayPlace"}){String v=source.optString(key,"").trim();if(!v.isEmpty())o.put(key,v.substring(0,Math.min(v.length(),120)));}}a.put(o);
  }
  private void add(JSONArray a,long at,long end,String title,boolean timer)throws JSONException{if(end<=System.currentTimeMillis())return;JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("title",title);o.put("timer",timer);a.put(o);}
 }
