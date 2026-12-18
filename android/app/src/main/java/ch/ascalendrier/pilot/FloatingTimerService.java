@@ -29,7 +29,7 @@ public class FloatingTimerService extends Service {
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int startId){
   if(i!=null&&"STOP".equals(i.getAction())){
-   ReminderReceiver.prefs(this).edit().putLong("floatingDismissedUntil",currentEnd()).apply();
+   if(testUntil<=System.currentTimeMillis())ReminderReceiver.prefs(this).edit().putLong("floatingDismissedUntil",currentEnd()).apply();
    stopSelf();return START_NOT_STICKY;
   }
   NotificationManager n=getSystemService(NotificationManager.class);
@@ -38,7 +38,7 @@ public class FloatingTimerService extends Service {
   if(i!=null)testUntil=Math.max(testUntil,i.getLongExtra("testUntil",0));
   JSONObject item=currentTimer();
   startForeground(ID,countdown(item));
-  if(serviceBand(item))n.cancel(ReminderReceiver.id(item)); // avoid a second, differently styled timer after the foreground strip is active
+  if(serviceBand(item)&&!item.optBoolean("test"))n.cancel(ReminderReceiver.id(item)); // avoid a second, differently styled timer after the foreground strip is active
   notifiedEnd=item==null?0:item.optLong("end");notifiedTitle=item==null?"":bandTitle(item);notifiedDetails=item==null?"":bandDetails(item);notifiedPromoted=shouldPromote(item);
   wm=getSystemService(WindowManager.class);handler.removeCallbacks(tick);refresh();return START_NOT_STICKY;
  }
@@ -48,7 +48,7 @@ public class FloatingTimerService extends Service {
   return left>0&&(testUntil>System.currentTimeMillis()||"pause".equals(item.optString("kind"))||"personal".equals(item.optString("kind"))||("work".equals(item.optString("kind"))&&left<=20*60000L));
  }
  private boolean serviceBand(JSONObject item){
-  if(item==null||testUntil>System.currentTimeMillis())return false;
+  if(item==null)return false;
   String kind=item.optString("kind");return "work".equals(kind)||"pause".equals(kind);
  }
  static String formatVehicle(String raw){
@@ -86,7 +86,7 @@ public class FloatingTimerService extends Service {
   long end=item==null?0:item.optLong("end");
   boolean band=serviceBand(item);
   String title=item==null?"Minuteur":bandTitle(item);
-  String detail=item==null||"personal".equals(item.optString("kind"))||testUntil>System.currentTimeMillis()?"Temps restant":bandDetails(item);
+  String detail=item==null||"personal".equals(item.optString("kind"))?"Temps restant":bandDetails(item);
   Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_as_notification).setContentTitle(title).setContentText(detail).setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_STOPWATCH).addAction(new Notification.Action.Builder(null,"Masquer",stopAction).build());
   if(end>System.currentTimeMillis())b.setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
   if(band){
@@ -95,7 +95,7 @@ public class FloatingTimerService extends Service {
    view.setTextViewText(R.id.as_timer_details,detail);
    view.setChronometer(R.id.as_timer_value,SystemClock.elapsedRealtime()+Math.max(0,end-System.currentTimeMillis()),null,true);
    view.setChronometerCountDown(R.id.as_timer_value,true);
-   b.setCustomContentView(view).setCustomBigContentView(view).setStyle(new Notification.DecoratedCustomViewStyle());
+   b.setColor(0xff9c202d).setColorized(true).setCustomContentView(view).setCustomBigContentView(view).setStyle(new Notification.DecoratedCustomViewStyle());
   }
   if(shouldPromote(item)){Bundle extras=new Bundle();extras.putBoolean("android.requestPromotedOngoing",true);b.addExtras(extras);}
   return b.build();
@@ -103,7 +103,7 @@ public class FloatingTimerService extends Service {
  private long currentEnd(){JSONObject x=currentTimer();return x==null?0:x.optLong("end");}
  private JSONObject currentTimer(){
   long now=System.currentTimeMillis(),best=Long.MAX_VALUE;
-  if(testUntil>now){JSONObject test=new JSONObject();try{test.put("end",testUntil);test.put("title","Test du minuteur");}catch(JSONException ignored){}return test;}
+  if(testUntil>now){JSONObject test=new JSONObject();try{test.put("end",testUntil);test.put("eventAt",testUntil);test.put("title","Test du minuteur");test.put("kind","pause");test.put("test",true);test.put("driver","Test · Conducteur");test.put("vehicle","201");test.put("displayPlace","SFS");}catch(JSONException ignored){}return test;}
   if(!ReminderReceiver.prefs(this).getBoolean("enabled",false))return null;
   JSONObject chosen=null;try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(int j=0;j<items.length();j++){JSONObject x=items.getJSONObject(j);long end=x.optLong("end");if(x.optBoolean("timer")&&ReminderReceiver.floatingEnabled(this,x)&&x.optLong("at")<=now&&end>now&&end<best){best=end;chosen=x;}}}catch(Exception ignored){}
   return chosen;
@@ -113,7 +113,7 @@ public class FloatingTimerService extends Service {
   if(end<=now||(testUntil<=now&&end<=ReminderReceiver.prefs(this).getLong("floatingDismissedUntil",0))){stopSelf();return;}
   String title=bandTitle(item),summary=bandDetails(item);
   boolean promote=shouldPromote(item);
-  if(end!=notifiedEnd||!title.equals(notifiedTitle)||!summary.equals(notifiedDetails)||promote!=notifiedPromoted){getSystemService(NotificationManager.class).notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;notifiedDetails=summary;notifiedPromoted=promote;}
+  if(end!=notifiedEnd||!title.equals(notifiedTitle)||!summary.equals(notifiedDetails)||promote!=notifiedPromoted){NotificationManager n=getSystemService(NotificationManager.class);if(serviceBand(item)&&!item.optBoolean("test"))n.cancel(ReminderReceiver.id(item));n.notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;notifiedDetails=summary;notifiedPromoted=promote;}
   if((settingsVisible&&testUntil<=now)||!Settings.canDrawOverlays(this)){removeBubble();handler.postDelayed(tick,1000);return;}
   if(getSystemService(KeyguardManager.class).isKeyguardLocked()){removeBubble();handler.postDelayed(tick,1000);return;}
   if(bubble==null){try{createBubble();}catch(Exception ex){stopSelf();return;}}
@@ -133,7 +133,7 @@ public class FloatingTimerService extends Service {
   value=new TextView(this);value.setTextColor(Color.WHITE);value.setTextSize(21);value.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);value.setContentDescription("Temps restant");value.setGravity(Gravity.CENTER_VERTICAL);
   LinearLayout.LayoutParams clockParams=new LinearLayout.LayoutParams(-2,-1);clockParams.setMargins(dp(10),0,0,0);row.addView(value,clockParams);
   TextView close=new TextView(this);close.setText(" × ");close.setTextColor(Color.WHITE);close.setTextSize(18);close.setContentDescription("Masquer");row.addView(close);
-  close.setOnClickListener(v->{ReminderReceiver.prefs(this).edit().putLong("floatingDismissedUntil",currentEnd()).apply();stopSelf();});
+  close.setOnClickListener(v->{if(testUntil<=System.currentTimeMillis())ReminderReceiver.prefs(this).edit().putLong("floatingDismissedUntil",currentEnd()).apply();stopSelf();});
   params=new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
   params.gravity=Gravity.TOP|Gravity.LEFT;params.x=dp(12);params.y=dp(100);
   value.setOnTouchListener(new View.OnTouchListener(){float sx,sy;int x,y;public boolean onTouch(View v,android.view.MotionEvent ev){switch(ev.getActionMasked()){case MotionEvent.ACTION_DOWN:sx=ev.getRawX();sy=ev.getRawY();x=params.x;y=params.y;return true;case MotionEvent.ACTION_MOVE:params.x=Math.max(0,Math.min(getResources().getDisplayMetrics().widthPixels-row.getWidth(),x+(int)(ev.getRawX()-sx)));params.y=Math.max(0,Math.min(getResources().getDisplayMetrics().heightPixels-row.getHeight(),y+(int)(ev.getRawY()-sy)));try{wm.updateViewLayout(row,params);}catch(Exception ignored){}return true;case MotionEvent.ACTION_UP:v.performClick();return true;default:return false;}}});
