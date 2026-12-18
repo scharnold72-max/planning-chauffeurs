@@ -1199,10 +1199,10 @@ if(asAndroidApp){
    for(var r of records.filter(function(x){return x.driver===personalDriver;})){
     try{
      if(absenceCode(r))continue;
-     var ss=serviceTranches(r),m=trancheMinutes(r.start);
+     var ss=serviceTranches(r),m=trancheMinutes(r.start);var first=ss[0]||{};
      if(m===null&&ss.length)m=trancheMinutes(ss[0].start);
-     if(m!==null){var t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:String(r.service||(ss[0]||{}).from||'').slice(0,120)});}
-     for(var b of trancheBreaks(r)){if(b.end>now&&b.start<max&&b.end>b.start)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:String(b.segment.from||'').slice(0,120)});}
+     if(m!==null){var t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:String(r.service||(ss[0]||{}).from||'').slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(first.vehicle||first.line||'').slice(0,40),displayPlace:String(first.from||r.service||'').slice(0,120)});}
+     for(var b of trancheBreaks(r)){if(b.end>now&&b.start<max&&b.end>b.start)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:String(b.segment.from||'').slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(b.segment.vehicle||b.segment.line||'').slice(0,40),displayPlace:String(b.segment.from||'').slice(0,120)});}
     }catch(e){console.warn('Rappel journée indisponible',e);}
    }
    return {items:items,loaded:true};
@@ -3444,7 +3444,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=37').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=46').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -3796,6 +3796,7 @@ $('profileButton').onclick=function(){
   panel.replaceChildren(heading,...links.map(function(link){
    const button=document.createElement('button');
    button.type='button';
+   if(link[0]==='info'){button.id='asSettingsInfo';button.style.setProperty('order','9999','important');button.style.setProperty('margin-top','4px','important');button.style.setProperty('border-top','1px solid #dce4ec','important');}
    button.innerHTML='<svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+link[2]+'</svg><span class="as-enterprise-menu-copy"><strong>'+esc(link[1])+'</strong><small>'+esc(descriptions[link[0]]||'')+'</small></span>';
    if(!link[4]||!link[4].length){button.onclick=function(){closeHeaderMenus();link[3]()};return button}
     const group=document.createElement('div'),submenu=document.createElement('div'),chevron=document.createElement('span');
@@ -3806,9 +3807,12 @@ $('profileButton').onclick=function(){
     button.onclick=function(){var expand=submenu.hidden;panel.querySelectorAll('.as-settings-submenu').forEach(function(el){el.hidden=true});panel.querySelectorAll('.as-settings-group').forEach(function(el){el.setAttribute('aria-expanded','false')});submenu.hidden=!expand;button.setAttribute('aria-expanded',String(expand));positionHeaderMenu('settingsMenu','profileButton')};
     group.append(button,submenu);return group;
   }));
+  // Info est un pied de menu : toujours après les outils, y compris en Android.
+  const info=panel.querySelector('#asSettingsInfo');if(info)panel.appendChild(info);
  }
  panel.onscroll=positionSettingsFlyout;
  toggleHeaderMenu('settingsMenu','profileButton');
+ if(!panel.classList.contains('hidden'))panel.scrollTop=0;
 };$('logoutQuick').onclick=function(){modal('Se déconnecter ?','<p>Vous devrez saisir votre code à la prochaine connexion.</p><div class="actions"><button id="cancelLogout">Annuler</button><button id="confirmLogout" class="primary">Se déconnecter</button></div>');$('cancelLogout').onclick=close;$('confirmLogout').onclick=function(){if(Object.keys(asPending()).length){alert('Des notes restent à synchroniser. Reconnectez cet appareil avant de vous déconnecter.');return}close();showLogin()}};
 $('todayButton').onclick=function(){followToday=true;current=new Date();selected=key(current);lastKnownDay=selected;render();bringSelectedDayIntoView();refreshServices(false)};
 $('prevButton').onclick=function(){move(-1)};$('nextButton').onclick=function(){move(1)};
