@@ -9,6 +9,7 @@ public class ReminderReceiver extends BroadcastReceiver {
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("native_reminders",Context.MODE_PRIVATE);}
  static boolean floatingEnabled(Context c,JSONObject x){return "personal".equals(x.optString("kind"))?prefs(c).getBoolean("personalFloating",prefs(c).getBoolean("floating",false)):prefs(c).getBoolean("floating",false);}
  static void channels(Context c){
+ WakeAlarmService.channel(c);
  NotificationManager n=c.getSystemService(NotificationManager.class);
  NotificationChannel timer=new NotificationChannel("timer_silent_v16","Minuteurs silencieux",NotificationManager.IMPORTANCE_LOW);timer.setSound(null,null);timer.enableVibration(false);timer.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);n.createNotificationChannel(timer);
  NotificationChannel alarm=new NotificationChannel("alarm","Sonneries",NotificationManager.IMPORTANCE_HIGH);alarm.enableVibration(true);alarm.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());alarm.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);n.createNotificationChannel(alarm);
@@ -75,5 +76,18 @@ public class ReminderReceiver extends BroadcastReceiver {
  try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
  if(timer&&floatingEnabled(c,x)){try{c.startForegroundService(new Intent(c,FloatingTimerService.class));}catch(Exception ignored){}}
  }
- @Override public void onReceive(Context c,Intent i){try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){if(x.optBoolean("voice")){scheduleNextVoice(c,a,x.optString("kind"));if(System.currentTimeMillis()-x.optLong("at")<120000&&claimVoice(c,x))VoiceAnnouncement.speak(c,x,goAsync());}else if("Réveil".equals(x.optString("title"))&&prefs(c).getBoolean("enabled",false)&&System.currentTimeMillis()-x.optLong("at")<120000){try{c.startForegroundService(new Intent(c,WakeAlarmService.class));}catch(Exception ex){show(c,x);}}else {show(c,x);if(!x.optBoolean("timer")&&prefs(c).getBoolean("enabled",false)&&System.currentTimeMillis()-x.optLong("at")<120000L)VoiceAnnouncement.chime();}return;}}catch(Exception ignored){}}
+ static void scheduleWakeTest(Context c){
+  long at=System.currentTimeMillis()+15000L;
+  AlarmManager m=c.getSystemService(AlarmManager.class);
+  PendingIntent pi=PendingIntent.getBroadcast(c,902121,new Intent(c,ReminderReceiver.class).setAction("WAKE_TEST").putExtra("at",at),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  if(Build.VERSION.SDK_INT>=31&&!m.canScheduleExactAlarms())throw new IllegalStateException("Exact alarms permission");
+  m.setAlarmClock(new AlarmManager.AlarmClockInfo(at,open(c)),pi);
+ }
+ @Override public void onReceive(Context c,Intent i){
+ if("WAKE_TEST".equals(i.getAction())){
+  long at=i.getLongExtra("at",0);
+  if(at>0&&Math.abs(System.currentTimeMillis()-at)<120000L){try{c.startForegroundService(new Intent(c,WakeAlarmService.class).putExtra("at",at).putExtra("test",true));}catch(Exception ignored){}}
+  return;
+ }
+ try{JSONObject x=new JSONObject(i.getStringExtra("item"));JSONArray a=new JSONArray(prefs(c).getString("items","[]"));for(int j=0;j<a.length();j++)if(a.getJSONObject(j).toString().equals(x.toString())){if(x.optBoolean("voice")){scheduleNextVoice(c,a,x.optString("kind"));if(System.currentTimeMillis()-x.optLong("at")<120000&&claimVoice(c,x))VoiceAnnouncement.speak(c,x,goAsync());}else if("Réveil".equals(x.optString("title"))&&prefs(c).getBoolean("enabled",false)&&System.currentTimeMillis()-x.optLong("at")<120000){try{c.startForegroundService(new Intent(c,WakeAlarmService.class).putExtra("at",x.optLong("at")).putExtra("serviceAt",x.optLong("end")));}catch(Exception ex){show(c,x);}}else {show(c,x);if(!x.optBoolean("timer")&&prefs(c).getBoolean("enabled",false)&&System.currentTimeMillis()-x.optLong("at")<120000L)VoiceAnnouncement.chime();}return;}}catch(Exception ignored){}}
 }

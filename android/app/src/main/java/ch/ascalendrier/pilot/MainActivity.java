@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
- web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.0");
+ web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.1");
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.setWebViewClient(new WebViewClient(){
@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
  @Override public void onPageCommitVisible(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  });
- web.loadUrl(SITE+"?android=20"); ReminderReceiver.channels(this);
+ web.loadUrl(SITE+"?android=21"); ReminderReceiver.channels(this);
  }
  @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();}
  private void installHourInput(){if(ready&&web!=null&&web.getUrl()!=null&&trusted(Uri.parse(web.getUrl())))web.evaluateJavascript("(()=>{if(window.__asHourInputV15)return;window.__asHourInputV15=true;\nconst selector='input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"start\"],input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"end\"]';\nfunction format(v,finish){const s=String(v).trim();if(!/^[0-9:.hH,]*$/.test(s))return v;\nlet m=/^([0-9]{1,2})[:.hH,]([0-9]{0,2})$/.exec(s);\nif(m)return (finish&&m[2].length===2?m[1].padStart(2,'0'):m[1])+':'+m[2];\nif(/^[0-9]{3,4}$/.test(s)){if(finish&&s.length===3)return '0'+s[0]+':'+s.slice(1);return s.slice(0,2)+':'+s.slice(2);}\nreturn s;}\nfunction apply(e,finish){const el=e.target;if(!el.matches||!el.matches(selector)||e.isComposing)return;const old=el.value;\nconst next=format(old,finish);if(next===old)return;const pos=el.selectionStart;el.value=next;if(!finish&&pos!==null){const digits=(old.slice(0,pos).match(/[0-9]/g)||[]).length;let p=0,n=0;while(p<next.length&&n<digits){if(/[0-9]/.test(next[p]))n++;p++;}if(pos===old.length)p=next.length;try{el.setSelectionRange(p,p);}catch(_){}}\n}\ndocument.addEventListener('input',e=>apply(e,false),true);document.addEventListener('focusout',e=>apply(e,true),true);\n})()",null);}
@@ -123,28 +123,63 @@ public class MainActivity extends Activity {
   try{Intent i=new Intent(action);if(packageUri)i.setData(Uri.parse("package:"+getPackageName()));startActivity(i);}
   catch(Exception e){try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}}
  }
+ private int themeFrame=0xffedf2f7,themePanel=0xffffffff,themeField=0xffe8eff6,themeInk=0xff173b5e,themeMuted=0xff526a80,themeBorder=0xffcedbe8,themeAccent=0xff245b91;
+ private long nextServiceAt=0;
+ private int color(String value,int fallback){try{return android.graphics.Color.parseColor(value.trim());}catch(Exception ignored){return fallback;}}
+ private int onAccent(){double l=android.graphics.Color.luminance(themeAccent);return l>.42?0xff14263a:0xffffffff;}
+ private void palette(Runnable after){
+  if(web==null||web.getUrl()==null||!trusted(Uri.parse(web.getUrl()))){after.run();return;}
+  web.evaluateJavascript("(()=>{let d=getComputedStyle(document.documentElement),p={};for(let k of ['menu','panel','day','ink','muted','line','accent'])p[k]=d.getPropertyValue('--unified-'+k).trim();try{let s=window.asAndroidReminderSnapshot();p.next=Math.min(...s.items.filter(x=>x.kind==='work').map(x=>x.t));}catch(e){}return JSON.stringify(p)})()",value->{
+   try{Object decoded=new JSONTokener(value).nextValue();if(decoded instanceof String){JSONObject t=new JSONObject((String)decoded);
+    themeFrame=color(t.optString("menu"),themeFrame);themePanel=color(t.optString("panel"),themePanel);themeField=color(t.optString("day"),themeField);
+    themeInk=color(t.optString("ink"),themeInk);themeMuted=color(t.optString("muted"),themeMuted);themeBorder=color(t.optString("line"),themeBorder);themeAccent=color(t.optString("accent"),themeAccent);nextServiceAt=t.optLong("next",0);
+   }}catch(Exception ignored){}
+   if(active&&!isFinishing())after.run();
+  });
+ }
  private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  private GradientDrawable bg(int fill,int border,float radius){GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(radius));if(border!=0)g.setStroke(dp(1),border);return g;}
  private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
- private TextView text(String value,int sp,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(sp);t.setTextColor(color);if(bold)t.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);return t;}
- private Button action(String label,Runnable click,boolean primary){Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setTextColor(primary?0xffffffff:0xff243d57);b.setBackground(bg(primary?0xff245b91:0xffe8eff6,primary?0:0xffcedbe8,12));b.setElevation(0);b.setStateListAnimator(null);b.setMinHeight(dp(44));b.setMinimumHeight(dp(44));b.setPadding(dp(8),dp(7),dp(8),dp(7));b.setOnClickListener(v->click.run());return b;}
+ private TextView text(String value,int sp,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(sp);t.setTextColor(color==0xffa52a2a||color==0xffa05b16?color:color==themeMuted||color==0xff526a80||color==0xff405a72||color==0xff64788b?themeMuted:themeInk);if(bold)t.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);return t;}
+ private Button action(String label,Runnable click,boolean primary){Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setTextSize(13);b.setTextColor(primary?onAccent():themeInk);b.setBackground(bg(primary?themeAccent:themeField,primary?0:themeBorder,12));b.setElevation(0);b.setStateListAnimator(null);b.setMinHeight(dp(44));b.setMinimumHeight(dp(44));b.setPadding(dp(8),dp(7),dp(8),dp(7));b.setOnClickListener(v->click.run());return b;}
  private void space(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
  private void pair(LinearLayout l,View a,View b){LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);r.setGravity(Gravity.TOP);LinearLayout.LayoutParams x=new LinearLayout.LayoutParams(0,-2,1);x.setMargins(0,0,dp(5),dp(8));r.addView(a,x);LinearLayout.LayoutParams y=new LinearLayout.LayoutParams(0,-2,1);y.setMargins(dp(5),0,0,dp(8));r.addView(b,y);l.addView(r,new LinearLayout.LayoutParams(-1,-2));}
  private void full(LinearLayout l,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);l.addView(v,p);}
- private LinearLayout section(LinearLayout parent,String title){LinearLayout card=column();card.setPadding(dp(16),dp(15),dp(16),dp(12));card.setBackground(bg(0xffffffff,0xffdce5ec,18));TextView h=text(title,16,0xff213e59,true);full(card,h);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(14);parent.addView(card,p);return card;}
- private Switch toggle(String title,boolean value){Switch sw=new Switch(this);sw.setText(title);sw.setTextSize(14);sw.setTextColor(0xff263e55);sw.setChecked(value);sw.setMinHeight(dp(44));sw.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{0xff246b5e,0xff9aabb9}));sw.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{0xffb0d8ce,0xffdbe4eb}));return sw;}
- private class DurationField extends LinearLayout{
- final EditText hours,mins;final boolean optional;
- DurationField(String label,int value,boolean opt){super(MainActivity.this);optional=opt;setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(0,dp(6),0,dp(6));TextView t=text(label,13,0xff405a72,false);t.setPadding(0,0,dp(12),0);addView(t,new LinearLayout.LayoutParams(0,-2,1));
- LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);hours=part("h",value/60,opt&&value==0);mins=part("min",value%60,opt&&value==0);
- row.addView(hours,new LinearLayout.LayoutParams(dp(45),dp(44)));TextView colon=text(" : ",17,0xff405a72,true);row.addView(colon);row.addView(mins,new LinearLayout.LayoutParams(dp(45),dp(44)));addView(row,new LinearLayout.LayoutParams(-2,-2));
+ private LinearLayout section(LinearLayout parent,String title){LinearLayout card=column();card.setPadding(dp(16),dp(15),dp(16),dp(12));card.setBackground(bg(themePanel,themeBorder,18));if(!title.isEmpty()){TextView h=text(title,16,0xff213e59,true);full(card,h);}LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(14);parent.addView(card,p);return card;}
+ private Switch toggle(String title,boolean value){Switch sw=new Switch(this);sw.setText(title);sw.setTextSize(14);sw.setTextColor(themeInk);sw.setChecked(value);sw.setMinHeight(dp(44));sw.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{themeAccent,themeMuted}));sw.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{themeBorder,themeField}));return sw;}
+ private void pairFields(LinearLayout l,DurationField a,DurationField b){
+  a.label.setMinLines(2);b.label.setMinLines(2);pair(l,a,b);a.post(()->{int h=Math.max(a.label.getHeight(),b.label.getHeight());if(h>0){a.label.setMinHeight(h);b.label.setMinHeight(h);}});
  }
- private EditText part(String unit,int n,boolean empty){EditText ed=new EditText(MainActivity.this);ed.setSingleLine(true);ed.setInputType(2);ed.setTextSize(18);ed.setSelectAllOnFocus(true);ed.setGravity(Gravity.CENTER);ed.setTextColor(0xff173b5e);ed.setBackground(bg(0xfff4f7fa,0xffd3deea,10));ed.setPadding(dp(3),dp(5),dp(3),dp(5));ed.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2)});ed.setContentDescription(unit.equals("h")?"Heures":"Minutes");ed.setHint(unit);ed.setText(empty?"":String.format(java.util.Locale.ROOT,"%02d",n));ed.setOnFocusChangeListener((v,focus)->{if(!focus&&!ed.getText().toString().isEmpty()){try{ed.setText(String.format(java.util.Locale.ROOT,"%02d",Integer.parseInt(ed.getText().toString())));}catch(Exception ignored){}}});return ed;}
- int value(){String h=hours.getText().toString().trim(),m=mins.getText().toString().trim();if(h.isEmpty()&&m.isEmpty()&&!optional)throw new IllegalArgumentException();int a=h.isEmpty()?0:Integer.parseInt(h),b=m.isEmpty()?0:Integer.parseInt(m);if(a>24||b>59||a<0||b<0||a*60+b>1440)throw new IllegalArgumentException();return a*60+b;}
- @Override public void setEnabled(boolean on){super.setEnabled(on);if(hours!=null)hours.setEnabled(on);if(mins!=null)mins.setEnabled(on);setAlpha(on?1f:.5f);}
+ private class DurationField extends LinearLayout{
+  final TextView label;final Button fieldButton;final boolean optional;int amount;Runnable onChanged;
+  DurationField(String title,int value,boolean opt){
+   super(MainActivity.this);optional=opt;amount=Math.max(0,Math.min(1440,value));setOrientation(VERTICAL);
+   label=text(title,13,themeMuted,false);label.setPadding(0,0,0,dp(7));addView(label,new LinearLayout.LayoutParams(-1,-2));
+   fieldButton=action(display(),()->pick(),false);fieldButton.setTextSize(24);fieldButton.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
+   fieldButton.setBackground(bg(themeField,themeBorder,12));fieldButton.setContentDescription(title+" "+display());
+   addView(fieldButton,new LinearLayout.LayoutParams(-1,dp(58)));
+  }
+  private String display(){return String.format(java.util.Locale.ROOT,"%02d:%02d",amount/60,amount%60);}
+  private void pick(){
+   LinearLayout body=column();final AlertDialog[] d={null};
+   NumberPicker hh=new NumberPicker(MainActivity.this),mm=new NumberPicker(MainActivity.this);
+   hh.setMinValue(0);hh.setMaxValue(24);hh.setWrapSelectorWheel(false);hh.setFormatter(v->String.format(java.util.Locale.ROOT,"%02d",v));hh.setValue(amount/60);
+   mm.setMinValue(0);mm.setMaxValue(59);mm.setWrapSelectorWheel(true);mm.setFormatter(v->String.format(java.util.Locale.ROOT,"%02d",v));mm.setValue(amount%60);
+   hh.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);mm.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);
+   if(Build.VERSION.SDK_INT>=29){hh.setTextColor(themeInk);mm.setTextColor(themeInk);}
+   hh.setOnValueChangedListener((picker,old,n)->{if(n==24)mm.setValue(0);mm.setEnabled(n<24);});mm.setEnabled(hh.getValue()<24);
+   pair(body,text("Heures",13,themeMuted,true),text("Minutes",13,themeMuted,true));
+   pair(body,hh,mm);
+   d[0]=sheet("Choisir la durée",label.getText().toString(),body,false,()->{
+    amount=hh.getValue()*60+(hh.getValue()==24?0:mm.getValue());
+    fieldButton.setText(display());fieldButton.setContentDescription(label.getText()+" "+display());d[0].dismiss();if(onChanged!=null)onChanged.run();
+   });
+  }
+  int value(){return amount;}
+  @Override public void setEnabled(boolean on){super.setEnabled(on);if(fieldButton!=null)fieldButton.setEnabled(on);setAlpha(on?1f:.5f);}
  }
  private DurationField field(String label,int value,boolean optional,DurationField[] result,int ix){DurationField d=new DurationField(label,value,optional);result[ix]=d;return d;}
- private AlertDialog sheet(String title,String subtitle,LinearLayout body,boolean scrollable,Runnable save){AlertDialog d=new AlertDialog.Builder(this).create();LinearLayout frame=column();frame.setPadding(dp(16),dp(18),dp(16),dp(14));frame.setBackground(bg(0xffedf2f7,0,24));LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);TextView heading=text(title,21,0xff173b5e,true);bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));Button close=action("×",()->d.dismiss(),false);close.setTextSize(22);close.setContentDescription("Fermer");bar.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));frame.addView(bar);TextView sub=text(subtitle,12,0xff526a80,false);full(frame,sub);
+ private AlertDialog sheet(String title,String subtitle,LinearLayout body,boolean scrollable,Runnable save){AlertDialog d=new AlertDialog.Builder(this).create();LinearLayout frame=column();frame.setPadding(dp(16),dp(18),dp(16),dp(14));frame.setBackground(bg(themeFrame,0,24));LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);TextView heading=text(title,21,0xff173b5e,true);bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));Button close=action("×",()->d.dismiss(),false);close.setTextSize(22);close.setContentDescription("Fermer");bar.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));frame.addView(bar);TextView sub=text(subtitle,12,0xff526a80,false);full(frame,sub);
  if(scrollable){ScrollView sc=new ScrollView(this);sc.setFillViewport(false);sc.setClipToPadding(false);sc.setPadding(0,dp(8),0,dp(8));sc.setVerticalScrollBarEnabled(false);sc.addView(body);frame.addView(sc,new LinearLayout.LayoutParams(-1,0,1));}else{frame.addView(body,new LinearLayout.LayoutParams(-1,-2));}
  space(frame,12);if(save!=null){pair(frame,action("Annuler",()->d.dismiss(),false),action("Enregistrer",save,true));}else full(frame,action("Fermer",()->d.dismiss(),true));
  d.setView(frame,0,0,0,0);d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);android.util.DisplayMetrics m=getResources().getDisplayMetrics();d.getWindow().setLayout(Math.min(m.widthPixels-dp(20),dp(540)),scrollable?(int)(m.heightPixels*.90f):-2);d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}return d;}
@@ -154,41 +189,76 @@ public class MainActivity extends Activity {
  private void refreshPermissions(){
  if(permissionsBox==null||permissionsDialog==null||!permissionsDialog.isShowing())return;permissionsBox.removeAllViews();
  pair(permissionsBox,permissionCard("Notifications",getSystemService(NotificationManager.class).areNotificationsEnabled(),()->notificationSettings()),permissionCard("Alarmes exactes",Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms(),()->{if(Build.VERSION.SDK_INT>=31)openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true);}));
- pair(permissionsBox,permissionCard("Affichage flottant",Settings.canDrawOverlays(this),()->openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true)),permissionCard("Écran verrouillé",null,()->notificationSettings()));
+ pair(permissionsBox,permissionCard("Affichage flottant",Settings.canDrawOverlays(this),()->openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true)),permissionCard("Réveil plein écran",WakeAlarmService.fullScreenAllowed(this),()->{if(Build.VERSION.SDK_INT>=34)openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,true);else notificationSettings();}));
  status=text("",12,0xffa05b16,false);full(permissionsBox,status);paintStatus();
  }
- private void showPermissions(){permissionsBox=column();permissionsDialog=sheet("Autorisations Android","Autorisations nécessaires aux rappels et au minuteur.",permissionsBox,true,null);refreshPermissions();}
+ private void showPermissions(){palette(()->permissionsPage());}
+ private void permissionsPage(){permissionsBox=column();permissionsDialog=sheet("Autorisations Android","Autorisations nécessaires aux rappels et au minuteur.",permissionsBox,true,null);refreshPermissions();}
  private void testTimer(boolean overlay){if(overlay&&!Settings.canDrawOverlays(this)){Toast.makeText(this,"Autorisez l’affichage flottant.",Toast.LENGTH_LONG).show();return;}try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));if(!overlay)Toast.makeText(this,"Verrouillez puis rallumez l’écran.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,"Test indisponible",Toast.LENGTH_LONG).show();}}
  private void showNextReminders(){
   LinearLayout body=column();long now=System.currentTimeMillis();java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("EEE dd.MM · HH:mm",java.util.Locale.FRANCE);
-  try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(String kind:new String[]{"work","pause","personal"}){JSONObject next=null;for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);if(!x.optBoolean("voice")||!kind.equals(x.optString("kind"))||x.optLong("at")<=now||!ReminderReceiver.voiceAllowed(this,x))continue;if(next==null||x.optLong("at")<next.optLong("at"))next=x;}
+  try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));
+ for(String title:new String[]{"Réveil","Départ du domicile"}){
+  JSONObject next=null;for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);if(!title.equals(x.optString("title"))||x.optLong("at")<=now)continue;if(next==null||x.optLong("at")<next.optLong("at"))next=x;}
+  LinearLayout card=section(body,title);full(card,text(next==null?"Aucune alarme à venir":fmt.format(new java.util.Date(next.optLong("at"))),18,themeInk,true));
+ }
+ for(String kind:new String[]{"work","pause","personal"}){JSONObject next=null;for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);if(!x.optBoolean("voice")||!kind.equals(x.optString("kind"))||x.optLong("at")<=now||!ReminderReceiver.voiceAllowed(this,x))continue;if(next==null||x.optLong("at")<next.optLong("at"))next=x;}
    LinearLayout card=section(body,kind.equals("work")?"Travail":kind.equals("pause")?"Pause et reprise":"Rendez-vous personnels");full(card,text(next==null?"Aucune annonce à venir":fmt.format(new java.util.Date(next.optLong("at")))+(kind.equals("personal")?"":" · "+VoiceAnnouncement.fullPlace(next.optString("place"))),14,0xff173b5e,false));}
   }catch(Exception ignored){full(body,text("Rappels indisponibles.",14,0xffa52a2a,false));}
-  full(body,text("Dernière synchronisation : "+syncState,12,0xff526a80,false));sheet("Prochains rappels","Annonces vocales enregistrées sur cet appareil",body,true,null);
+  full(body,text("Dernière synchronisation : "+syncState,12,0xff526a80,false));sheet("Prochains rappels","Réveils, départs et annonces enregistrés sur cet appareil",body,true,null);
  }
- private void settings(){
+ private void settings(){palette(()->showReminderSettings());}
+ private void showReminderSettings(){
  android.content.SharedPreferences p=ReminderReceiver.prefs(this);LinearLayout body=column();final AlertDialog[] dialog={null};final DurationField[] fields=new DurationField[7];
  Switch enabled=toggle("Activer les rappels",p.getBoolean("enabled",false));LinearLayout intro=section(body,"Rappels automatiques");full(intro,enabled);
- LinearLayout work=section(body,"01  Réveil et départ");Switch wakeOn=toggle("Réveil automatique · sonnerie",p.getBoolean("wakeOn",true));Switch leaveOn=toggle("Alerte de départ · son bref",p.getBoolean("leaveOn",true));full(work,wakeOn);full(work,field("Avant le départ du domicile",wakeLead(p),false,fields,0));space(work,5);full(work,leaveOn);full(work,field("Avant le début du service",p.getInt("leave",20),false,fields,1));full(work,text("Le réveil sonne à l’heure prévue. Le départ est une alerte distincte.",12,0xff64788b,false));
+ LinearLayout work=section(body,"Réveil et départ");Switch wakeOn=toggle("Réveil automatique · sonnerie",p.getBoolean("wakeOn",true));Switch leaveOn=toggle("Alerte de départ · son bref",p.getBoolean("leaveOn",true));
+ full(work,wakeOn);full(work,field("Avant le départ du domicile",wakeLead(p),false,fields,0));space(work,5);
+ full(work,leaveOn);full(work,field("Avant le début du service",p.getInt("leave",20),false,fields,1));
+ full(work,text("Réveil = début du service − trajet − durée de préparation.",12,0xff64788b,false));
+ TextView preview=text("",14,themeInk,true);preview.setPadding(dp(12),dp(12),dp(12),dp(12));preview.setBackground(bg(themeField,themeBorder,12));full(work,preview);
+ if(nextServiceAt<=System.currentTimeMillis()){nextServiceAt=nextWorkFromSaved();}
+ Runnable updatePreview=()->{
+  if(nextServiceAt<=System.currentTimeMillis()){preview.setText("Prochain service : actualisez le calendrier.");return;}
+  long home=nextServiceAt-fields[1].value()*60000L,alarm=home-fields[0].value()*60000L;
+  java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("dd.MM · HH:mm",java.util.Locale.FRANCE);
+  preview.setText("Prochain service : "+fmt.format(new java.util.Date(nextServiceAt))+"\nDépart : "+fmt.format(new java.util.Date(home))+(leaveOn.isChecked()?"":" (alerte désactivée)")+"\nRéveil : "+(wakeOn.isChecked()?fmt.format(new java.util.Date(alarm)):"désactivé")+(enabled.isChecked()?"":"\nRappels désactivés"));
+ };
+ fields[0].onChanged=updatePreview;fields[1].onChanged=updatePreview;
+ for(Switch sw:new Switch[]{enabled,wakeOn,leaveOn})sw.setOnCheckedChangeListener((v,checked)->updatePreview.run());
+ updatePreview.run();
+ if(!WakeAlarmService.fullScreenAllowed(this))full(work,action("Autoriser le réveil sur écran verrouillé",()->openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,true),false));
 
- LinearLayout voice=section(body,"02  Annonces vocales · travail");Switch workVoice=toggle("Annonces vocales",p.getBoolean("workVoice",true));full(voice,workVoice);
- full(voice,field("Première annonce avant le service",p.getInt("firstLead",60),false,fields,2));full(voice,field("Voix avant le départ · toutes les",p.getInt("firstEvery",10),true,fields,3));full(voice,field("Voix après le départ · toutes les",p.getInt("lastEvery",5),true,fields,4));full(voice,text("Un carillon bref, puis la voix indique le temps restant et le lieu de prise de service. Aucune sonnerie de réveil.",12,0xff64788b,false));
- LinearLayout pause=section(body,"03  Pause et reprise");Switch pauseVoice=toggle("Annonces vocales",p.getBoolean("pauseVoice",true));full(pause,pauseVoice);Switch pauseAlert=toggle("Alerte de fin de pause · son bref",p.getBoolean("pauseAlert",true));full(pause,pauseAlert);full(pause,field("Avant la fin de pause",p.getInt("pause",10),false,fields,5));full(pause,field("Voix pendant la pause · toutes les",p.getInt("pauseEvery",10),true,fields,6));full(pause,text("Carillon et voix dès le début de la pause : temps restant et lieu de reprise. L’alerte de fin de pause est indépendante.",12,0xff526a80,false));
- LinearLayout personal=section(body,"04  Rendez-vous personnels");
+ LinearLayout voice=section(body,"");Switch workVoice=toggle("Annonces vocales · travail",p.getBoolean("workVoice",true));workVoice.setTextSize(16);workVoice.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);full(voice,workVoice);
+ pairFields(voice,field("Commencer avant le service",p.getInt("firstLead",60),false,fields,2),field("Répéter toutes les",p.getInt("firstEvery",10),true,fields,3));
+ DurationField after=field("Après le départ · répéter toutes les",p.getInt("lastEvery",5),true,fields,4);after.label.setMinLines(2);pair(voice,after,new View(this));full(voice,text("Un carillon bref, puis la voix indique le temps restant et le lieu de prise de service. Aucune sonnerie de réveil.",12,0xff64788b,false));
+ LinearLayout pause=section(body,"Pause et reprise");Switch pauseVoice=toggle("Annonces vocales",p.getBoolean("pauseVoice",true));full(pause,pauseVoice);Switch pauseAlert=toggle("Alerte de fin de pause · son bref",p.getBoolean("pauseAlert",true));full(pause,pauseAlert);pairFields(pause,field("Avant la fin de pause",p.getInt("pause",10),false,fields,5),field("Voix · répéter toutes les",p.getInt("pauseEvery",10),true,fields,6));full(pause,text("Carillon et voix dès le début de la pause : temps restant et lieu de reprise. L’alerte de fin de pause est indépendante.",12,0xff526a80,false));
+ LinearLayout personal=section(body,"Rendez-vous personnels");
  Switch personalVoice=toggle("Annonces vocales",p.getBoolean("personalVoice",true));Switch personalFloat=toggle("Minuteur flottant",p.getBoolean("personalFloating",p.getBoolean("floating",false)));full(personal,personalVoice);full(personal,personalFloat);
- DurationField[] personalField=new DurationField[2];full(personal,field("Avant le rendez-vous",p.getInt("personalLead",60),false,personalField,0));full(personal,field("Répéter toutes les",p.getInt("personalEvery",5),true,personalField,1));
+ DurationField[] personalField=new DurationField[2];pairFields(personal,field("Avant le rendez-vous",p.getInt("personalLead",60),false,personalField,0),field("Répéter toutes les",p.getInt("personalEvery",5),true,personalField,1));
  Switch personalCustom=toggle("Utiliser le rappel de chaque rendez-vous",p.getBoolean("personalCustomLead",false));full(personal,personalCustom);
  personalField[0].setEnabled(!personalCustom.isChecked());personalCustom.setOnCheckedChangeListener((button,checked)->personalField[0].setEnabled(!checked));
  full(personal,text("Le minuteur et la voix commencent avant le rendez-vous selon ce délai.",12,0xff526a80,false));
- LinearLayout timer=section(body,"05  Minuteurs");Switch floating=toggle("Minuteur flottant · service et pauses",p.getBoolean("floating",false));full(timer,floating);full(timer,text("Une fréquence vide désactive les répétitions.",12,0xff526a80,false));
- LinearLayout checks=section(body,"06  Vérifications facultatives");full(checks,action("Prochains rappels programmés",()->showNextReminders(),false));pair(checks,action("Tester le réveil",()->{try{startForegroundService(new Intent(this,WakeAlarmService.class));}catch(Exception e){Toast.makeText(this,"Réveil indisponible",Toast.LENGTH_LONG).show();}},false),action("Tester la voix",()->VoiceAnnouncement.test(this),false));pair(checks,action("Test flottant",()->testTimer(true),false),action("Test écran verrouillé",()->testTimer(false),false));
+ LinearLayout timer=section(body,"Minuteurs");Switch floating=toggle("Minuteur flottant · service et pauses",p.getBoolean("floating",false));full(timer,floating);full(timer,text("Une fréquence de 00:00 désactive les répétitions.",12,0xff526a80,false));
+ LinearLayout checks=section(body,"Vérifications");full(checks,action("Prochains rappels programmés",()->showNextReminders(),false));pair(checks,action("Tester le réveil (15 s)",()->testWake(),false),action("Tester la voix",()->VoiceAnnouncement.test(this),false));pair(checks,action("Test flottant",()->testTimer(true),false),action("Test écran verrouillé",()->testTimer(false),false));
  FloatingTimerService.settingsVisible=true;
  dialog[0]=sheet("Réglages des rappels","Durées en heures et minutes · HH:MM",body,true,()->{try{
  int a=fields[0].value(),b=fields[1].value(),c=fields[5].value(),lead=fields[2].value(),first=fields[3].value(),last=fields[4].value(),pa=fields[6].value(),pe=personalField[1].value(),pl=personalField[0].value();
  p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putBoolean("wakeBeforeDepartureV16",true).putInt("leave",b).putInt("pause",c).putBoolean("pauseAlert",pauseAlert.isChecked()).putBoolean("workVoice",workVoice.isChecked()).putBoolean("pauseVoice",pauseVoice.isChecked()).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putInt("personalLead",pl).putBoolean("personalCustomLead",personalCustom.isChecked()).putBoolean("personalFloating",personalFloat.isChecked()).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
+ if(!wakeOn.isChecked())stopService(new Intent(this,WakeAlarmService.class));
  if(!enabled.isChecked()||(!floating.isChecked()&&!personalFloat.isChecked()))stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked()){stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());}paintStatus();sync();dialog[0].dismiss();Toast.makeText(this,"Réglages enregistrés",Toast.LENGTH_SHORT).show();
  }catch(Exception e){Toast.makeText(this,"Vérifiez les durées : de 00:00 à 24:00.",Toast.LENGTH_LONG).show();}});
  dialog[0].setOnDismissListener(d->FloatingTimerService.settingsVisible=false);
+ }
+ private long nextWorkFromSaved(){
+  long next=Long.MAX_VALUE,now=System.currentTimeMillis();
+  try{JSONArray a=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);if(("Début du service".equals(x.optString("title"))||"Réveil".equals(x.optString("title"))||"Départ du domicile".equals(x.optString("title")))&&x.optLong("end")>now)next=Math.min(next,x.optLong("end"));}}catch(Exception ignored){}
+  return next==Long.MAX_VALUE?0:next;
+ }
+ private void testWake(){
+  if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){notificationSettings();return;}
+  if(!WakeAlarmService.fullScreenAllowed(this)){openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,true);return;}
+  try{ReminderReceiver.scheduleWakeTest(this);Toast.makeText(this,"Test dans 15 secondes. Verrouillez le téléphone.",Toast.LENGTH_LONG).show();}
+  catch(Exception e){Toast.makeText(this,"Autorisez les alarmes exactes.",Toast.LENGTH_LONG).show();if(Build.VERSION.SDK_INT>=31)openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true);}
  }
  private int wakeLead(android.content.SharedPreferences p){int old=p.getInt("wake",80);return p.getBoolean("wakeBeforeDepartureV16",false)?old:Math.max(0,old-p.getInt("leave",20));}
  private int optionalMinutes(EditText e){return e.getText().toString().trim().isEmpty()?0:minutes(e);}
