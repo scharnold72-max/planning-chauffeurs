@@ -18,6 +18,10 @@
 .segment-body{padding:10px 12px 12px}
 .segment-times{font-size:17px;font-weight:700;line-height:1.3}
 .segment-place{opacity:.96}
+.as-tl-place-details{font-size:12px;line-height:1.35;margin:4px 0 7px;overflow-wrap:anywhere}
+.as-tl-place-details>div+div{margin-top:3px}
+#overlay .service-detail-dialog .detailbox strong{overflow-wrap:anywhere;white-space:normal}
+#liveTimers .shift-countdown-meta{white-space:normal!important;overflow-wrap:anywhere}
 html[data-theme="dark"] .segment-card{box-shadow:0 6px 18px rgba(0,0,0,.18)}
 html[data-theme="dark"] .segment-card.segment-tone-1{background:linear-gradient(180deg,#294566,#233a57);border-color:#4e76a6}
 html[data-theme="dark"] .segment-card.segment-tone-2{background:linear-gradient(180deg,#244d3b,#1e4032);border-color:#4f9470}
@@ -1184,6 +1188,136 @@ function shiftStartMinutes(value){
  var match=String(value||'').match(/(?:^|\D)([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)(?!\d)/);
  return match?Number(match[1])*60+Number(match[2]):null;
 }
+// Répertoire TL : données de référence fournies et confirmées le 19.12.2026.
+// Affichage seulement : ne jamais remplacer les codes enregistrés ni dans les calculs horaires.
+var asTLPlaces=Object.freeze({
+ "CHM": "Chauderon Montée · Quai A · Direction St-Roch",
+ "CHN": "Chauderon · Quai B · Direction Boston",
+ "CHS": "Chauderon · Quai E · Direction Bel-Air",
+ "COCAS": "Cocagne · Direction Bussigny, Riettaz",
+ "CR1": "Croisettes · Quai A",
+ "CR3": "Croisettes · Quai C",
+ "CR4": "Croisettes · Quai D",
+ "CR5": "Croisettes · Quai E",
+ "CR6": "Croisettes · Quai F",
+ "DBOT": "Dépôt Borde",
+ "DLN": "Délices · Direction Bourdonnette",
+ "DLS": "Délices · Direction Pully, gare",
+ "EPL": "EPFL [rail m1] · Direction Lausanne-Flon",
+ "EPR": "EPFL [rail m1] · Direction Renens VD, gare",
+ "FLORIE": "Florissant · Direction Lausanne, Clochette",
+ "FLORIO": "Florissant · Direction Crissier, Timonet",
+ "GAD": "Prilly-Malley, gare · Quai A",
+ "GAY": "Prilly-Malley, gare · Direction St-Sulpice, venoge nord",
+ "GAP": "Prilly-Malley, gare · Quai E",
+ "GAZ": "Prilly-Malley, gare · Direction Prilly, Mont-Goulin",
+ "GLYB": "Chavannes-R., Glycines",
+ "G.RT": "Lausanne, gare · Quai E",
+ "LPS": "Lutry, port · Terminus ligne 69",
+ "LYGC": "Lutry, gare · Terminus ligne 68",
+ "OYN": "Ouchy-Olympique · Direction Bellerive",
+ "OYS": "Ouchy-Olympique · Direction Tour-Haldimand-Lac",
+ "PEN": "Perrelet · Direction Renens VD, gare",
+ "PES": "Perrelet · Direction Lausanne",
+ "PTD": "Pont Chauderon · Direction Cécil",
+ "PUT": "Pully, Clergère · Quai G",
+ "R14A_X": "Renens VD, 14-Avril · Direction Renens VD, Avenir",
+ "RCG": "Renens VD, gare · Quai F · Terminus ligne 54",
+ "RCT": "Renens VD, gare · Quai G · Terminus ligne 36",
+ "RENTO": "Rente · Direction Bussigny, gare",
+ "RIM": "Riponne-M. Béjart · Quai C",
+ "RIT": "Riponne-M. Béjart · Quai A",
+ "RRM": "Rouvraie",
+ "R.S.": "Renens VD, 14 Avril · Direction Renens VD, Avenir",
+ "RSNB": "Renens VD, gare · Terminus ligne 31",
+ "SA1": "Sallaz · Quai A",
+ "SA2": "Sallaz · Quai A",
+ "SA3": "Sallaz · Quai C",
+ "SA4": "Sallaz · Quai D",
+ "SFK": "Saint-François · Quai B",
+ "SFN": "Saint-François Nord · Quai A",
+ "SFP": "Saint-François Poste · Quai C",
+ "SFS": "Saint-François Sud · Quai D",
+ "T.D": "Tunnel · Quai A",
+ "T.E": "Tunnel · Quai C",
+ "T.W": "Tunnel · Quai D",
+ "T.Z": "Tunnel · Quai A",
+ "VMD": "Vieux-Moulin · Direction Lausanne, Casernes",
+ "VMS": "Vieux-Moulin · Direction Lausanne, Tunnel",
+ "VVX": "Val-Vert · Quai A",
+ "VVY": "Val-Vert · Quai A",
+ "VVD": "Val-Vert · Quai A",
+ "BO": "Dépôt Borde",
+ "DP": "Dépôt Perrelet",
+ "DPO": "Dépôt Perrelet Ouest",
+ "DD": "Dépôt Denges",
+ "CH_N": "Chauderon Montée · Quai A · Direction St-Roch",
+ "CH_O": "Chauderon · Quai B · Direction Boston",
+ "CH_E": "Chauderon · Quai E · Direction Bel-Air",
+ "COCAG_O": "Cocagne · Direction Bussigny, Riettaz",
+ "CROIS_A": "Croisettes · Quai A",
+ "CROIS_C": "Croisettes · Quai C",
+ "CROIS_D": "Croisettes · Quai D",
+ "CROIS_E": "Croisettes · Quai E",
+ "CROIS_F": "Croisettes · Quai F",
+ "BO_T": "Dépôt Borde",
+ "DLICE_O": "Délices · Direction Bourdonnette",
+ "DLICE_E": "Délices · Direction Pully, gare",
+ "EPFL_L": "EPFL [rail m1] · Direction Lausanne-Flon",
+ "EPFL_R": "EPFL [rail m1] · Direction Renens VD, gare",
+ "FLORI_E": "Florissant · Direction Lausanne, Clochette",
+ "FLORI_O": "Florissant · Direction Crissier, Timonet",
+ "GALIC_M": "Prilly-Malley, gare · Quai A",
+ "GALIC_Y": "Prilly-Malley, gare · Direction St-Sulpice, venoge nord",
+ "GALIC_P": "Prilly-Malley, gare · Quai E",
+ "GALIC_Z": "Prilly-Malley, gare · Direction Prilly, Mont-Goulin",
+ "GLYCI_B": "Chavannes-R., Glycines",
+ "GARU_T": "Lausanne, gare · Quai E",
+ "LPORT_B": "Lutry, port · Terminus ligne 69",
+ "LYGAR_C": "Lutry, gare · Terminus ligne 68",
+ "OUCHY_O": "Ouchy-Olympique · Direction Bellerive",
+ "OUCHY_E": "Ouchy-Olympique · Direction Tour-Haldimand-Lac",
+ "PERRL_O": "Perrelet · Direction Renens VD, gare",
+ "PERRL_E": "Perrelet · Direction Lausanne",
+ "PT-CH_S": "Pont Chauderon · Direction Cécil",
+ "CLERG": "Pully, Clergère · Quai G",
+ "RCFFN_G": "Renens VD, gare · Quai F · Terminus ligne 54",
+ "RCFFN_T": "Renens VD, gare · Quai G · Terminus ligne 36",
+ "RENTE_O": "Rente · Direction Bussigny, gare",
+ "RIP_N": "Riponne-M. Béjart · Quai C",
+ "RIP_T": "Riponne-M. Béjart · Quai A",
+ "ROUVR_N": "Rouvraie",
+ "RCFFS_B": "Renens VD, gare · Terminus ligne 31",
+ "SALA_A": "Sallaz · Quai A",
+ "SALA_B": "Sallaz · Quai A",
+ "SALA_C": "Sallaz · Quai C",
+ "SALA_D": "Sallaz · Quai D",
+ "SF_B": "Saint-François · Quai B",
+ "SF_O": "Saint-François Nord · Quai A",
+ "SF_P": "Saint-François Poste · Quai C",
+ "SF_S": "Saint-François Sud · Quai D",
+ "TNEL_D": "Tunnel · Quai A",
+ "TNEL_E": "Tunnel · Quai C",
+ "TNEL_W": "Tunnel · Quai D",
+ "TNEL_Z": "Tunnel · Quai A",
+ "VMOUL_O": "Vieux-Moulin · Direction Lausanne, Casernes",
+ "VMOUL_S": "Vieux-Moulin · Direction Lausanne, Tunnel",
+ "VVERT_X": "Val-Vert · Quai A",
+ "VVERT_Y": "Val-Vert · Quai A",
+ "VVERT_Z": "Val-Vert · Quai A"
+});
+function asTLPlaceLabel(value){
+ var raw=String(value==null?'':value).trim(),key=raw.toUpperCase();
+ return Object.prototype.hasOwnProperty.call(asTLPlaces,key)?asTLPlaces[key]:raw;
+}
+function asTLPlaceRef(value){
+ var raw=String(value==null?'':value).trim(),label=asTLPlaceLabel(raw);
+ return label===raw?raw:raw+' · '+label;
+}
+function asTLTranchePlaces(s){
+ var rows=[['Départ',s.from],['Arrivée',s.to]].filter(function(x){return x[1]&&asTLPlaceLabel(x[1])!==String(x[1]).trim();});
+ return rows.length?'<div class="as-tl-place-details">'+rows.map(function(x){return '<div><strong>'+esc(x[0])+' '+esc(x[1])+' :</strong> '+esc(asTLPlaceLabel(x[1]))+'</div>';}).join('')+'</div>':'';
+}
 // Android only: share a minimal reminder snapshot from inside the private calendar scope.
 var asAndroidApp=/\bASCalendrierAndroid\//.test(navigator.userAgent);
 if(asAndroidApp){
@@ -1201,8 +1335,8 @@ if(asAndroidApp){
      if(absenceCode(r))continue;
      var ss=serviceTranches(r),m=trancheMinutes(r.start);var first=ss[0]||{};
      if(m===null&&ss.length)m=trancheMinutes(ss[0].start);
-     if(m!==null){var t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:String(r.service||(ss[0]||{}).from||'').slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(first.vehicle||first.line||'').slice(0,40),displayPlace:String(first.from||r.service||'').slice(0,120)});}
-     for(var b of trancheBreaks(r)){if(b.end>now&&b.start<max&&b.end>b.start)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:String(b.segment.from||'').slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(b.segment.vehicle||b.segment.line||'').slice(0,40),displayPlace:String(b.segment.from||'').slice(0,120)});}
+     if(m!==null){var t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:asTLPlaceLabel(first.from||r.service||'').slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(first.vehicle||first.line||'').slice(0,40),displayPlace:asTLPlaceLabel(first.from||r.service||'').slice(0,120)});}
+     for(var b of trancheBreaks(r)){if(b.end>now&&b.start<max&&b.end>b.start)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:asTLPlaceLabel(b.segment.from||'').slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(b.segment.vehicle||b.segment.line||'').slice(0,40),displayPlace:asTLPlaceLabel(b.segment.from||'').slice(0,120)});}
     }catch(e){console.warn('Rappel journée indisponible',e);}
    }
    return {items:items,loaded:true};
@@ -1227,7 +1361,8 @@ function updateShiftCountdown(){
  host.innerHTML=upcoming.map(function(x){
   var seconds=x.seconds,h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
   var remaining=[h,m,s].map(function(n){return String(n).padStart(2,'0')}).join(':');
-  return '<div class="shift-countdown-row"><span class="timer-symbol" aria-hidden="true">🚌</span><strong class="shift-countdown-driver">'+esc(x.r.driver)+'</strong><span class="shift-countdown-meta as-timer-start" title="'+esc((x.r.service||'Service')+' · '+x.start)+'">'+esc(x.r.service||'Service')+' · '+esc(x.start)+'</span><strong class="shift-countdown-time" aria-label="Temps restant">'+remaining+'</strong></div>';
+   var place=asTLPlaceLabel((serviceTranches(x.r)[0]||{}).from||x.r.service)||'Service';
+  return '<div class="shift-countdown-row"><span class="timer-symbol" aria-hidden="true">🚌</span><strong class="shift-countdown-driver">'+esc(x.r.driver)+'</strong><span class="shift-countdown-meta as-timer-start" title="'+esc(place+' · '+x.start)+'">'+esc(place)+' · '+esc(x.start)+'</span><strong class="shift-countdown-time" aria-label="Temps restant">'+remaining+'</strong></div>';
  }).join('');
  panel.classList.remove('hidden');
 }
@@ -1300,7 +1435,7 @@ function asTLTravelHTML(r,ss,i){
 function asDepotNotes(r,ss,i){
  var segment=ss[i],prep=asDepotPrep(ss,i);
  if(i<1||!segment||!prep)return [];
- return ['Préparation bus · '+segment.from+' '+asDepotClock(trancheMinutes(segment.start)-prep)];
+ return ['Préparation bus · '+asTLPlaceRef(segment.from)+' '+asDepotClock(trancheMinutes(segment.start)-prep)];
 }
 function asDepotNotesHTML(r,ss,i){return asDepotNotes(r,ss,i).map(function(n){return '<span class="as-depot-note">'+esc(n)+'</span>'}).join('')}
 function trancheBreaks(r){
@@ -1333,7 +1468,7 @@ function updateBreakCountdown(){
   return '<div class="shift-countdown-row'+(sec<=reminderLead('break')*60?' break-reprise':'')+'"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><strong class="shift-countdown-driver">'+esc(label)+'</strong><span class="shift-countdown-meta">'+esc(meta)+'</span><strong class="shift-countdown-time" aria-label="'+esc(label)+'">'+remaining+'</strong></div>';
  }
  host.innerHTML=active.map(function(x){
-  var b=x.b,loc=b.segment.from||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
+  var b=x.b,loc=asTLPlaceLabel(b.segment.from)||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
   var meta=next+(b.prep?' · Préparation bus':'')+(!b.known?' · Temps payé à vérifier':'');
   return row(x,'Temps avant reprise',b.prep?'🚌':'☕',b.end,meta);
  }).join('');
@@ -1499,7 +1634,7 @@ function serviceTranches(r){var data=interpreted(r);if(data.segments.length)retu
  if(r.service&&r.start&&r.end)return [{from:r.service,start:r.start,end:r.end,to:r.destination||'',line:'',vehicle:''}];
  return [];
 }
-function trancheText(s){return [s.from,s.start].filter(Boolean).join(' ')+' – '+[s.end,s.to].filter(Boolean).join(' ')}
+function trancheText(s){return [asTLPlaceRef(s.from),s.start].filter(Boolean).join(' ')+' – '+[s.end,asTLPlaceRef(s.to)].filter(Boolean).join(' ')}
 function dayTone(k){
  var d=fromKey(k),wd=d.getDay(),holiday=attHoliday(k),school=attSchool(k);
  if(holiday)return {cls:'holiday-tone',holiday:holiday,school:school};
@@ -2733,7 +2868,7 @@ profileLinks=function(){
  if(planning&&att)arr=arr.filter(x=>x[0]!=='ics');var order=['reminders','documents','planning','ics','users'];return arr.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
 };
 })()
-function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var isOwner=personalDriver===r.driver;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var sickPlanned=freeCode==='M'&&/\d/.test(String(r.job||''));var onlyStatus=!!freeCode&&!sickPlanned;var job=String(r.job??'').trim();var hasJob=/\d/.test(job)||(freeCode==='M'&&!!tlDayCode(job));modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode))+(freeCode==='M'?'<p class="as-sick-planned">'+(hasJob?'JT prévu : '+esc(job)+' · '+esc(absenceInfo(job).label):'JT prévu non renseigné')+'</p>':''):(sickPlanned?'<p class="as-sick-planned">M · Malade — Service prévu, non effectué</p>':'')+'<div class="detailgrid">'+box('Début',start+' '+(r.start||''))+box('Fin',end+' '+(r.end||''))+'</div><div class="detailgrid three">'+box(sickPlanned?'Temps prévu':'Temps de travail',r.work)+box('Bonif.',sickPlanned?'0h00':r.rr)+box('CHS',sickPlanned?'0.00 CHF':r.pay)+'</div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line">'+esc(s.vehicle||s.line||'—')+'</div></div></div>'+asTLTravelHTML(r,ss,i)+'</div><div class="segment-body">'+asDepotNotesHTML(r,ss,i)+'<div class="segment-times"><span class="segment-place">'+esc(s.from)+'</span> '+esc(s.start)+' – '+esc(s.end)+' <span class="segment-place">'+esc(s.to)+'</span></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+(isOwner?'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea>':'')+(isOwner?'<div class="service-actions" role="group" aria-label="Actions du service">'+(isOwner?'<button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button>':'')+'<button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>':''));document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');if(!isOwner){document.querySelector('.as-fav-header-actions')?.remove();return;}asFavoriteHeader(r);pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this,field=$('noteText'),savedValue=field.value;btn.disabled=true;field.disabled=true;try{var value=parsed.legacy.length?parsed.legacy.join('\n')+(String(savedValue).trim()?'\n'+NOTE_SEPARATOR+'\n'+savedValue:''):savedValue;asQueueNote(r,value);field.defaultValue=savedValue;$('noteStatus').textContent='Note enregistrée sur cet appareil · synchronisation en attente.';if(navigator.onLine)void load(false);return true}catch(e){$('noteStatus').textContent='Erreur : '+e.message;return false}finally{btn.disabled=false;field.disabled=false}};$('editButton').onclick=function(){if(asCheckNote(function(){editor(id)}))editor(id)};$('deleteButton').onclick=function(){if(asCheckNote(function(){remove(id)}))remove(id)}}
+function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var isOwner=personalDriver===r.driver;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var sickPlanned=freeCode==='M'&&/\d/.test(String(r.job||''));var onlyStatus=!!freeCode&&!sickPlanned;var job=String(r.job??'').trim();var hasJob=/\d/.test(job)||(freeCode==='M'&&!!tlDayCode(job));modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode))+(freeCode==='M'?'<p class="as-sick-planned">'+(hasJob?'JT prévu : '+esc(job)+' · '+esc(absenceInfo(job).label):'JT prévu non renseigné')+'</p>':''):(sickPlanned?'<p class="as-sick-planned">M · Malade — Service prévu, non effectué</p>':'')+'<div class="detailgrid">'+box('Début',asTLPlaceRef(start)+' '+(r.start||''))+box('Fin',asTLPlaceRef(end)+' '+(r.end||''))+'</div><div class="detailgrid three">'+box(sickPlanned?'Temps prévu':'Temps de travail',r.work)+box('Bonif.',sickPlanned?'0h00':r.rr)+box('CHS',sickPlanned?'0.00 CHF':r.pay)+'</div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line">'+esc(s.vehicle||s.line||'—')+'</div></div></div>'+asTLTravelHTML(r,ss,i)+'</div><div class="segment-body">'+asDepotNotesHTML(r,ss,i)+asTLTranchePlaces(s)+'<div class="segment-times"><span class="segment-place">'+esc(s.from)+'</span> '+esc(s.start)+' – '+esc(s.end)+' <span class="segment-place">'+esc(s.to)+'</span></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+(isOwner?'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea>':'')+(isOwner?'<div class="service-actions" role="group" aria-label="Actions du service">'+(isOwner?'<button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button>':'')+'<button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>':''));document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');if(!isOwner){document.querySelector('.as-fav-header-actions')?.remove();return;}asFavoriteHeader(r);pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this,field=$('noteText'),savedValue=field.value;btn.disabled=true;field.disabled=true;try{var value=parsed.legacy.length?parsed.legacy.join('\n')+(String(savedValue).trim()?'\n'+NOTE_SEPARATOR+'\n'+savedValue:''):savedValue;asQueueNote(r,value);field.defaultValue=savedValue;$('noteStatus').textContent='Note enregistrée sur cet appareil · synchronisation en attente.';if(navigator.onLine)void load(false);return true}catch(e){$('noteStatus').textContent='Erreur : '+e.message;return false}finally{btn.disabled=false;field.disabled=false}};$('editButton').onclick=function(){if(asCheckNote(function(){editor(id)}))editor(id)};$('deleteButton').onclick=function(){if(asCheckNote(function(){remove(id)}))remove(id)}}
 
 // Native Android PDF transfer, available only from version 1.3 onward.
 var asNativePdf=null;
@@ -2891,8 +3026,8 @@ function exportPDF(driver,a,b){
  var rs=records.filter(function(r){return r.driver===driver&&r.date>=a&&r.date<=b}).sort(function(x,y){return x.date.localeCompare(y.date)});
  if(!rs.length){alert('Aucun service dans cette période.');return}
  var w=window.open('','_blank');if(!w){alert('Autorisez les fenêtres pop-up pour créer le PDF.');return}
- function locationStart(r){var ss=serviceTranches(r);return (ss[0]&&ss[0].from)||r.service||''}
- function locationEnd(r){var ss=serviceTranches(r);return (ss.length&&ss[ss.length-1].to)||r.destination||''}
+ function locationStart(r){var ss=serviceTranches(r);return asTLPlaceRef((ss[0]&&ss[0].from)||r.service||'')}
+ function locationEnd(r){var ss=serviceTranches(r);return asTLPlaceRef((ss.length&&ss[ss.length-1].to)||r.destination||'')}
  function tranchesHTML(r){var ss=serviceTranches(r);if(!ss.length)return '';
   return '<div class="tranches">'+ss.map(function(s,i){return '<div class="tranche"><b>Tranche '+(i+1)+(s.vehicle||s.line?' · '+esc(s.vehicle||s.line):'')+'</b> : '+esc(trancheText(s))+(asDepotNotes(r,ss,i).length?' · '+esc(asDepotNotes(r,ss,i).join(' · ')):'')+'</div>'}).join('')+'</div>'}
  var html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Planning '+esc(driver)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#172b45;font-size:9pt}h1{font-size:18pt;margin:0 0 6px}h2{font-size:10pt;color:#52657c;margin:0 0 15px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid #d8dfe9;padding:6px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f9}.tranches{margin-top:6px;font-size:8pt;color:#324b69}.tranche{padding:2px 0}.note{font-size:8pt;color:#52657c;margin-top:6px;white-space:pre-wrap}button{margin:10px 0;padding:10px}tr{break-inside:avoid;page-break-inside:avoid}@media print{button{display:none}}</style><style>.admin-users{width:100%;border-collapse:collapse;margin-bottom:1rem}.admin-users th,.admin-users td{padding:5px 3px;text-align:left;border-bottom:1px solid #7793ae55}.admin-users select{max-width:100%}#userAdmin form:not([hidden]){display:grid;gap:8px;margin-top:10px}#userAdmin output{font-family:monospace;overflow-wrap:anywhere}</style></head><body><button onclick="window.print()">Imprimer / Enregistrer en PDF</button><h1>Planning des Grillos</h1><h2>'+esc(driver)+' · Agent '+agentNumber(driver)+' · Du '+european(a)+' au '+european(b)+'</h2><table><thead><tr><th style="width:10%">Date</th><th style="width:32%">JT / Service et tranches</th><th style="width:15%">Début</th><th style="width:15%">Fin</th><th style="width:10%">Travail</th><th style="width:9%">Bonif.</th><th style="width:9%">CHS</th></tr></thead><tbody>'+rs.map(function(r){var note=realNote(r);return '<tr><td>'+european(r.date)+'</td><td>'+esc((r.job?'JT '+r.job+' · ':'')+(r.service||r.status||'Note'))+tranchesHTML(r)+(note?'<div class="note">Notes : '+esc(note)+'</div>':'')+'</td><td>'+esc([locationStart(r),r.start].filter(Boolean).join(' '))+'</td><td>'+esc([locationEnd(r),r.end].filter(Boolean).join(' '))+'</td><td>'+esc(r.work)+'</td><td>'+esc(r.rr)+'</td><td>'+esc(r.pay)+'</td></tr>'}).join('')+'</tbody></table></body></html>';
@@ -3444,7 +3579,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=46').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=47').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
