@@ -1304,17 +1304,34 @@ var asTLPlaces=Object.freeze({
  "VVERT_Y": "Val-Vert · Quai A",
  "VVERT_Z": "Val-Vert · Quai A",
  "SA": "Sallaz",
- "RID": "Riponne-M. Béjart · Quai C · Direction Prilly-Malley, gare/arèna"
+ "RID": "Riponne-M. Béjart · Quai C · Direction Prilly-Malley, gare/arèna",
+ "COGS": "Bussigny, Cocagne",
+ "VMM": "Vieux-Moulin Montée",
+ "VVW": "Pully, Val-Vert",
+ "RNGF": "Renens VD, gare · Quai F",
+ "RNGG": "Renens VD, gare · Quai G"
 });
-// Les directions dépendent du lieu de relève ET de la ligne, jamais du seul lieu.
-// RIM (RIP_N), quai C, ligne 16 : plan TL du 07.09.2026 et horaire conducteur.
+// Direction habituelle d'après les plans TL et les horaires (pas de données temps réel).
+// Les lieux de relève inconnus et les lignes non confirmées restent inchangés.
+var asTLLineDirections=Object.freeze({
+ "RIM": {"7":"Prilly-Malley, gare/arèna","16":"Lausanne, Provence nord"},
+ "RIP_N": {"7":"Prilly-Malley, gare/arèna","16":"Lausanne, Provence nord"},
+ "RIT": {"60":"Froideville, Laiterie"},
+ "RIP_T": {"60":"Froideville, Laiterie"},
+ "COGS": {"35":"Bussigny, Riettaz"},
+ "VMM": {"8":"Le Mont-sur-L., Grand-Mont","18":"Lausanne, Clochatte"},
+ "VVW": {"48":"Pully, gare"},
+ "RNGF": {"54":"Epalinges, Croisettes","58":"Cossonay-Penthalaz, gare"},
+ "RNGG": {"17":"Villars-Ste-Croix, Croix-Péage","36":"Crissier, Closalet"}
+});
 function asTLPlaceLabel(value,segment){
  var raw=String(value==null?'':value).trim(),key=raw.toUpperCase();
  var label=Object.prototype.hasOwnProperty.call(asTLPlaces,key)?asTLPlaces[key]:raw;
- if(segment&&(key==='RIM'||key==='RIP_N')){
+ if(segment&&Object.prototype.hasOwnProperty.call(asTLLineDirections,key)){
   var line=String(segment.line==null?'':segment.line).trim();
   if(!line){var vehicle=String(segment.vehicle==null?'':segment.vehicle).trim().match(/^(\d+)\s*[-–]\s*\d+$/);if(vehicle)line=vehicle[1];}
-  if(line==='16')return label+' · Direction Lausanne, Provence nord';
+  var directions=asTLLineDirections[key];
+  if(Object.prototype.hasOwnProperty.call(directions,line))return label+' · Direction '+directions[line];
  }
  return label;
 }
@@ -3579,7 +3596,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=52').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=53').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
