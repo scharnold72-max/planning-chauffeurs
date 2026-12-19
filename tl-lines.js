@@ -28,10 +28,35 @@ style.textContent=`
 #asNetwork .net-lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 #asNetwork .net-line{display:flex;align-items:center;text-align:left;gap:10px;width:100%;min-height:65px;padding:10px;background:var(--unified-day,#eff3f7)}
 #asNetwork .net-number{display:inline-flex;align-items:center;justify-content:center;min-width:46px;height:39px;padding:0 8px;border-radius:9px;font-size:19px;font-weight:800;background:var(--line-color,#245984);color:white;-webkit-text-fill-color:white;flex:none}
-#asNetwork .net-line strong{display:block;font-size:14px;line-height:1.3}
+#asNetwork .net-line strong{display:block;font-size:14px;line-height:1.3;white-space:pre-line}
 #asNetwork .net-line small{display:block;font-size:11px;line-height:1.35;color:var(--unified-muted,#53677b);margin-top:3px}
 #asNetwork .net-line .net-chevron{margin-left:auto;font-size:20px;opacity:.65}
-#asNetwork .net-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+#asNetwork .net-controls{display:grid;gap:10px;margin-bottom:12px}
+#asNetwork .net-journey{display:grid;grid-template-columns:28px minmax(0,1fr) 48px;align-items:center;gap:0 8px;padding:10px 11px;background:var(--unified-day,#edf2f6);border:1px solid var(--unified-line,#d9e1e8);border-radius:18px}
+#asNetwork .net-guide{grid-column:1;grid-row:1/3;align-self:stretch;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 0}
+#asNetwork .net-guide:before{content:"";position:absolute;top:27px;bottom:27px;width:2px;left:calc(50% - 1px);background:var(--line-color,#245984);opacity:.55}
+#asNetwork .net-guide i{width:13px;height:13px;border:2px solid var(--line-color,#245984);background:var(--unified-day,#edf2f6);border-radius:50%;position:relative}
+#asNetwork .net-guide i:last-child{border-radius:4px;background:var(--line-color,#245984)}
+#asNetwork .net-terminal{grid-column:2;display:grid;grid-template-columns:1fr 18px;grid-template-rows:auto auto;gap:3px 9px;text-align:left;min-height:62px;border:0!important;border-radius:10px;background:transparent!important;padding:8px 5px!important;align-items:center}
+#asNetwork .net-terminal[data-picker="origin"]{grid-row:1;border-bottom:1px solid var(--unified-line,#d9e1e8)!important;border-radius:10px 10px 0 0}
+#asNetwork .net-terminal[data-picker="dest"]{grid-row:2}
+#asNetwork .net-terminal:hover,#asNetwork .net-terminal[aria-expanded=true]{background:var(--unified-panel,#fff)!important}
+#asNetwork .net-terminal small{grid-column:1;font-size:11px;font-weight:700;color:var(--unified-muted,#53677b)}
+#asNetwork .net-terminal strong{grid-column:1;font-size:16px;font-weight:750;line-height:1.3;overflow-wrap:anywhere}
+#asNetwork .net-terminal b{grid-column:2;grid-row:1/3;font-size:18px;font-weight:500;text-align:center;color:var(--unified-muted,#53677b)}
+#asNetwork .net-reverse{grid-column:3;grid-row:1/3!important;width:43px;height:43px;display:grid;place-items:center;justify-self:center;background:var(--line-color,#245984)!important;color:white!important;-webkit-text-fill-color:white!important;border:0!important;border-radius:50%!important;padding:0!important;font-size:24px!important;line-height:1!important}
+#asNetwork .net-reverse:disabled{opacity:.36;cursor:default}
+#asNetwork .net-choices{border:1px solid var(--unified-line,#d9e1e8);border-radius:14px;background:var(--unified-panel,#fff);padding:5px;max-height:240px;overflow:auto}
+#asNetwork .net-choices[hidden]{display:none!important}
+#asNetwork .net-choice{display:flex!important;align-items:center;text-align:left;justify-content:space-between;min-height:47px;width:100%;border:0!important;border-radius:9px!important;background:transparent!important;font-size:14px!important;gap:10px}
+#asNetwork .net-choice[aria-pressed=true]{background:var(--unified-day,#edf2f6)!important;font-weight:750;box-shadow:inset 3px 0 var(--line-color,#245984)!important}
+#asNetwork .net-choice:focus-visible,#asNetwork .net-choice:hover{background:var(--unified-day,#edf2f6)!important}
+#asNetwork .net-choice b{color:var(--line-color,#245984);font-size:18px}
+#asNetwork .net-variant-wrap{padding:0 2px}
+#asNetwork .net-route-note{font-size:11px;color:var(--unified-muted,#53677b);margin:0;line-height:1.4}
+#asNetwork .net-route-count{font-size:13px;font-weight:700;color:var(--unified-muted,#53677b)}
+#asNetwork .net-route .net-number{min-width:35px;height:30px;font-size:15px;border-radius:7px}
+#asNetwork .net-route{justify-content:space-between}
 #asNetwork label{display:block;font-size:12px;color:var(--unified-muted,#53677b);font-weight:650;min-width:0}
 #asNetwork select{display:block;width:100%;margin-top:5px;background:var(--unified-day,#edf2f6);border:1px solid var(--unified-line,#d9e1e8);padding:10px 8px;border-radius:10px;font-size:14px}
 #asNetwork .net-route{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--unified-day,#edf2f6);margin:0 0 12px;line-height:1.35}
@@ -62,7 +87,7 @@ style.textContent=`
 `;
 document.body.append(style);
 const root=document.createElement('dialog');root.id='asNetwork';root.setAttribute('aria-labelledby','netTitle');document.body.append(root);
-let line=null, pattern=null, dest='', tab='stops', query='', selected=0, zoom=0, online=false, mapHandle=0, previousFocus=null;
+let line=null, pattern=null, origin='', dest='', tab='stops', query='', selected=0, zoom=0, online=false, mapHandle=0, previousFocus=null;
 const source='<footer class="net-source">Source : <a href="'+esc(DATA.sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(DATA.source)+'</a> · Horaires théoriques, hors perturbations. Les plans et quais ne remplacent pas les consignes d’exploitation.</footer>';
 function frame(title,sub,back){
  root.innerHTML='<header>'+(back?'<button class="net-back" aria-label="Retour aux lignes">‹</button>':'')+'<div><h2 id="netTitle">'+esc(title)+'</h2><p>'+esc(sub)+'</p></div><button class="net-close" aria-label="Fermer">×</button></header><div class="net-body"></div>'+source;
@@ -70,7 +95,14 @@ function frame(title,sub,back){
  if(back)root.querySelector('.net-back').onclick=showLines;
  return root.querySelector('.net-body');
 }
-function mainEnds(l){let p=l.patterns[0];let reverse=l.patterns.find(q=>q.start===p.end&&q.end===p.start)||l.patterns.find(q=>q.dir!==p.dir);return [short(reverse?reverse.end:p.start),short(p.end)].join(' ↔ ')}
+function mainEnds(l){
+ const groups=[], seen=new Set();
+ for(const p of l.patterns){const key=[p.start,p.end].sort().join('|');if(seen.has(key))continue;seen.add(key);const reverse=l.patterns.some(q=>q.start===p.end&&q.end===p.start);groups.push(short(p.start)+(reverse?' ↔ ':' → ')+short(p.end));if(groups.length===2)break}
+ return groups.join('\n');
+}
+function originOptions(l){return distinct(l.patterns.map(p=>p.start))}
+function destinationOptions(l,from){return distinct(l.patterns.filter(p=>p.start===from).map(p=>p.end))}
+function selectPair(l,from,to){if(!originOptions(l).includes(from))from=l.patterns[0].start;const possible=destinationOptions(l,from);if(!possible.includes(to))to=possible[0];return {from,to,patterns:l.patterns.filter(p=>p.start===from&&p.end===to)}}
 function showLines(){
  mapHandle++;line=null;
  let body=frame('Lignes et itinéraires',DATA.lines.length+' lignes · Réseau lausannois',false);
@@ -83,21 +115,32 @@ function showLines(){
    count+=items.length;
    return items.length?'<h3 class="net-section">'+esc(t==='Bus'?'Bus et trolleybus':t)+'</h3><div class="net-lines">'+items.map(l=>'<button class="net-line" data-line="'+esc(l.id)+'" style="--line-color:'+color(l)+'"><span class="net-number">'+esc(l.id)+'</span><span><strong>'+esc(mainEnds(l))+'</strong><small>'+esc(type(l))+'</small></span><span class="net-chevron" aria-hidden="true">›</span></button>').join('')+'</div>':'';
   }).join('')||'<p>Aucune ligne trouvée.</p>';
-  results.querySelectorAll('[data-line]').forEach(b=>b.onclick=()=>{line=DATA.lines.find(l=>l.id===b.dataset.line);pattern=line.patterns[0];dest=pattern.end;tab='stops';selected=0;zoom=0;online=false;showRoute()});
+  results.querySelectorAll('[data-line]').forEach(b=>b.onclick=()=>{line=DATA.lines.find(l=>l.id===b.dataset.line);pattern=line.patterns[0];origin=pattern.start;dest=pattern.end;tab='stops';selected=0;zoom=0;online=false;showRoute()});
  }
  field.oninput=()=>{query=field.value;paint()};paint();
 }
 function resetMap(){selected=0;zoom=0}
 function showRoute(){
- mapHandle++;const patterns=line.patterns.filter(p=>p.end===dest);if(!patterns.includes(pattern))pattern=patterns[0];
+ mapHandle++;const pair=selectPair(line,origin,dest);origin=pair.from;dest=pair.to;const patterns=pair.patterns;if(!patterns.includes(pattern))pattern=patterns[0];
  const body=frame('Ligne '+line.id,type(line),true);
  body.style.setProperty('--line-color',color(line));
- const ends=distinct(line.patterns.map(p=>p.end));
- const dirOptions=ends.map(e=>'<option value="'+esc(e)+'"'+(e===dest?' selected':'')+'>'+esc(e)+'</option>').join('');
- const routeOptions=patterns.map((p,i)=>'<option value="'+i+'"'+(p===pattern?' selected':'')+'>'+esc(p.start)+' · '+p.s.length+' arrêts'+(patterns.filter(x=>x.start===p.start&&x.s.length===p.s.length).length>1?' · variante '+(i+1):'')+'</option>').join('');
- body.innerHTML='<div class="net-controls"><label>Direction / terminus<select class="net-direction">'+dirOptions+'</select></label><label>Départ / parcours<select class="net-variant">'+routeOptions+'</select></label></div><div class="net-route"><span class="net-number">'+esc(line.id)+'</span><div><strong>'+esc(pattern.start)+' → '+esc(pattern.end)+'</strong><small>'+pattern.s.length+' arrêts'+(pattern.head&&pattern.head!==pattern.end?' · '+esc(pattern.head):'')+'</small></div></div><div class="net-tabs"><button data-tab="stops" aria-pressed="'+(tab==='stops')+'">Arrêts</button><button data-tab="map" aria-pressed="'+(tab==='map')+'">Plan</button></div><div class="net-content"></div>';
- body.querySelector('.net-direction').onchange=e=>{dest=e.target.value;pattern=line.patterns.find(p=>p.end===dest);resetMap();showRoute()};
- body.querySelector('.net-variant').onchange=e=>{pattern=patterns[+e.target.value];resetMap();showRoute()};
+ const reverse=line.patterns.find(p=>p.start===dest&&p.end===origin);
+ const routeOptions=patterns.map((p,i)=>'<option value="'+i+'"'+(p===pattern?' selected':'')+'>Parcours '+(i+1)+' · '+p.s.length+' arrêts'+(p.head&&p.head!==short(p.end)?' · '+esc(p.head):'')+'</option>').join('');
+ body.innerHTML='<div class="net-controls"><div class="net-journey"><div class="net-guide" aria-hidden="true"><i></i><i></i></div><button class="net-terminal" data-picker="origin" aria-expanded="false" aria-controls="netTerminalOptions" type="button"><small>Terminus de départ</small><strong>'+esc(origin)+'</strong><b aria-hidden="true">⌄</b></button><button class="net-terminal" data-picker="dest" aria-expanded="false" aria-controls="netTerminalOptions" type="button"><small>Terminus d’arrivée</small><strong>'+esc(dest)+'</strong><b aria-hidden="true">⌄</b></button><button class="net-reverse" type="button" aria-label="Inverser les terminus" title="'+(reverse?'Inverser les terminus':'Aucun parcours inverse direct dans les données')+'"'+(reverse?'':' disabled')+'>⇅</button></div><div class="net-choices" id="netTerminalOptions" hidden role="group" aria-label="Choisir un terminus"></div>'+(patterns.length>1?'<label class="net-variant-wrap">Variante du parcours<select class="net-variant">'+routeOptions+'</select></label>':'')+'<p class="net-route-note">Les terminus et variantes peuvent changer selon le jour et l’heure.</p></div><div class="net-route"><span class="net-number">'+esc(line.id)+'</span><span class="net-route-count">'+pattern.s.length+' arrêts'+(patterns.length>1?' · Variante '+(patterns.indexOf(pattern)+1)+'/'+patterns.length:'')+'</span></div><div class="net-tabs"><button data-tab="stops" aria-pressed="'+(tab==='stops')+'">Arrêts</button><button data-tab="map" aria-pressed="'+(tab==='map')+'">Plan</button></div><div class="net-content"></div>';
+ const optionBox=body.querySelector('.net-choices'), pickers=[...body.querySelectorAll('[data-picker]')];
+ let picker='';
+ function changePicker(which){
+  picker=picker===which?'':which;pickers.forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.picker===picker)));
+  optionBox.hidden=!picker;if(!picker)return;
+  const isOrigin=picker==='origin', choices=isOrigin?originOptions(line):destinationOptions(line,origin), current=isOrigin?origin:dest;
+  optionBox.setAttribute('aria-label',isOrigin?'Choisir le terminus de départ':'Choisir le terminus d’arrivée');
+  optionBox.innerHTML=choices.map((name,i)=>'<button type="button" class="net-choice" data-choice="'+i+'" aria-pressed="'+(name===current)+'"><span>'+esc(name)+'</span>'+(name===current?'<b aria-hidden="true">✓</b>':'')+'</button>').join('');
+  optionBox.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{const chosen=choices[+b.dataset.choice];const next=selectPair(line,isOrigin?chosen:origin,isOrigin?dest:chosen);origin=next.from;dest=next.to;pattern=next.patterns.includes(pattern)?pattern:next.patterns[0];resetMap();showRoute();bodyFocus(isOrigin?'origin':'dest')});
+ }
+ function bodyFocus(which){const active=root.querySelector('[data-picker="'+which+'"]');if(active)active.focus({preventScroll:true})}
+ pickers.forEach(b=>b.onclick=()=>changePicker(b.dataset.picker));
+ body.querySelector('.net-reverse').onclick=()=>{if(!reverse)return;[origin,dest]=[dest,origin];pattern=reverse;resetMap();showRoute();const b=root.querySelector('.net-reverse');if(b)b.focus({preventScroll:true})};
+ const variant=body.querySelector('.net-variant');if(variant)variant.onchange=e=>{pattern=patterns[+e.target.value];resetMap();showRoute();const v=root.querySelector('.net-variant');if(v)v.focus({preventScroll:true})};
  body.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;showRoute()});
  const content=body.querySelector('.net-content');
  if(tab==='stops')content.innerHTML='<ol class="net-stops">'+pattern.s.map((id,i)=>{let s=stop(id);return '<li><span class="net-dot">'+(i+1)+'</span><div class="net-stop-name">'+esc(s[0])+(s[3]?'<small>Quai '+esc(s[3])+'</small>':'')+(i===0?'<small>Départ</small>':i===pattern.s.length-1?'<small>Terminus</small>':'')+'</div><a class="net-loc" target="_blank" rel="noopener noreferrer" href="'+osm(s)+'" aria-label="Localiser '+esc(s[0])+'" title="Localiser sur la carte">⌖</a></li>'}).join('')+'</ol>';
