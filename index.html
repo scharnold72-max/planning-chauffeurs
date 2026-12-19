@@ -1308,6 +1308,7 @@ var asTLPlaces=Object.freeze({
  "COGS": "Bussigny, Cocagne",
  "VMM": "Vieux-Moulin Montée",
  "VVW": "Pully, Val-Vert",
+ "VVV": "Pully, Val-Vert",
  "RNGF": "Renens VD, gare · Quai F",
  "RNGG": "Renens VD, gare · Quai G"
 });
@@ -1321,6 +1322,7 @@ var asTLLineDirections=Object.freeze({
  "COGS": {"35":"Bussigny, Riettaz"},
  "VMM": {"8":"Le Mont-sur-L., Grand-Mont","18":"Lausanne, Clochatte"},
  "VVW": {"48":"Pully, gare"},
+ "VVV": {"47":"Pully, port"},
  "RNGF": {"54":"Epalinges, Croisettes","58":"Cossonay-Penthalaz, gare"},
  "RNGG": {"17":"Villars-Ste-Croix, Croix-Péage","36":"Crissier, Closalet"}
 });
@@ -3596,7 +3598,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=53').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=54').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
