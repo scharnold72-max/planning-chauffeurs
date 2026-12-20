@@ -3615,7 +3615,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=60').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=61').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -3806,6 +3806,7 @@ function openProfileInfo(){
  '<p style="margin:0">Bienvenue sur AS Calendrier, un outil conçu et réalisé par <strong>Arnold Schwendimann</strong> pour faciliter la consultation et le suivi des horaires des conductrices et conducteurs des Transports publics de la région lausannoise.</p>'+
  '<p style="margin:0">Pour toute question, suggestion ou information complémentaire, contactez-moi par e-mail à l’adresse suivante :</p>'+
  '<div style="font-weight:700;overflow-wrap:anywhere;user-select:text"><a style="color:inherit" href="mailto:scharnold@hotmail.com">scharnold@hotmail.com</a></div>'+
+ '<details style="border-top:1px solid var(--unified-line,#dce4ec);padding-top:10px;font-size:12px"><summary style="cursor:pointer;font-weight:650">Sources et confidentialité</summary><p><strong>Lignes et itinéraires</strong><br>Source : <a href="https://data.opentransportdata.swiss/fr/dataset/timetable-2027-gtfs2020/resource/99ba96ce-6ea9-48f1-bd3d-df7a24710c7f" target="_blank" rel="noopener noreferrer">Open Data Mobilité Suisse · GTFS FP2027 du 15.12.2026</a>.<br>Matériel et dessertes : <a href="https://fr.wikipedia.org/wiki/Liste_des_lignes_de_trolleybus_et_de_bus_de_Lausanne" target="_blank" rel="noopener noreferrer">Wikipédia</a> (indicatif). Horaires théoriques, hors perturbations. Les plans et quais ne remplacent pas les consignes d’exploitation.</p><p><strong>Déplacements</strong><br>Les recherches utilisent les données <a href="https://opentransportdata.swiss/fr/" target="_blank" rel="noopener noreferrer">OJP 2.0 (opentransportdata.swiss)</a>. La position est envoyée uniquement sur demande pour calculer le trajet. Le domicile est mémorisé uniquement sur cet appareil.</p></details>'+
  '<div class="as-fav-footer"><button type="button" id="asInfoClose">Fermer</button></div></section>');
  $('asInfoClose').onclick=close;
 }
@@ -5878,6 +5879,6 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 }
 @media(min-width:1100px) and (min-height:650px){html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar{grid-template-rows:76px repeat(6,64px)!important}}
 </style>
-<script src="./tl-lines-v60.js" defer></script>
-<script src="./tl-deplacements-v59.js" defer></script>
+<script src="./tl-lines-v61.js" defer></script>
+<script src="./tl-deplacements-v61.js" defer></script>
 </body></html>
