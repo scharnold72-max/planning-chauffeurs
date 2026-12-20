@@ -411,5 +411,31 @@ window.asOpenNetworkLines=function(){
  previousFocus=document.activeElement;query='';matchedNames=new Set();departureName='';showLines();root.showModal();
 };
 window.asRelayResolveStop=function(label,line){return window.asRelayTracker?.resolve(DATA,label,line,STOP_REFS)||null};
+// Croiser la ligne de la fiche avec les départs GTFS, hors terminus d'arrivée.
+function departureOptions(label,line){
+ const route=DATA.lines.find(l=>l.id===line);
+ if(!route)return null;
+ const full=String(label||'').split(' · ')[0].replace(/\s+\[rail m1\]/i,'').replace(/\s+(Montée|Nord|Sud|Poste)$/i,'').trim();
+ const exact=window.asRelayResolveStop(label,line);
+ const stop=exact||window.asRelayResolveStop(full,line);
+ if(!stop||/^gare$/i.test(full))return null;
+ const canonical=v=>norm(v).replace(/\bsaint\b/g,'st').replace(/[^a-z0-9]+/g,' ').trim();
+ // Ne pas confondre « Renens VD, gare », « Lausanne, gare » et « Pully, gare ».
+ if(full.includes(',')&&canonical(full)!==canonical(stop.name)&&
+    ![full,stop.name].every(v=>/^prilly malley gare( arena)?$/.test(canonical(v))))return null;
+ const all=new Set(),platform=new Set();
+ for(const p of route.patterns){
+  for(const i of p.s.slice(0,-1)){
+   const t=DATA.stops[i];
+   if(t[0]!==stop.name)continue;
+   all.add(p.end);
+   if(!stop.quai||norm(t[3])===norm(stop.quai))platform.add(p.end);
+  }
+ }
+ if(!all.size)return null;
+ const choices=platform.size?platform:all;
+ return {stop:platform.size?stop:{...stop,quai:''},unique:choices.size===1&&(platform.size&&exact||!label.includes(' · Quai ')||label.includes(' · Direction '+[...choices][0])||label.endsWith('Terminus ligne '+line))?[...choices][0]:'',choices};
+}
+window.asTLDepartureOptions=departureOptions;
 const quick=document.getElementById('tlLinesQuick');if(quick)quick.addEventListener('click',window.asOpenNetworkLines);
 })();
