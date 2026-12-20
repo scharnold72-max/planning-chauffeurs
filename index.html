@@ -1179,6 +1179,23 @@ async function call(name){
  if(!data||data.ok!==true||!Object.prototype.hasOwnProperty.call(data,'result'))throw Error('Format de réponse API inattendu');
  return data.result;
 }
+
+// AS Déplacements : partager uniquement les opérations OJP autorisées, jamais le jeton.
+// Le compte et la session restent privés dans la fermeture principale.
+window.asDeplacementsAPI=Object.freeze({
+ session:function(){
+  if(typeof sessionToken!=='string'||!sessionToken||!personalDriver)return null;
+  var token=sessionToken,driver=personalDriver;
+  function isCurrent(){return sessionToken===token&&personalDriver===driver}
+  return Object.freeze({driver:driver,isCurrent:isCurrent,request:function(name,payload){
+   if(!isCurrent())return Promise.reject(Error('Session modifiée. Rouvrez Déplacements.'));
+   if(name!=='ojpLocations'&&name!=='ojpTrip')return Promise.reject(Error('Opération non autorisée.'));
+   return call(name,payload);
+  }});
+ },
+ closeMenus:function(){closeHeaderMenus()}
+});
+
 // Heure locale du téléphone (Europe/Zurich pour les chauffeurs en Suisse).
 // Le départ initial utilise l’heure du service ou celle de la première tranche.
 function shiftStartMinutes(value){
@@ -3598,7 +3615,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=54').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=58').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
@@ -5862,5 +5879,5 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 @media(min-width:1100px) and (min-height:650px){html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar{grid-template-rows:76px repeat(6,64px)!important}}
 </style>
 <script src="./tl-lines.js" defer></script>
-<script src="./tl-deplacements.js" defer></script>
+<script src="./tl-deplacements-v58.js" defer></script>
 </body></html>
