@@ -1721,14 +1721,14 @@ function interpreted(r){
  oldText.split('\n').forEach(function(original){
   var line=original.trim().replace(/^\/\s*/, '').trim();
   if(!line)return;
-  var imported=/^(\d+(?:-\d+)?)\s*\/\s*([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i.exec(line.replace(/\\:/g,':'));
+  var imported=/^([MN]?\d+(?:[-–]\d+)?)\s*\/\s*([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_.-]+)$/i.exec(line.replace(/\\:/g,':'));
   if(imported&&String(r.source||'').toLowerCase().includes('ics')){
    var t={vehicle:imported[1],line:'',from:imported[2],start:imported[3],end:imported[4],to:imported[5]};
    if(!segments.some(s=>String(s.start)===t.start&&String(s.end)===t.end&&String(s.from)===t.from&&String(s.to)===t.to))segments.push(t);
    return;
   }
   // Ex.: "/ DP 21:00 - 00:00 DP", "SA2 1:36 - 13:46 SFN"
-  if(/^(?:[A-ZÀ-Ÿ0-9_-]+\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}(?:\s+[A-ZÀ-Ÿ0-9_-]+)?$/i.test(line)){
+  if(/^(?:[A-ZÀ-Ÿ0-9_.-]+\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}(?:\s+[A-ZÀ-Ÿ0-9_.-]+)?$/i.test(line)){
    legacy.push(line);
   }else remaining.push(original.trim());
  });
@@ -2575,7 +2575,7 @@ function asParsePlanningRows(rows){
  const output=[];let current=null,agent='';const modern=rows.some(raw=>/\bNom\s+No\.\s+Id JT\b/i.test(raw));
  const day=/^(\d+)\s+\S+\.?\s+(\d{2})\/(\d{2})\/(\d{4})\s+(.+)$/;
  const duration=/\s+(-?\d+h\d{2}(?:;\d{2})?)(?:\s+(-?\d+h\d{2}(?:;\d{2})?))?(?:\s+(\d+[.,]\d{2}))?$/i;
- const tranche=/^(?:(\d+)\s+)?(?:(\d+\s*-\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)$/i;
+ const tranche=/^(?:([MN]?\d+)\s+)?(?:([MN]?\d+\s*[-–]\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)$/i;
  const main=/^(.*?)\s+([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)(?:\s+(.+))?$/i;
  const time=t=>{t=t.split(';')[0];const a=t.split(':').map(Number);if(a[0]>47||a[1]>59)throw Error('Heure non reconnue : '+t);return t.padStart(5,'0')};
  function add(s,r){let m=tranche.exec(s);if(!m)throw Error('Tranche à vérifier ('+r.date+') : '+s);r.segments.push({line:m[1]||'',vehicle:(m[2]||'').replace(/\s/g,''),from:m[3],start:time(m[4]),end:time(m[5]),to:m[6]})}
@@ -2837,7 +2837,7 @@ function asChoiceParseCatalog(lines){
  if(lines.some(x=>/^\s*\d{4}\s+\S+\.?\s+\d{2}\/\d{2}\/\d{4}\s+/.test(x)))throw Error('Planning individuel détecté : importez le catalogue des services proposés au Choix ATT.');
  const dur=/\s+(\d+h\d{2}(?:;\d{2})?)(?:\s+(-?\d+h\d{2}(?:;\d{2})?))?(?:\s+(\d+[.,]\d{2}))?$/i;
  const main=/^([A-Z0-9_-]+)\s+([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)(?:\s+(.+))?$/i;
- const seg=/^(?:(\d+)\s+)?(?:(\d+\s*-\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)$/i;
+ const seg=/^(?:([MN]?\d+)\s+)?(?:([MN]?\d+\s*[-–]\s*\d+)\s+)?([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+(\d{1,2}:\d{2}(?:;\d{2})?)\s+([A-ZÀ-Ÿ0-9_.-]+)$/i;
  const tm=s=>s.split(';')[0].padStart(5,'0');const rows=[],issues=[];let cur=null;
  function add(raw,r){const m=seg.exec(raw);if(!m){issues.push('Tranche non reconnue : '+raw);return}r.segments.push({line:m[1]||'',vehicle:(m[2]||'').replace(/\s/g,''),from:m[3],start:tm(m[4]),end:tm(m[5]),to:m[6]})}
  for(const raw of lines){const s=raw.trim().replace(/\s+/g,' ');if(!s||/^(?:tl\b|HASTUS|Jours? de travail|En vigueur|Division:|Imprimé le:|Id JT\b|JT\s+De\b|Nom\s+No\.)/i.test(s))continue;
@@ -3014,7 +3014,7 @@ function asSetDetailDirection(el,value){
  }
 }
 function asDetailDirections(r,ss){
- var api=window.asRelayTracker,resolve=window.asRelayResolveStop;
+ var api=window.asRelayTracker,options=window.asTLDepartureOptions;
  var cards=Array.from($('dialogBody').querySelectorAll('.as-tranche-direction')),lastStart=null;
  var depotNames={BO:'Borde',DBOT:'Borde',BO_T:'Borde',DP:'Perrelet',DPO:'Perrelet Ouest',DD:'Denges'};
  ss.forEach(function(s,i){
@@ -3022,15 +3022,20 @@ function asDetailDirections(r,ss){
   if(!el)return;
   var depot=depotNames[String(s.from||'').trim().toUpperCase()];
   if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440}lastStart=start;
-  var v=asDetailVehicle(s).match(/^(\d+)-\d+$/),line=v?v[1]:String(s.line||'').trim();
-  if(!/^\d+$/.test(line))return;
-  if(depot)asSetDetailDirection(el,'Sortie dépôt '+depot);
-  if(start===null||depot||!api||!api.trancheDirection||!resolve)return;
-  var from=resolve(asTLPlaceLabel(s.from,s),line);
-  if(!from)return;
-  api.trancheDirection(r.date,line,from,start,null,null).then(function(direction){
-   if(!el.isConnected||!direction||direction.atEnd)return;
-   asSetDetailDirection(el,'Direction '+direction.name);
+  var v=asDetailVehicle(s).toUpperCase().match(/^([MN]?\d+)(?:\s*[-–]\s*\d+)?$/);
+  var line=String(s.line||'').trim().toUpperCase();
+  if(!/^[MN]?\d+$/.test(line)||v&&/[-–]/.test(v[0]))line=v?v[1]:'';
+  if(!line)return;
+  line=line.replace(/^0+(?=\d)/,'');
+  if(depot){asSetDetailDirection(el,'Sortie dépôt '+depot);return}
+  if(!options)return;
+  var label=asTLPlaceLabel(s.from,{line:line}),match=options(label,line);
+  if(!match)return;
+  function show(name){if(el.isConnected&&name)asSetDetailDirection(el,'Direction '+name)}
+  if(match.unique){show(match.unique);return}
+  if(start===null||!api||!api.trancheDirection)return;
+  api.trancheDirection(r.date,line,match.stop,start,null,null).then(function(direction){
+   if(direction&&!direction.atEnd&&match.choices.has(direction.name))show(direction.name);
   }).catch(function(){});
  });
 }
@@ -3214,7 +3219,7 @@ function parseICS(text,driver){
  });
  function parseTranche(line){
   line=line.replace(/\\:/g,':').trim();if(!line)return null;
-  var m=/^(?:(\d+(?:-\d+)?)\s*\/\s*)?([A-ZÀ-Ÿ0-9_-]+)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i.exec(line);
+  var m=/^(?:([MN]?\d+(?:[-–]\d+)?)\s*\/\s*)?([A-ZÀ-Ÿ0-9_.-]+)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_.-]+)$/i.exec(line);
   if(!m)return null;
   return {vehicle:m[1]||'',line:'',from:m[2],start:m[3],end:m[4],to:m[5]};
  }
@@ -3232,7 +3237,7 @@ function parseICS(text,driver){
   var fields=summary.split(/\s+\/\s+/).map(function(x){return x.trim()});
   if(fields.length>=2&&/^(?:JT\s*)?\d+[A-Z0-9_-]*$/i.test(fields[0]))o.job=fields.shift().replace(/^JT\s*/i,'');
   var main=fields.shift()||summary;
-  var m=/^(.+?)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_-]+)$/i.exec(main);
+  var m=/^(.+?)\s+(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+([A-ZÀ-Ÿ0-9_.-]+)$/i.exec(main);
   if(m){o.service=m[1];o.start=m[2];o.end=m[3];o.destination=m[4]}
   else if(!o.job)o.notes=main;
   var duration=fields.join(' / ').match(/(\d+h\d{1,2})\s*\+\s*(\d+h\d{1,2})/i);
