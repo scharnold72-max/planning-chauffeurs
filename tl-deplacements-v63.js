@@ -263,7 +263,7 @@ q('[data-trip]').onclick=()=>{
  const p={from:state.from,to:state.to,time:utc(q('#asdp-date').value,q('#asdp-time').value),moment:q('#asdp-moment').value};
  q('[data-result]').replaceChildren();status('Recherche des itinéraires…');
  const r=await request('ojpTrip',p);if(!alive()||state.from!==p.from||state.to!==p.to)return;
- status('Horaires fournis par OJP · heure suisse');q('[data-result]').innerHTML=renderTrips(r);
+ q('[data-status]').replaceChildren();q('[data-result]').innerHTML=renderTrips(r);
 });};
 q('[data-close]').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{requestId++;closeSuggestions('from');closeSuggestions('to');resultCache.clear();locked(false);state={from:null,to:null};if(focus?.isConnected)focus.focus()});
