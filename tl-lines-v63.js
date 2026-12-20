@@ -371,6 +371,7 @@ function watchDepartures(panel,c){
  depClock=setInterval(()=>{if(alive()){const nodes=[...panel.querySelectorAll('[data-countdown]')];if(nodes.some(el=>Number(el.dataset.countdown)<Date.now()-10000)){render();return;}for(const el of nodes){const t=Number(el.dataset.countdown);el.textContent=countdown(t);el.classList.toggle('net-soon',t-Date.now()<=180000);}}},1000);
 }
 
+function osm(s){return 'https://www.openstreetmap.org/?mlat='+s[1]+'&mlon='+s[2]+'#map=17/'+s[1]+'/'+s[2]}
 function world(s,z){const n=256*Math.pow(2,z),lat=s[1]*Math.PI/180;return [(s[2]+180)/360*n,(1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n]}
 function showMap(container){
  container.innerHTML='<div class="net-map"><canvas aria-label="Plan schématique des arrêts"></canvas><span class="net-map-caption">Tracé schématique</span><div class="net-map-attribution" '+(online?'':'hidden')+'><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a><a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer" aria-label="Signaler un problème de carte">Signaler</a></div></div><div class="net-map-tools"><button data-z="-1" aria-label="Zoom arrière">−</button><button data-z="1" aria-label="Zoom avant">+</button><button data-z="0">Tout voir</button><label><input type="checkbox" '+(online?'checked':'')+'> Fond de carte en ligne</label></div><div class="net-selected"></div>';
