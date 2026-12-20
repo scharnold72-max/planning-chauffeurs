@@ -23,7 +23,37 @@ public class MainActivity extends Activity {
  private WebView web;
  private boolean pdfLoading=false;
  private File pendingPdf;
- private static final int SAVE_PDF=131;
+ private static final int SAVE_PDF=131, PICK_DOCUMENT=133;
+ private ValueCallback<Uri[]> documentCallback;
+ private boolean multipleDocuments;
+ private boolean canPickDocument(){
+  if(!ready||isFinishing()||isDestroyed()||web==null||web.getUrl()==null)return false;
+  Uri u=Uri.parse(web.getUrl());
+  return trusted(u)&&(u.getPort()==-1||u.getPort()==443);
+ }
+ private void finishDocument(Uri[] files){
+  ValueCallback<Uri[]> callback=documentCallback;
+  documentCallback=null;
+  multipleDocuments=false;
+  if(callback!=null)callback.onReceiveValue(files);
+ }
+ private void returnDocuments(Intent data){
+  java.util.ArrayList<Uri> files=new java.util.ArrayList<>();
+  try{
+   if(data!=null&&canPickDocument()){
+    ClipData clip=data.getClipData();
+    int count=clip==null?1:clip.getItemCount();
+    for(int i=0;i<count;i++){
+     Uri u=clip==null?data.getData():clip.getItemAt(i).getUri();
+     if(u==null||!"content".equals(u.getScheme())||u.getAuthority()==null||
+        u.getAuthority().startsWith(getPackageName())||files.contains(u))continue;
+     files.add(u);
+     if(!multipleDocuments)break;
+    }
+   }
+  }catch(RuntimeException e){files.clear();}
+  finishDocument(files.isEmpty()?null:files.toArray(new Uri[0]));
+ }
  private static final int LOCATION_REQUEST=132;
  private GeolocationPermissions.Callback locationCallback;
  private String locationOrigin;
@@ -46,11 +76,27 @@ public class MainActivity extends Activity {
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
- web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.4");
+ web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.5");
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.getSettings().setGeolocationEnabled(true);
  web.setWebChromeClient(new WebChromeClient(){
+  @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+   if(view!=web||!canPickDocument()||documentCallback!=null){callback.onReceiveValue(null);return true;}
+   documentCallback=callback;
+   multipleDocuments=params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE;
+   String accepts=java.util.Arrays.toString(params.getAcceptTypes()).toLowerCase(java.util.Locale.ROOT);
+   String type=accepts.contains("pdf")?"application/pdf":accepts.contains("image/")?"image/*":"*/*";
+   Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+     .setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multipleDocuments);
+   try{startActivityForResult(open,PICK_DOCUMENT);}
+   catch(RuntimeException e){
+    finishDocument(null);
+    Toast.makeText(MainActivity.this,"Impossible d’ouvrir le sélecteur de fichiers.",Toast.LENGTH_LONG).show();
+   }
+   return true;
+  }
   @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){
    if(!trustedLocation(origin)||isFinishing()||isDestroyed()){callback.invoke(origin,false,false);return;}
    if(hasLocationPermission()){callback.invoke(origin,true,false);return;}
@@ -63,11 +109,11 @@ public class MainActivity extends Activity {
  GeolocationPermissions.getInstance().clear("https://scharnold72-max.github.io");
  web.setWebViewClient(new WebViewClient(){
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;Uri u=r.getUrl();String path=u.getPath();if(trusted(u)&&path!=null&&path.startsWith("/planning-chauffeurs/__android__/")){if(v.getUrl()!=null&&trusted(Uri.parse(v.getUrl()))&&active){if(path.equals("/planning-chauffeurs/__android__/settings"))settings();else if(path.equals("/planning-chauffeurs/__android__/permissions"))showPermissions();else if(path.equals("/planning-chauffeurs/__android__/pdf"))receivePdf(u.getQueryParameter("id"));}return true;}if(trusted(u))return false;try{if("https".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}return true;}
- @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;finishLocation(false);}
+ @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;finishDocument(null);finishLocation(false);}
  @Override public void onPageCommitVisible(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  });
- web.loadUrl(SITE+"?android=24"); ReminderReceiver.channels(this);
+ web.loadUrl(SITE+"?android=25"); ReminderReceiver.channels(this);
  }
  @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();if(requestCode==LOCATION_REQUEST){locationRequestInFlight=false;finishLocation(hasLocationPermission());refreshPermissions();}}
  private boolean hasLocationPermission(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
@@ -94,7 +140,7 @@ public class MainActivity extends Activity {
  private boolean trusted(Uri u){return "https".equals(u.getScheme())&&"scharnold72-max.github.io".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/planning-chauffeurs/");}
  @Override protected void onResume(){super.onResume();paintStatus();refreshPermissions();active=true;handler.removeCallbacks(tick);handler.post(tick);}
  @Override protected void onPause(){active=false;handler.removeCallbacks(tick);super.onPause();}
- @Override protected void onDestroy(){finishLocation(false);handler.removeCallbacks(tick);super.onDestroy();}
+ @Override protected void onDestroy(){finishDocument(null);finishLocation(false);handler.removeCallbacks(tick);super.onDestroy();}
  private void pdfError(String message){pdfLoading=false;Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
  private void receivePdf(String token){
   if(pdfLoading||token==null||!token.matches("[a-f0-9]{32}"))return;
@@ -147,7 +193,9 @@ public class MainActivity extends Activity {
   try{startActivityForResult(i,SAVE_PDF);}catch(Exception e){pendingPdf=null;Toast.makeText(this,"Enregistrement indisponible.",Toast.LENGTH_LONG).show();}
  }
  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(pendingPdf!=null)b.putString("pendingPdf",pendingPdf.getAbsolutePath());}
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=SAVE_PDF)return;File f=pendingPdf;pendingPdf=null;
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+  if(request==PICK_DOCUMENT){returnDocuments(result==RESULT_OK?data:null);return;}
+  if(request!=SAVE_PDF)return;File f=pendingPdf;pendingPdf=null;
   if(result!=RESULT_OK||data==null||data.getData()==null||f==null)return;
   Uri dest=data.getData();new Thread(()->{try{
    if(!f.getCanonicalPath().startsWith(PrivatePdfProvider.root(this).getCanonicalPath()+File.separator))throw new IOException();

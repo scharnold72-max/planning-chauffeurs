@@ -15,7 +15,7 @@
 <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
 <application android:label="AS Calendrier" android:icon="@drawable/ic_as_calendrier" android:roundIcon="@drawable/ic_as_calendrier" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
 <provider android:name=".PrivatePdfProvider" android:authorities="${applicationId}.agentpdf" android:exported="false" android:grantUriPermissions="true"/>
-<activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+<activity android:name=".MainActivity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 <service android:name=".FloatingTimerService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Optional user-visible countdown over other applications"/></service>
 <activity android:name=".WakeAlarmActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="${applicationId}.wake" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTop" android:theme="@android:style/Theme.Material.NoActionBar"/>
 <service android:name=".WakeAlarmService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
