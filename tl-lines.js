@@ -106,8 +106,9 @@ function selectPair(l,from,to){if(!originOptions(l).includes(from))from=l.patter
 function showLines(){
  mapHandle++;line=null;
  let body=frame('Lignes et itinéraires',DATA.lines.length+' lignes · Réseau lausannois',false);
- body.innerHTML='<input class="net-search" type="search" placeholder="Rechercher une ligne ou un arrêt" aria-label="Rechercher une ligne ou un arrêt" value="'+esc(query)+'"><div class="net-results"></div>';
+ body.innerHTML='<button type="button" class="net-trip-planner" style="display:block;width:100%;padding:12px;border-radius:12px;border:1px solid var(--unified-line,#cbd8e0);background:var(--unified-day,#edf2f6);color:inherit;font:inherit;font-weight:700;margin-bottom:10px">⌖ Planifier un déplacement</button><input class="net-search" type="search" placeholder="Rechercher une ligne ou un arrêt" aria-label="Rechercher une ligne ou un arrêt" value="'+esc(query)+'"><div class="net-results"></div>';
  let field=body.querySelector('input'),results=body.querySelector('.net-results');
+ body.querySelector('.net-trip-planner').onclick=()=>{if(typeof window.asOpenDeplacements==='function'){root.close();window.asOpenDeplacements()}else alert('Actualisez AS Calendrier pour utiliser Déplacements.')};
  function paint(){
   const q=norm(query.trim());let count=0;
   results.innerHTML=['Bus','Tramway','Métro','Bus de nuit'].map(t=>{
