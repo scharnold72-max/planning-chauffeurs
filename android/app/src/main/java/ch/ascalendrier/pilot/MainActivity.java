@@ -24,6 +24,10 @@ public class MainActivity extends Activity {
  private boolean pdfLoading=false;
  private File pendingPdf;
  private static final int SAVE_PDF=131;
+ private static final int LOCATION_REQUEST=132;
+ private GeolocationPermissions.Callback locationCallback;
+ private String locationOrigin;
+ private boolean locationRequestInFlight=false;
  private TextView status;
  private AlertDialog permissionsDialog;
  private LinearLayout permissionsBox;
@@ -42,23 +46,55 @@ public class MainActivity extends Activity {
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
- web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.3");
+ web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.4");
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+ web.getSettings().setGeolocationEnabled(true);
+ web.setWebChromeClient(new WebChromeClient(){
+  @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){
+   if(!trustedLocation(origin)||isFinishing()||isDestroyed()){callback.invoke(origin,false,false);return;}
+   if(hasLocationPermission()){callback.invoke(origin,true,false);return;}
+   finishLocation(false);
+   locationOrigin=origin;locationCallback=callback;
+   requestLocationPermission();
+  }
+  @Override public void onGeolocationPermissionsHidePrompt(){finishLocation(false);}
+ });
+ GeolocationPermissions.getInstance().clear("https://scharnold72-max.github.io");
  web.setWebViewClient(new WebViewClient(){
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;Uri u=r.getUrl();String path=u.getPath();if(trusted(u)&&path!=null&&path.startsWith("/planning-chauffeurs/__android__/")){if(v.getUrl()!=null&&trusted(Uri.parse(v.getUrl()))&&active){if(path.equals("/planning-chauffeurs/__android__/settings"))settings();else if(path.equals("/planning-chauffeurs/__android__/permissions"))showPermissions();else if(path.equals("/planning-chauffeurs/__android__/pdf"))receivePdf(u.getQueryParameter("id"));}return true;}if(trusted(u))return false;try{if("https".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}return true;}
- @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;}
+ @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ready=false;finishLocation(false);}
  @Override public void onPageCommitVisible(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  });
- web.loadUrl(SITE+"?android=22"); ReminderReceiver.channels(this);
+ web.loadUrl(SITE+"?android=24"); ReminderReceiver.channels(this);
  }
- @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();}
+ @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();if(requestCode==LOCATION_REQUEST){locationRequestInFlight=false;finishLocation(hasLocationPermission());refreshPermissions();}}
+ private boolean hasLocationPermission(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
+ private boolean trustedLocation(String origin){
+  if(origin==null||web==null||web.getUrl()==null||!trusted(Uri.parse(web.getUrl())))return false;
+  return "https://scharnold72-max.github.io".equals(origin)||"https://scharnold72-max.github.io:443".equals(origin);
+ }
+ private void requestLocationPermission(){
+  if(locationRequestInFlight)return;
+  locationRequestInFlight=true;
+  try{requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_REQUEST);}
+  catch(Exception e){locationRequestInFlight=false;finishLocation(false);}
+ }
+ private void finishLocation(boolean allow){
+  GeolocationPermissions.Callback callback=locationCallback;
+  String origin=locationOrigin;
+  locationCallback=null;locationOrigin=null;
+  if(callback!=null)callback.invoke(origin,allow&&trustedLocation(origin),false);
+ }
+ private void locationSettings(){
+  openSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true);
+ }
  private void installHourInput(){if(ready&&web!=null&&web.getUrl()!=null&&trusted(Uri.parse(web.getUrl())))web.evaluateJavascript("(()=>{if(window.__asHourInputV15)return;window.__asHourInputV15=true;\nconst selector='input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"start\"],input[type=\"text\"][inputmode=\"numeric\"][placeholder=\"00:00\"][data-k=\"end\"]';\nfunction format(v,finish){const s=String(v).trim();if(!/^[0-9:.hH,]*$/.test(s))return v;\nlet m=/^([0-9]{1,2})[:.hH,]([0-9]{0,2})$/.exec(s);\nif(m)return (finish&&m[2].length===2?m[1].padStart(2,'0'):m[1])+':'+m[2];\nif(/^[0-9]{3,4}$/.test(s)){if(finish&&s.length===3)return '0'+s[0]+':'+s.slice(1);return s.slice(0,2)+':'+s.slice(2);}\nreturn s;}\nfunction apply(e,finish){const el=e.target;if(!el.matches||!el.matches(selector)||e.isComposing)return;const old=el.value;\nconst next=format(old,finish);if(next===old)return;const pos=el.selectionStart;el.value=next;if(!finish&&pos!==null){const digits=(old.slice(0,pos).match(/[0-9]/g)||[]).length;let p=0,n=0;while(p<next.length&&n<digits){if(/[0-9]/.test(next[p]))n++;p++;}if(pos===old.length)p=next.length;try{el.setSelectionRange(p,p);}catch(_){}}\n}\ndocument.addEventListener('input',e=>apply(e,false),true);document.addEventListener('focusout',e=>apply(e,true),true);\n})()",null);}
  private boolean trusted(Uri u){return "https".equals(u.getScheme())&&"scharnold72-max.github.io".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/planning-chauffeurs/");}
  @Override protected void onResume(){super.onResume();paintStatus();refreshPermissions();active=true;handler.removeCallbacks(tick);handler.post(tick);}
  @Override protected void onPause(){active=false;handler.removeCallbacks(tick);super.onPause();}
- @Override protected void onDestroy(){handler.removeCallbacks(tick);super.onDestroy();}
+ @Override protected void onDestroy(){finishLocation(false);handler.removeCallbacks(tick);super.onDestroy();}
  private void pdfError(String message){pdfLoading=false;Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
  private void receivePdf(String token){
   if(pdfLoading||token==null||!token.matches("[a-f0-9]{32}"))return;
@@ -190,10 +226,11 @@ public class MainActivity extends Activity {
  if(permissionsBox==null||permissionsDialog==null||!permissionsDialog.isShowing())return;permissionsBox.removeAllViews();
  pair(permissionsBox,permissionCard("Notifications",getSystemService(NotificationManager.class).areNotificationsEnabled(),()->notificationSettings()),permissionCard("Alarmes exactes",Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms(),()->{if(Build.VERSION.SDK_INT>=31)openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true);}));
  pair(permissionsBox,permissionCard("Affichage flottant",Settings.canDrawOverlays(this),()->openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true)),permissionCard("Réveil plein écran",WakeAlarmService.fullScreenAllowed(this),()->{if(Build.VERSION.SDK_INT>=34)openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,true);else notificationSettings();}));
+ full(permissionsBox,permissionCard("Localisation · déplacements",hasLocationPermission(),()->locationSettings()));
  status=text("",12,0xffa05b16,false);full(permissionsBox,status);paintStatus();
  }
  private void showPermissions(){palette(()->permissionsPage());}
- private void permissionsPage(){permissionsBox=column();permissionsDialog=sheet("Autorisations Android","Autorisations nécessaires aux rappels et au minuteur.",permissionsBox,true,null);refreshPermissions();}
+ private void permissionsPage(){permissionsBox=column();permissionsDialog=sheet("Autorisations Android","Autorisations nécessaires aux rappels, au minuteur et aux déplacements.",permissionsBox,true,null);refreshPermissions();}
  private void testTimer(boolean overlay){if(overlay&&!Settings.canDrawOverlays(this)){Toast.makeText(this,"Autorisez l’affichage flottant.",Toast.LENGTH_LONG).show();return;}try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));if(!overlay)Toast.makeText(this,"Verrouillez puis rallumez l’écran.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,"Test indisponible",Toast.LENGTH_LONG).show();}}
  private void showNextReminders(){
   LinearLayout body=column();long now=System.currentTimeMillis();java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("EEE dd.MM · HH:mm",java.util.Locale.FRANCE);
