@@ -159,7 +159,8 @@ style.textContent=`
 #asNetwork .net-dep-entry strong{font-size:15px;font-variant-numeric:tabular-nums}
 #asNetwork .net-dep-entry b{font-size:15px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #asNetwork .net-dep-entry b.net-soon{color:#278052}
-#asNetwork .net-delay{font-size:11px;color:#a85a27}
+#asNetwork .net-delay{font-size:11px;color:#d05050}
+#asNetwork .net-dep-pending{font-size:11px;color:#d05050;text-align:right;max-width:105px;flex-shrink:0}
 #asNetwork .net-dep-updated,#asNetwork .net-dep-status{font-size:11px;color:var(--unified-muted,#53677b);margin:6px 0 0}
 #asNetwork .net-dep-list{margin-top:3px}
 #asNetwork .net-stop-name small{display:block;font-size:11px;font-weight:500;color:var(--unified-muted,#53677b);margin-top:2px}
@@ -302,17 +303,19 @@ function parseDeparturePage(payload,c,now){
  if(xmlValue(delivery,'Status')==='false'||xmlValue(delivery,'DeliveryStatus')==='false'){
   throw Error('Le service horaires n’a pas répondu correctement.');
  }
- const entries=xmlNodes(delivery,'StopEventResult'),departures=[];
+ const entries=xmlNodes(delivery,'StopEventResult'),departures=[],settled=[];
  let lastTime=0;
  for(const entry of entries){
   const event=xmlChild(entry,'StopEvent'),call=xmlChild(xmlChild(event,'ThisCall'),'CallAtStop'),service=xmlChild(event,'Service');
   if(!call||!service)continue;
   const times=xmlChild(call,'ServiceDeparture');
   const planned=Date.parse(xmlValue(times,'TimetabledTime')),estimated=Date.parse(xmlValue(times,'EstimatedTime'));
+  const actual=Date.parse(xmlValue(times,'ActualTime'));
   const live=Number.isFinite(estimated),time=live?estimated:planned;
-  if(Number.isFinite(time))lastTime=Math.max(lastTime,time);
-  if(!Number.isFinite(time)||time<now-5000)continue;
-  if(['Cancelled','Cancellation'].some(k=>xmlValue(service,k)==='true')||['NotServicedStop','NoBoardingAtStop'].some(k=>xmlValue(call,k)==='true'))continue;
+  // Paginate by the scheduled service, not an unusually late forecast.
+  if(Number.isFinite(planned))lastTime=Math.max(lastTime,planned);
+  else if(Number.isFinite(time))lastTime=Math.max(lastTime,time);
+  if(!Number.isFinite(time))continue;
   const ids=['PublishedLineName','PublishedServiceName','PublicCode'].map(k=>codeNorm(xmlText(service,k)));
   if(!ids.includes(codeNorm(c.line)))continue;
   if(!stationMatches(xmlValue(call,'StopPointRef'),xmlText(call,'StopPointName'),c.stop))continue;
@@ -322,24 +325,68 @@ function parseDeparturePage(payload,c,now){
   const reachesDest=stationMatches(destRef,destName,c.lastStop)||onward.some(n=>stationMatches(xmlValue(n,'StopPointRef'),xmlText(n,'StopPointName'),c.lastStop));
   if(!reachesDest)continue;
   const quai=xmlText(call,'EstimatedQuay')||xmlText(call,'PlannedQuay');
-  const trip=xmlValue(service,'JourneyRef');
-  departures.push({time,planned,live,quai,destination:destName||c.dest,key:(trip||time+'|'+quai)+'|'+time});
+  const trip=xmlValue(service,'JourneyRef'),day=xmlValue(service,'OperatingDayRef');
+  const key=[day,trip||c.line,Number.isFinite(planned)?planned:time].join('|');
+  const yes=(node,k)=>['true','1'].includes(xmlValue(node,k).toLowerCase());
+  // Only a recorded departure (not an arrival or vehicle at the stop) is confirmation.
+  if((Number.isFinite(actual)&&actual<=now+5000)||['Cancelled','Cancellation'].some(k=>yes(service,k)||yes(event,k))||['NotServicedStop','NoBoardingAtStop'].some(k=>yes(call,k))){
+   settled.push(key);continue;
+  }
+  departures.push({time,planned,live,quai,destination:destName||c.dest,key,fresh:true});
  }
- return {departures,lastTime,count:entries.length};
+ return {departures,settled,lastTime,count:entries.length};
+}
+// Missing realtime is not proof of punctuality or of passage.
+const DEP_LOOKBACK=12*60000,DEP_LIVE_GRACE=20*60000;
+function departurePending(d,now){return d.time<now-10000;}
+function departureRelevant(d,now){return !departurePending(d,now)||now-d.time<=(d.live?DEP_LIVE_GRACE:DEP_LOOKBACK);}
+function departureSelection(items,now){
+ const relevant=items.filter(d=>departureRelevant(d,now));
+ const pending=relevant.filter(d=>departurePending(d,now)).sort((a,b)=>Number(b.live)-Number(a.live)||b.time-a.time).slice(0,1);
+ const next=relevant.filter(d=>!departurePending(d,now)).sort((a,b)=>a.time-b.time).slice(0,3);
+ return [...pending,...next];
+}
+function mergeDepartureItems(previous,all,settled,now){
+ const merged=new Map();
+ for(const d of all.values()){
+  if(settled.has(d.key))continue;
+  const old=previous.find(p=>p.key===d.key);
+  // A timetable-only update must not silently erase a known delayed forecast.
+  const keepEstimate=old?.live&&!d.live&&old.time>old.planned&&departureRelevant(old,now);
+  const value=keepEstimate?{...d,time:old.time,live:true,fresh:false}:d;
+  if(departureRelevant(value,now))merged.set(d.key,value);
+ }
+ for(const d of previous){
+  if(merged.has(d.key)||all.has(d.key)||settled.has(d.key)||!departureRelevant(d,now))continue;
+  // If the source omits a recently announced service, keep it as unconfirmed.
+  if(d.live||d.time<=now+60000)merged.set(d.key,{...d,fresh:false});
+ }
+ return [...merged.values()];
+}
+function departureStatus(d,now){
+ if(departurePending(d,now))return d.live?(d.fresh?'Heure estimée dépassée':'Dernière estimation dépassée'):'Horaire prévu dépassé';
+ if(d.live)return d.fresh?'Temps réel':'Dernière estimation';
+ return 'Horaire prévu · Temps réel indisponible';
 }
 function countdown(t){const min=Math.max(0,Math.ceil((t-Date.now())/60000));return min?'Dans '+min+' min':'Maintenant';}
 function watchDepartures(panel,c){
  const generation=depGeneration;
- let items=[],message='Chargement des prochains départs…',busy=false,lastUpdate=0,partial=false;
+ let items=[],message='Chargement des prochains départs…',busy=false,lastUpdate=0,partial=false,displayKey='';
+ const settled=new Set();
  const ctx=window.asDeplacementsAPI?.session?.();
  const alive=()=>generation===depGeneration&&root.open&&panel.isConnected&&!panel.hidden;
  function render(){
   if(!alive())return;
-  const now=Date.now(),active=items.filter(d=>d.time>=now-10000).slice(0,3);
+  const now=Date.now();items=items.filter(d=>departureRelevant(d,now));
+  const active=departureSelection(items,now);
+  displayKey=active.map(d=>d.key+'|'+departurePending(d,now)).join(';');
   panel.innerHTML='<div class="net-dep-head"><div><strong>Prochains départs</strong><small>Direction '+esc(c.dest)+'</small></div><button class="net-dep-refresh" type="button" aria-label="Actualiser les prochains départs" title="Actualiser" '+(busy?'disabled':'')+'>↻</button></div>'+
    (active.length?'<div class="net-dep-list">'+active.map(d=>{
     const delay=d.live&&Number.isFinite(d.planned)?Math.round((d.time-d.planned)/60000):0;
-    return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+(delay>0?' <span class="net-delay">+'+delay+' min</span>':'')+'</strong><small>'+esc(d.live?'Temps réel':'Horaire prévu')+(d.quai?' · Quai '+esc(d.quai):'')+'</small>'+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+'</div><b data-countdown="'+d.time+'" class="'+(d.time-now<=180000?'net-soon':'')+'">'+countdown(d.time)+'</b></div>';
+    const pending=departurePending(d,now);
+    const badge=delay>0?' <span class="net-delay">+'+delay+' min</span>':'';
+    const right=pending?'<b class="net-dep-pending">Passage non confirmé</b>':'<b data-countdown="'+d.time+'" class="'+(d.live&&d.fresh&&d.time-now<=180000?'net-soon':'')+'">'+countdown(d.time)+'</b>';
+    return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong><small>'+esc(departureStatus(d,now))+(d.quai?' · Quai '+esc(d.quai):'')+'</small>'+(delay>0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+'</div>'+right+'</div>';
    }).join('')+'</div>':'')+
    (message?'<p class="net-dep-status" role="status">'+esc(message)+'</p>':'')+
    (lastUpdate?'<div class="net-dep-updated">Actualisé à '+esc(swTime.format(lastUpdate))+'</div>':'');
@@ -351,24 +398,34 @@ function watchDepartures(panel,c){
   try{
    if(!ctx||!ctx.isCurrent())throw Error('Connectez-vous à AS Calendrier.');
    const ref=STOP_REFS[c.stop[4]]||c.stop[4];
-   let cursor=Date.now(),all=new Map(),page;
-   // A second/third page helps at busy interchanges without polling every stop.
+   const started=Date.now();
+   let cursor=started-DEP_LOOKBACK,all=new Map(),page;
+   // Look back as well as forward so delayed departures do not disappear at their planned time.
    for(let i=0;i<3;i++){
     const payload=await ctx.request('ojpDepartures',{ref,name:c.stop[0],time:new Date(cursor).toISOString()});
     if(!alive()||!ctx.isCurrent())return;
     page=parseDeparturePage(payload,c,Date.now());
-    for(const d of page.departures)all.set(d.key,d);
-    if(all.size>=3||page.count===0||page.lastTime<=cursor||page.lastTime> Date.now()+12*3600000)break;
+    for(const key of page.settled){settled.add(key);all.delete(key);}
+    for(const d of page.departures)if(!settled.has(d.key))all.set(d.key,d);
+    const future=[...all.values()].filter(d=>!departurePending(d,Date.now())).length;
+    if(future>=3||page.lastTime>started+12*3600000)break;
+    if(cursor<started){cursor=Math.max(started,page.lastTime+1000);continue;}
+    if(page.count===0||page.lastTime<=cursor)break;
     cursor=page.lastTime+1000;
    }
-   items=[...all.values()].sort((a,b)=>a.time-b.time).slice(0,3);lastUpdate=Date.now();
-   message=items.length===0?'Aucun prochain départ trouvé dans les résultats.':items.length<3?'Seulement '+items.length+' départ'+(items.length>1?'s':'')+' trouvé'+(items.length>1?'s':'')+'.':'';
-  }catch(e){partial=true;items=[];message=String(e?.message||'Horaires indisponibles.');if(/Opération non autorisée/i.test(message))message='Mise à jour du Worker requise pour consulter les départs.';}
-  finally{busy=false;if(alive()){render();if(!partial)depRefresh=setTimeout(refresh,60000);}}
+   items=mergeDepartureItems(items,all,settled,Date.now());lastUpdate=Date.now();
+   const upcoming=departureSelection(items,lastUpdate).filter(d=>!departurePending(d,lastUpdate)).length;
+   message=upcoming===0?'Aucun prochain départ trouvé dans les résultats.':upcoming<3?'Seulement '+upcoming+' départ'+(upcoming>1?'s':'')+' à venir trouvé'+(upcoming>1?'s':'')+'.':'';
+  }catch(e){partial=true;items=items.filter(d=>!settled.has(d.key)).map(d=>({...d,fresh:false}));message=String(e?.message||'Horaires indisponibles.');if(/Opération non autorisée/i.test(message))message='Mise à jour du Worker requise pour consulter les départs.';else if(items.length)message='Actualisation indisponible · dernières informations connues.';}
+  finally{busy=false;if(alive()){render();depRefresh=setTimeout(refresh,60000);}}
  }
  // Dialog opens immediately after rendering in the entry flow.
  requestAnimationFrame(()=>{if(!alive())return;refresh();});
- depClock=setInterval(()=>{if(alive()){const nodes=[...panel.querySelectorAll('[data-countdown]')];if(nodes.some(el=>Number(el.dataset.countdown)<Date.now()-10000)){render();return;}for(const el of nodes){const t=Number(el.dataset.countdown);el.textContent=countdown(t);el.classList.toggle('net-soon',t-Date.now()<=180000);}}},1000);
+ depClock=setInterval(()=>{if(alive()){
+  const now=Date.now(),key=departureSelection(items,now).map(d=>d.key+'|'+departurePending(d,now)).join(';');
+  if(key!==displayKey){render();return;}
+  for(const el of panel.querySelectorAll('[data-countdown]'))el.textContent=countdown(Number(el.dataset.countdown));
+ }},1000);
 }
 
 function osm(s){return 'https://www.openstreetmap.org/?mlat='+s[1]+'&mlon='+s[2]+'#map=17/'+s[1]+'/'+s[2]}
