@@ -65,6 +65,7 @@ public class ReminderReceiver extends BroadcastReceiver {
  }
  static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
  static String timerDetails(JSONObject x){
+  if(FloatingTimerService.serviceBand(x))return FloatingTimerService.bandDetails(x);
   String time=new java.text.SimpleDateFormat("HH:mm",java.util.Locale.FRANCE).format(new java.util.Date(x.optLong("eventAt",x.optLong("end"))));
   String place=x.optString("place","").trim();
   if(!"personal".equals(x.optString("kind")))place=VoiceAnnouncement.fullPlace(place);
@@ -72,7 +73,9 @@ public class ReminderReceiver extends BroadcastReceiver {
  }
  static void show(Context c,JSONObject x){if(!prefs(c).getBoolean("enabled",false))return;channels(c);boolean timer=x.optBoolean("timer");long left=x.optLong("end")-System.currentTimeMillis();if(timer&&left<=0)return;
  Notification.Builder b=new Notification.Builder(c,timer?"timer_silent_v16":"Réveil".equals(x.optString("title"))?"alarm":"short_alert_v16").setSmallIcon(R.drawable.ic_as_notification).setContentTitle(x.optString("title")).setContentIntent(open(c)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(!timer).setOnlyAlertOnce(true);
+ if(timer&&FloatingTimerService.serviceBand(x))b.setContentTitle(FloatingTimerService.bandTitle(x));
  if(timer)b.setVisibility("personal".equals(x.optString("kind"))?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_PUBLIC).setContentText(timerDetails(x)).setWhen(x.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(left).setOngoing(true);else b.setCategory(Notification.CATEGORY_ALARM).setContentText("Rappel AS Calendrier");
+ if(timer)FloatingTimerService.addRouteMetadata(b,x);
  try{c.getSystemService(NotificationManager.class).notify(id(x),b.build());}catch(SecurityException ignored){}
  if(timer&&floatingEnabled(c,x)){try{c.startForegroundService(new Intent(c,FloatingTimerService.class));}catch(Exception ignored){}}
  }

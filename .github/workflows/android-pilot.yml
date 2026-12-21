@@ -31,7 +31,7 @@ jobs:
       - name: Preserve unsigned build for private offline signing
         uses: actions/upload-artifact@v4
         with:
-          name: AS-Calendrier-V2.5-unsigned-NOT-INSTALLABLE
+          name: AS-Calendrier-V2.6-unsigned-NOT-INSTALLABLE
           path: ${{ runner.temp }}/as-calendrier-offline/
           if-no-files-found: error
           retention-days: 1

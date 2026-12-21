@@ -1,25 +1,14 @@
 package ch.ascalendrier.pilot;
 import android.app.*;
 import android.content.*;
-import android.graphics.Color;
-import android.graphics.PixelFormat;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.*;
-import android.provider.Settings;
-import android.view.*;
 import android.widget.*;
 import org.json.*;
 import java.util.Locale;
 
 public class FloatingTimerService extends Service {
  private static final int ID=908235;
- static volatile boolean settingsVisible=false;
  private Handler handler=new Handler(Looper.getMainLooper());
- private WindowManager wm;
- private LinearLayout bubble;
- private TextView value,heading,details;
- private WindowManager.LayoutParams params;
  private long testUntil=0, notifiedEnd=0;
  private String notifiedTitle="",notifiedDetails="";
  private boolean notifiedPromoted=false;
@@ -40,47 +29,77 @@ public class FloatingTimerService extends Service {
   startForeground(ID,countdown(item));
   if(serviceBand(item)&&!item.optBoolean("test"))n.cancel(ReminderReceiver.id(item)); // avoid a second, differently styled timer after the foreground strip is active
   notifiedEnd=item==null?0:item.optLong("end");notifiedTitle=item==null?"":bandTitle(item);notifiedDetails=item==null?"":bandDetails(item);notifiedPromoted=shouldPromote(item);
-  wm=getSystemService(WindowManager.class);handler.removeCallbacks(tick);refresh();return START_NOT_STICKY;
+  handler.removeCallbacks(tick);refresh();return START_NOT_STICKY;
  }
  private boolean shouldPromote(JSONObject item){
   if(Build.VERSION.SDK_INT<36||item==null||serviceBand(item))return false;
   long left=item.optLong("end")-System.currentTimeMillis();
   return left>0&&(testUntil>System.currentTimeMillis()||"pause".equals(item.optString("kind"))||"personal".equals(item.optString("kind"))||("work".equals(item.optString("kind"))&&left<=20*60000L));
  }
- private boolean serviceBand(JSONObject item){
+ static boolean serviceBand(JSONObject item){
   if(item==null)return false;
   String kind=item.optString("kind");return "work".equals(kind)||"pause".equals(kind);
  }
  static String formatVehicle(String raw){
   String s=raw==null?"":raw.trim();
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(\\d+)\\s*[-:\\s]\\s*(\\d{1,2})$").matcher(s);
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(\\d+)\\s*[-–—:\\s]\\s*(\\d{1,2})$").matcher(s);
   if(m.matches())return m.group(1)+"-"+(m.group(2).length()==1?"0":"")+m.group(2);
   if(s.matches("\\d{3,5}"))return s.substring(0,s.length()-2)+"-"+s.substring(s.length()-2);
-  return s;
+  return s.matches("[\\p{Pd}—–-]+")?"":s;
  }
- static String shortPlace(String raw){
-  String s=raw==null?"":raw.trim();
-  String norm=java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toUpperCase(Locale.ROOT).replaceAll("[\\s-]+"," ").trim();
-  switch(norm){
-   case "SAINT FRANCOIS SUD":return "SFS";
-   case "SAINT FRANCOIS NORD":return "SFN";
-   case "SAINT FRANCOIS POSTE":return "SFP";
-   case "LA BORDE":case "DEPOT DE LA BORDE":return "BO";
-   case "PERRELET":case "DEPOT DE PERRELET":return "DP";
-   default:return s;
-  }
+ static String eventPlace(JSONObject item){
+  String s=item.optString("displayPlace","").trim();
+  if(s.isEmpty())s=item.optString("place","").trim();
+  s=s.split("\\s*·\\s*Direction\\s+",2)[0].trim();
+  return VoiceAnnouncement.fullPlace(s);
  }
- private String bandTitle(JSONObject item){
+ static String normalized(String s){
+  return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toUpperCase(Locale.ROOT).replaceAll("[\\s\\p{Pd}]+"," ").trim();
+ }
+ static boolean depot(String raw){
+  String p=normalized(raw);
+  return p.startsWith("DEPOT ")||p.equals("BO")||p.equals("DP")||p.equals("DPO")||p.equals("DD")||p.equals("BORDE")||p.equals("LA BORDE")||p.equals("PERRELET")||p.equals("PERRELET OUEST")||p.equals("DENGES");
+ }
+ static String eventTime(JSONObject item){
+  return new java.text.SimpleDateFormat("HH:mm",Locale.FRANCE).format(new java.util.Date(item.optLong("eventAt",item.optLong("end"))));
+ }
+ static String bandTitle(JSONObject item){
   if(!serviceBand(item))return item.optString("title","Minuteur");
   String name=item.optString("driver","").trim();
-  return ("pause".equals(item.optString("kind"))?"☕ ":"⏰ ")+(name.isEmpty()?item.optString("title","Minuteur"):name);
+  String title=("pause".equals(item.optString("kind"))?"☕ ":"⏰ ")+(name.isEmpty()?item.optString("title","Minuteur"):name);
+  if(!formatVehicle(item.optString("vehicle","")).isEmpty()&&!eventPlace(item).isEmpty()&&!depot(eventPlace(item)))title+=" · Passage prévu";
+  return title;
  }
- private String bandDetails(JSONObject item){
+ static String bandDetails(JSONObject item){
   if(!serviceBand(item))return ReminderReceiver.timerDetails(item);
   String bus=formatVehicle(item.optString("vehicle",""));
-  String place=shortPlace(item.optString("displayPlace",item.optString("place","")));
-  String time=new java.text.SimpleDateFormat("HH:mm",Locale.FRANCE).format(new java.util.Date(item.optLong("eventAt",item.optLong("end"))));
-  return (bus.isEmpty()?"":"🚌 "+bus+" · ")+(place.isEmpty()?"":place+" · ")+time;
+  String place=eventPlace(item);
+  return (bus.isEmpty()?"":"🚌 "+bus+" · ")+(place.isEmpty()?"":place+" · ")+eventTime(item);
+ }
+ // The existing AS Launcher accepts a single-word location in Android's textual notification metadata.
+ // Keep that compatibility string separate from the visible, complete location.
+ static String compactPlace(String s){
+  String n=normalized(s);
+  if(n.contains("BORDE")&&depot(s))return "Borde";
+  if(n.contains("PERRELET")&&depot(s))return n.contains("OUEST")?"DPO":"Perrelet";
+  if(n.contains("DENGES")&&depot(s))return "Denges";
+  if(n.equals("SAINT FRANCOIS SUD"))return "SFS";
+  if(n.equals("SAINT FRANCOIS NORD"))return "SFN";
+  if(n.equals("SAINT FRANCOIS POSTE"))return "SFP";
+  if(n.equals("PONT CHAUDRON"))return "Chaudron";
+  if(n.equals("VIEUX MOULIN MONTE"))return "VMM";
+  if(n.equals("PULLY VAL VERT")||n.equals("VAL VERT"))return "VVU";
+  return s.replaceAll("[^A-Za-z0-9À-ÿ]","");
+ }
+ static String compactRoute(JSONObject item){
+  if(!serviceBand(item))return "";
+  String bus=formatVehicle(item.optString("vehicle","")),place=compactPlace(eventPlace(item));
+  if(bus.isEmpty()||place.isEmpty())return "";
+  return bus+" · "+place+" · "+eventTime(item);
+ }
+ static void addRouteMetadata(Notification.Builder b,JSONObject item){
+  String route=compactRoute(item);
+  if(!route.isEmpty()){Bundle extras=new Bundle();extras.putCharSequence(Notification.EXTRA_BIG_TEXT,route);b.addExtras(extras);}
  }
  private Notification countdown(JSONObject item){
   long end=item==null?0:item.optLong("end");
@@ -97,6 +116,7 @@ public class FloatingTimerService extends Service {
    view.setChronometerCountDown(R.id.as_timer_value,true);
    b.setColor(0xff9c202d).setColorized(true).setCustomContentView(view).setCustomBigContentView(view).setStyle(new Notification.DecoratedCustomViewStyle());
   }
+  addRouteMetadata(b,item);
   if(shouldPromote(item)){Bundle extras=new Bundle();extras.putBoolean("android.requestPromotedOngoing",true);b.addExtras(extras);}
   return b.build();
  }
@@ -114,31 +134,8 @@ public class FloatingTimerService extends Service {
   String title=bandTitle(item),summary=bandDetails(item);
   boolean promote=shouldPromote(item);
   if(end!=notifiedEnd||!title.equals(notifiedTitle)||!summary.equals(notifiedDetails)||promote!=notifiedPromoted){NotificationManager n=getSystemService(NotificationManager.class);if(serviceBand(item)&&!item.optBoolean("test"))n.cancel(ReminderReceiver.id(item));n.notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;notifiedDetails=summary;notifiedPromoted=promote;}
-  if((settingsVisible&&testUntil<=now)||!Settings.canDrawOverlays(this)){removeBubble();handler.postDelayed(tick,1000);return;}
-  if(getSystemService(KeyguardManager.class).isKeyguardLocked()){removeBubble();handler.postDelayed(tick,1000);return;}
-  if(bubble==null){try{createBubble();}catch(Exception ex){stopSelf();return;}}
-  heading.setText(title);details.setText(summary);
-  long s=(end-now+999)/1000;value.setText(String.format(Locale.ROOT,"%02d:%02d:%02d",s/3600,(s%3600)/60,s%60));
-  handler.postDelayed(tick,500);
+  // Notification chronometers continue to run on the lock screen; never create an application overlay.
+  handler.postDelayed(tick,1000);
  }
- private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
- private void createBubble(){
-  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(5),dp(7),dp(5));
-  GradientDrawable bg=new GradientDrawable();bg.setColor(Color.rgb(156,32,45));bg.setCornerRadius(dp(12));row.setBackground(bg);row.setElevation(dp(4));
-  LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setGravity(Gravity.CENTER_VERTICAL);
-  int maxInfo=Math.max(dp(100),Math.min(dp(220),getResources().getDisplayMetrics().widthPixels-dp(158)));
-  row.addView(info,new LinearLayout.LayoutParams(-2,-2));
-  heading=new TextView(this);heading.setTextColor(Color.WHITE);heading.setTextSize(14);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setSingleLine(true);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);heading.setMaxWidth(maxInfo);info.addView(heading);
-  details=new TextView(this);details.setTextColor(Color.WHITE);details.setTextSize(14);details.setSingleLine(true);details.setEllipsize(android.text.TextUtils.TruncateAt.END);details.setMaxWidth(maxInfo);info.addView(details);
-  value=new TextView(this);value.setTextColor(Color.WHITE);value.setTextSize(21);value.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);value.setContentDescription("Temps restant");value.setGravity(Gravity.CENTER_VERTICAL);
-  LinearLayout.LayoutParams clockParams=new LinearLayout.LayoutParams(-2,-1);clockParams.setMargins(dp(10),0,0,0);row.addView(value,clockParams);
-  TextView close=new TextView(this);close.setText(" × ");close.setTextColor(Color.WHITE);close.setTextSize(18);close.setContentDescription("Masquer");row.addView(close);
-  close.setOnClickListener(v->{if(testUntil<=System.currentTimeMillis())ReminderReceiver.prefs(this).edit().putLong("floatingDismissedUntil",currentEnd()).apply();stopSelf();});
-  params=new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
-  params.gravity=Gravity.TOP|Gravity.LEFT;params.x=dp(12);params.y=dp(100);
-  value.setOnTouchListener(new View.OnTouchListener(){float sx,sy;int x,y;public boolean onTouch(View v,android.view.MotionEvent ev){switch(ev.getActionMasked()){case MotionEvent.ACTION_DOWN:sx=ev.getRawX();sy=ev.getRawY();x=params.x;y=params.y;return true;case MotionEvent.ACTION_MOVE:params.x=Math.max(0,Math.min(getResources().getDisplayMetrics().widthPixels-row.getWidth(),x+(int)(ev.getRawX()-sx)));params.y=Math.max(0,Math.min(getResources().getDisplayMetrics().heightPixels-row.getHeight(),y+(int)(ev.getRawY()-sy)));try{wm.updateViewLayout(row,params);}catch(Exception ignored){}return true;case MotionEvent.ACTION_UP:v.performClick();return true;default:return false;}}});
-  wm.addView(row,params);bubble=row;
- }
- private void removeBubble(){if(bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}bubble=null;}}
- @Override public void onDestroy(){handler.removeCallbacks(tick);removeBubble();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){handler.removeCallbacks(tick);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

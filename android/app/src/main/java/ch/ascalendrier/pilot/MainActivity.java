@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
  web=new WebView(this);layout.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(layout);layout.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(s.left,s.top,s.right,s.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});layout.requestApplyInsets();
  web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
- web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.5");
+ web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" ASCalendrierAndroid/2.6");
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
  web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.getSettings().setGeolocationEnabled(true);
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
  @Override public void onPageCommitVisible(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  @Override public void onPageFinished(WebView v,String url){ready=trusted(Uri.parse(url));installHourInput();sync();}
  });
- web.loadUrl(SITE+"?android=25"); ReminderReceiver.channels(this);
+ web.loadUrl(SITE+"?android=26"); ReminderReceiver.channels(this);
  }
  @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){super.onRequestPermissionsResult(requestCode,permissions,results);if(requestCode==1)refreshPermissions();if(requestCode==LOCATION_REQUEST){locationRequestInFlight=false;finishLocation(hasLocationPermission());refreshPermissions();}}
  private boolean hasLocationPermission(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
@@ -273,13 +273,13 @@ public class MainActivity extends Activity {
  private void refreshPermissions(){
  if(permissionsBox==null||permissionsDialog==null||!permissionsDialog.isShowing())return;permissionsBox.removeAllViews();
  pair(permissionsBox,permissionCard("Notifications",getSystemService(NotificationManager.class).areNotificationsEnabled(),()->notificationSettings()),permissionCard("Alarmes exactes",Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms(),()->{if(Build.VERSION.SDK_INT>=31)openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true);}));
- pair(permissionsBox,permissionCard("Affichage flottant",Settings.canDrawOverlays(this),()->openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true)),permissionCard("Réveil plein écran",WakeAlarmService.fullScreenAllowed(this),()->{if(Build.VERSION.SDK_INT>=34)openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,true);else notificationSettings();}));
+ full(permissionsBox,permissionCard("Réveil plein écran",WakeAlarmService.fullScreenAllowed(this),()->{if(Build.VERSION.SDK_INT>=34)openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,true);else notificationSettings();}));
  full(permissionsBox,permissionCard("Localisation · déplacements",hasLocationPermission(),()->locationSettings()));
  status=text("",12,0xffa05b16,false);full(permissionsBox,status);paintStatus();
  }
  private void showPermissions(){palette(()->permissionsPage());}
  private void permissionsPage(){permissionsBox=column();permissionsDialog=sheet("Autorisations Android","Autorisations nécessaires aux rappels, au minuteur et aux déplacements.",permissionsBox,true,null);refreshPermissions();}
- private void testTimer(boolean overlay){if(overlay&&!Settings.canDrawOverlays(this)){Toast.makeText(this,"Autorisez l’affichage flottant.",Toast.LENGTH_LONG).show();return;}try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));if(!overlay)Toast.makeText(this,"Verrouillez puis rallumez l’écran.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,"Test indisponible",Toast.LENGTH_LONG).show();}}
+ private void testTimer(){try{startForegroundService(new Intent(this,FloatingTimerService.class).putExtra("testUntil",System.currentTimeMillis()+120000L));Toast.makeText(this,"Verrouillez puis rallumez l’écran.",Toast.LENGTH_LONG).show();}catch(Exception ex){Toast.makeText(this,"Test indisponible",Toast.LENGTH_LONG).show();}}
  private void showNextReminders(){
   LinearLayout body=column();long now=System.currentTimeMillis();java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("EEE dd.MM · HH:mm",java.util.Locale.FRANCE);
   try{JSONArray items=new JSONArray(ReminderReceiver.prefs(this).getString("items","[]"));
@@ -318,21 +318,19 @@ public class MainActivity extends Activity {
  DurationField after=field("Après le départ · répéter toutes les",p.getInt("lastEvery",5),true,fields,4);after.label.setMinLines(2);pair(voice,after,new View(this));full(voice,text("Un carillon bref, puis la voix indique le temps restant et le lieu de prise de service. Aucune sonnerie de réveil.",12,0xff64788b,false));
  LinearLayout pause=section(body,"Pause et reprise");Switch pauseVoice=toggle("Annonces vocales",p.getBoolean("pauseVoice",true));full(pause,pauseVoice);Switch pauseAlert=toggle("Alerte de fin de pause · son bref",p.getBoolean("pauseAlert",true));full(pause,pauseAlert);pairFields(pause,field("Avant la fin de pause",p.getInt("pause",10),false,fields,5),field("Voix · répéter toutes les",p.getInt("pauseEvery",10),true,fields,6));full(pause,text("Carillon et voix dès le début de la pause : temps restant et lieu de reprise. L’alerte de fin de pause est indépendante.",12,0xff526a80,false));
  LinearLayout personal=section(body,"Rendez-vous personnels");
- Switch personalVoice=toggle("Annonces vocales",p.getBoolean("personalVoice",true));Switch personalFloat=toggle("Minuteur flottant",p.getBoolean("personalFloating",p.getBoolean("floating",false)));full(personal,personalVoice);full(personal,personalFloat);
+ Switch personalVoice=toggle("Annonces vocales",p.getBoolean("personalVoice",true));Switch personalFloat=toggle("Minuteur sur écran verrouillé",p.getBoolean("personalFloating",p.getBoolean("floating",false)));full(personal,personalVoice);full(personal,personalFloat);
  DurationField[] personalField=new DurationField[2];pairFields(personal,field("Avant le rendez-vous",p.getInt("personalLead",60),false,personalField,0),field("Répéter toutes les",p.getInt("personalEvery",5),true,personalField,1));
  Switch personalCustom=toggle("Utiliser le rappel de chaque rendez-vous",p.getBoolean("personalCustomLead",false));full(personal,personalCustom);
  personalField[0].setEnabled(!personalCustom.isChecked());personalCustom.setOnCheckedChangeListener((button,checked)->personalField[0].setEnabled(!checked));
  full(personal,text("Le minuteur et la voix commencent avant le rendez-vous selon ce délai.",12,0xff526a80,false));
- LinearLayout timer=section(body,"Minuteurs");Switch floating=toggle("Minuteur flottant · service et pauses",p.getBoolean("floating",false));full(timer,floating);full(timer,text("Une fréquence de 00:00 désactive les répétitions.",12,0xff526a80,false));
- LinearLayout checks=section(body,"Vérifications");full(checks,action("Prochains rappels programmés",()->showNextReminders(),false));pair(checks,action("Tester le réveil (15 s)",()->testWake(),false),action("Tester la voix",()->VoiceAnnouncement.test(this),false));pair(checks,action("Test flottant",()->testTimer(true),false),action("Test écran verrouillé",()->testTimer(false),false));
- FloatingTimerService.settingsVisible=true;
+ LinearLayout timer=section(body,"Minuteurs");Switch floating=toggle("Bandeau · écran verrouillé (service et pauses)",p.getBoolean("floating",false));full(timer,floating);full(timer,text("Une fréquence de 00:00 désactive les répétitions.",12,0xff526a80,false));
+ LinearLayout checks=section(body,"Vérifications");full(checks,action("Prochains rappels programmés",()->showNextReminders(),false));pair(checks,action("Tester le réveil (15 s)",()->testWake(),false),action("Tester la voix",()->VoiceAnnouncement.test(this),false));full(checks,action("Test écran verrouillé",()->testTimer(),false));
  dialog[0]=sheet("Réglages des rappels","Durées en heures et minutes · HH:MM",body,true,()->{try{
  int a=fields[0].value(),b=fields[1].value(),c=fields[5].value(),lead=fields[2].value(),first=fields[3].value(),last=fields[4].value(),pa=fields[6].value(),pe=personalField[1].value(),pl=personalField[0].value();
  p.edit().putBoolean("enabled",enabled.isChecked()).putInt("wake",a).putBoolean("wakeBeforeDepartureV16",true).putInt("leave",b).putInt("pause",c).putBoolean("pauseAlert",pauseAlert.isChecked()).putBoolean("workVoice",workVoice.isChecked()).putBoolean("pauseVoice",pauseVoice.isChecked()).putBoolean("wakeOn",wakeOn.isChecked()).putBoolean("leaveOn",leaveOn.isChecked()).putInt("firstLead",lead).putInt("firstEvery",first).putInt("lastEvery",last).putInt("pauseEvery",pa).putInt("personalEvery",pe).putInt("personalLead",pl).putBoolean("personalCustomLead",personalCustom.isChecked()).putBoolean("personalFloating",personalFloat.isChecked()).putBoolean("personalVoice",personalVoice.isChecked()).putBoolean("floating",floating.isChecked()).apply();
  if(!wakeOn.isChecked())stopService(new Intent(this,WakeAlarmService.class));
  if(!enabled.isChecked()||(!floating.isChecked()&&!personalFloat.isChecked()))stopService(new Intent(this,FloatingTimerService.class));if(!enabled.isChecked()){stopService(new Intent(this,WakeAlarmService.class));ReminderReceiver.replace(this,new JSONArray());}paintStatus();sync();dialog[0].dismiss();Toast.makeText(this,"Réglages enregistrés",Toast.LENGTH_SHORT).show();
  }catch(Exception e){Toast.makeText(this,"Vérifiez les durées : de 00:00 à 24:00.",Toast.LENGTH_LONG).show();}});
- dialog[0].setOnDismissListener(d->FloatingTimerService.settingsVisible=false);
  }
  private long nextWorkFromSaved(){
   long next=Long.MAX_VALUE,now=System.currentTimeMillis();
