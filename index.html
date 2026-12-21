@@ -1244,132 +1244,938 @@ function shiftStartMinutes(value){
 }
 // Répertoire TL : données de référence fournies et confirmées le 19.12.2026.
 // Affichage seulement : ne jamais remplacer les codes enregistrés ni dans les calculs horaires.
+// Référence de relève communiquée par Arnold le 21.12.2026. Les codes des cartes restent inchangés.
+var asTLOfficialPlaces=Object.freeze({
+ "BO": {
+  "code": "BO",
+  "alias": "",
+  "stop": "Dépôt de la Borde",
+  "quai": "",
+  "direction": "",
+  "address": "Rue de la Borde 77, 1018 Lausanne",
+  "description": "Dépôt routier de la Borde",
+  "terminus": "",
+  "depot": true
+ },
+ "DD": {
+  "code": "DD",
+  "alias": "",
+  "stop": "Dépôt de Denges",
+  "quai": "",
+  "direction": "",
+  "address": "Rte de Préverenges 16-18, 1026 Denges",
+  "description": "Dépôt routier de Denges",
+  "terminus": "",
+  "depot": true
+ },
+ "DP": {
+  "code": "DP",
+  "alias": "",
+  "stop": "Dépôt de Perrelet",
+  "quai": "",
+  "direction": "",
+  "address": "Ch. du Closel 15, 1020 Renens VD",
+  "description": "Dépôt routier de Perrelet (PeB)",
+  "terminus": "",
+  "depot": true
+ },
+ "DPO": {
+  "code": "DPO",
+  "alias": "",
+  "stop": "Dépôt de Perrelet Ouest",
+  "quai": "",
+  "direction": "",
+  "address": "Ch. du Closel 15, 1020 Renens VD",
+  "description": "Dépôt routier de Perrelet (PeB), extension ouest",
+  "terminus": "",
+  "depot": true
+ },
+ "DO": {
+  "code": "DO",
+  "alias": "",
+  "stop": "Dépôt m1 d’Ecublens",
+  "quai": "",
+  "direction": "",
+  "address": "Av. Louis Favre 6D, 1024 Ecublens VD",
+  "description": "Dépôt ferroviaire d’Ecublens",
+  "terminus": "",
+  "depot": true
+ },
+ "CHM": {
+  "code": "CHM",
+  "alias": "CH_N",
+  "stop": "Lausanne, Chauderon",
+  "quai": "A",
+  "direction": "Lausanne, St-Roch",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "CHN": {
+  "code": "CHN",
+  "alias": "CH_O",
+  "stop": "Lausanne, Chauderon",
+  "quai": "B",
+  "direction": "Lausanne, Boston",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "CHS": {
+  "code": "CHS",
+  "alias": "CH_E",
+  "stop": "Lausanne, Chauderon",
+  "quai": "E",
+  "direction": "Lausanne, Bel-Air",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "COCAS": {
+  "code": "COCAS",
+  "alias": "COCAG_O",
+  "stop": "Bussigny, Cocagne",
+  "quai": "",
+  "direction": "Bussigny, Riettaz",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "CR1": {
+  "code": "CR1",
+  "alias": "CROIS_A",
+  "stop": "Epalinges, Croisettes",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "CR3": {
+  "code": "CR3",
+  "alias": "CROIS_C",
+  "stop": "Epalinges, Croisettes",
+  "quai": "C",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "CR4": {
+  "code": "CR4",
+  "alias": "CROIS_D",
+  "stop": "Epalinges, Croisettes",
+  "quai": "D",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "CR5": {
+  "code": "CR5",
+  "alias": "CROIS_E",
+  "stop": "Epalinges, Croisettes",
+  "quai": "E",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "CR6": {
+  "code": "CR6",
+  "alias": "CROIS_F",
+  "stop": "Epalinges, Croisettes",
+  "quai": "F",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "DBOT": {
+  "code": "DBOT",
+  "alias": "BO_T",
+  "stop": "Lausanne, Dépôt Borde",
+  "quai": "",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": true
+ },
+ "DLN": {
+  "code": "DLN",
+  "alias": "DLICE_O",
+  "stop": "Lausanne, Délices",
+  "quai": "",
+  "direction": "Lausanne, Bourdonnette",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "DLS": {
+  "code": "DLS",
+  "alias": "DLICE_E",
+  "stop": "Lausanne, Délices",
+  "quai": "",
+  "direction": "Pully, gare",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "EPL": {
+  "code": "EPL",
+  "alias": "EPFL_L",
+  "stop": "Ecublens VD, EPFL",
+  "quai": "",
+  "direction": "Lausanne, Flon",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "EPR": {
+  "code": "EPR",
+  "alias": "EPFL_R",
+  "stop": "Ecublens VD, EPFL",
+  "quai": "",
+  "direction": "Renens VD, gare",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "FLORIE": {
+  "code": "FLORIE",
+  "alias": "FLORI_E",
+  "stop": "Renens VD, Florissant",
+  "quai": "",
+  "direction": "Lausanne, Clochatte",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "FLORIO": {
+  "code": "FLORIO",
+  "alias": "FLORI_O",
+  "stop": "Renens VD, Florissant",
+  "quai": "",
+  "direction": "Crissier, Timonet",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "GAD": {
+  "code": "GAD",
+  "alias": "GALIC_M",
+  "stop": "Prilly-Malley, gare",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "GAY": {
+  "code": "GAY",
+  "alias": "GALIC_Y",
+  "stop": "Prilly-Malley, gare",
+  "quai": "",
+  "direction": "St-Sulpice, Venoge nord",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "GAM": {
+  "code": "GAM",
+  "alias": "GALIC_N",
+  "stop": "Prilly-Malley, gare",
+  "quai": "B",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "GAP": {
+  "code": "GAP",
+  "alias": "GALIC_P",
+  "stop": "Prilly-Malley, gare",
+  "quai": "E",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "GAZ": {
+  "code": "GAZ",
+  "alias": "GALIC_Z",
+  "stop": "Prilly-Malley, gare",
+  "quai": "",
+  "direction": "Prilly, Mont-Goulin",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "GLYB": {
+  "code": "GLYB",
+  "alias": "GLYCI_B",
+  "stop": "Chavannes-R., Glycines",
+  "quai": "",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "G.RT": {
+  "code": "G.RT",
+  "alias": "GARU_T",
+  "stop": "Lausanne, gare",
+  "quai": "E",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "LYCT": {
+  "code": "LYCT",
+  "alias": "LYCT_T",
+  "stop": "Lutry, Culturaz",
+  "quai": "",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "69",
+  "depot": false
+ },
+ "LYGC": {
+  "code": "LYGC",
+  "alias": "LYGAR_C",
+  "stop": "Lutry, gare",
+  "quai": "",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "68",
+  "depot": false
+ },
+ "OYN": {
+  "code": "OYN",
+  "alias": "OUCHY_O",
+  "stop": "Lausanne, Ouchy-Olympique",
+  "quai": "",
+  "direction": "Lausanne, Bellerive",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "OYS": {
+  "code": "OYS",
+  "alias": "OUCHY_E",
+  "stop": "Lausanne, Ouchy-Olympique",
+  "quai": "",
+  "direction": "Lausanne, Tour-Haldimand-Lac",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "PEN": {
+  "code": "PEN",
+  "alias": "PERRL_O",
+  "stop": "Renens VD, Perrelet",
+  "quai": "",
+  "direction": "Renens VD, gare",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "PES": {
+  "code": "PES",
+  "alias": "PERRL_E",
+  "stop": "Renens VD, Perrelet",
+  "quai": "",
+  "direction": "Lausanne",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "PLEG": {
+  "code": "PLEG",
+  "alias": "PLY-G_E",
+  "stop": "Pully, gare",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "PMGA": {
+  "code": "PMGA",
+  "alias": "PMGAA_A",
+  "stop": "Prilly-Malley, gare/aréna",
+  "quai": "C",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "PMGY": {
+  "code": "PMGY",
+  "alias": "PMGAR_Y",
+  "stop": "Prilly-Malley, gare",
+  "quai": "E",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "PMGZ": {
+  "code": "PMGZ",
+  "alias": "PMAR_Z",
+  "stop": "Prilly-Malley, gare",
+  "quai": "D",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "PTD": {
+  "code": "PTD",
+  "alias": "PT-CH_S",
+  "stop": "Lausanne, Pont Chauderon",
+  "quai": "F",
+  "direction": "Lausanne, Cécil",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "RCG": {
+  "code": "RCG",
+  "alias": "RCFFN_G",
+  "stop": "Renens VD, gare",
+  "quai": "J",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "54",
+  "depot": false
+ },
+ "RCT": {
+  "code": "RCT",
+  "alias": "RCFFN_T",
+  "stop": "Renens VD, gare",
+  "quai": "I",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "36",
+  "depot": false
+ },
+ "RENTO": {
+  "code": "RENTO",
+  "alias": "RENTE_O",
+  "stop": "Bussigny, Rente",
+  "quai": "",
+  "direction": "Bussigny, gare",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "RIM": {
+  "code": "RIM",
+  "alias": "RIP_N",
+  "stop": "Lausanne, Riponne-M. Béjart",
+  "quai": "C",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "RIT": {
+  "code": "RIT",
+  "alias": "RIP_T",
+  "stop": "Lausanne, Riponne-M. Béjart",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "RNGA": {
+  "code": "RNGA",
+  "alias": "RNG_A",
+  "stop": "Renens VD, gare",
+  "quai": "D",
+  "direction": "Prilly-Malley, gare",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "RNGL": {
+  "code": "RNGL",
+  "alias": "RNG_L",
+  "stop": "Renens VD, gare",
+  "quai": "C",
+  "direction": "Mex VD, Faraz",
+  "address": "",
+  "description": "",
+  "terminus": "38",
+  "depot": false
+ },
+ "RRM": {
+  "code": "RRM",
+  "alias": "ROUVR_N",
+  "stop": "Lausanne, Rouvraie",
+  "quai": "",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "R.S.": {
+  "code": "R.S.",
+  "alias": "R14A_X",
+  "stop": "Renens VD, 14 Avril",
+  "quai": "",
+  "direction": "Renens VD, Avenir",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "RSNB": {
+  "code": "RSNB",
+  "alias": "RCFFS_B",
+  "stop": "Renens VD, gare",
+  "quai": "",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "31",
+  "depot": false
+ },
+ "SA1": {
+  "code": "SA1",
+  "alias": "SALA_A",
+  "stop": "Lausanne, Sallaz",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "SA2": {
+  "code": "SA2",
+  "alias": "SALA_B",
+  "stop": "Lausanne, Sallaz",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "SA3": {
+  "code": "SA3",
+  "alias": "SALA_C",
+  "stop": "Lausanne, Sallaz",
+  "quai": "C",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "SA4": {
+  "code": "SA4",
+  "alias": "SALA_D",
+  "stop": "Lausanne, Sallaz",
+  "quai": "D",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "SFK": {
+  "code": "SFK",
+  "alias": "SF_B",
+  "stop": "Lausanne, St-François",
+  "quai": "B",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "SFN": {
+  "code": "SFN",
+  "alias": "SF_O",
+  "stop": "Lausanne, St-François",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "SFP": {
+  "code": "SFP",
+  "alias": "SF_P",
+  "stop": "Lausanne, St-François",
+  "quai": "C",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "SFS": {
+  "code": "SFS",
+  "alias": "SF_S",
+  "stop": "Lausanne, St-François",
+  "quai": "D",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "T.D": {
+  "code": "T.D",
+  "alias": "TNEL_D",
+  "stop": "Lausanne, Tunnel",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "T.E": {
+  "code": "T.E",
+  "alias": "TNEL_E",
+  "stop": "Lausanne, Tunnel",
+  "quai": "C",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "T.W": {
+  "code": "T.W",
+  "alias": "TNEL_W",
+  "stop": "Lausanne, Tunnel",
+  "quai": "D",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "T.Z": {
+  "code": "T.Z",
+  "alias": "TNEL_Z",
+  "stop": "Lausanne, Tunnel",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "VMD": {
+  "code": "VMD",
+  "alias": "VMOUL_O",
+  "stop": "Lausanne, Vieux-Moulin",
+  "quai": "",
+  "direction": "Lausanne, gare",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "VMM": {
+  "code": "VMM",
+  "alias": "VMOUL_M",
+  "stop": "Lausanne, Vieux-Moulin",
+  "quai": "",
+  "direction": "Lausanne, Rouvraie",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "VMS": {
+  "code": "VMS",
+  "alias": "VMOUL_S",
+  "stop": "Lausanne, Vieux-Moulin",
+  "quai": "",
+  "direction": "Lausanne, Tunnel",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "VVX": {
+  "code": "VVX",
+  "alias": "VVERT_X",
+  "stop": "Pully, Val-Vert",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "VVY": {
+  "code": "VVY",
+  "alias": "VVERT_Y",
+  "stop": "Pully, Val-Vert",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ },
+ "VVD": {
+  "code": "VVD",
+  "alias": "VVERT_Z",
+  "stop": "Pully, Val-Vert",
+  "quai": "A",
+  "direction": "",
+  "address": "",
+  "description": "",
+  "terminus": "",
+  "depot": false
+ }
+});
+var asTLPlaceAliases=Object.freeze({
+ "CH_N": "CHM",
+ "CH_O": "CHN",
+ "CH_E": "CHS",
+ "COCAG_O": "COCAS",
+ "CROIS_A": "CR1",
+ "CROIS_C": "CR3",
+ "CROIS_D": "CR4",
+ "CROIS_E": "CR5",
+ "CROIS_F": "CR6",
+ "BO_T": "DBOT",
+ "DLICE_O": "DLN",
+ "DLICE_E": "DLS",
+ "EPFL_L": "EPL",
+ "EPFL_R": "EPR",
+ "FLORI_E": "FLORIE",
+ "FLORI_O": "FLORIO",
+ "GALIC_M": "GAD",
+ "GALIC_Y": "GAY",
+ "GALIC_N": "GAM",
+ "GALIC_P": "GAP",
+ "GALIC_Z": "GAZ",
+ "GLYCI_B": "GLYB",
+ "GARU_T": "G.RT",
+ "LYCT_T": "LYCT",
+ "LYGAR_C": "LYGC",
+ "OUCHY_O": "OYN",
+ "OUCHY_E": "OYS",
+ "PERRL_O": "PEN",
+ "PERRL_E": "PES",
+ "PLY-G_E": "PLEG",
+ "PMGAA_A": "PMGA",
+ "PMGAR_Y": "PMGY",
+ "PMAR_Z": "PMGZ",
+ "PT-CH_S": "PTD",
+ "RCFFN_G": "RCG",
+ "RCFFN_T": "RCT",
+ "RENTE_O": "RENTO",
+ "RIP_N": "RIM",
+ "RIP_T": "RIT",
+ "RNG_A": "RNGA",
+ "RNG_L": "RNGL",
+ "ROUVR_N": "RRM",
+ "R14A_X": "R.S.",
+ "RCFFS_B": "RSNB",
+ "SALA_A": "SA1",
+ "SALA_B": "SA2",
+ "SALA_C": "SA3",
+ "SALA_D": "SA4",
+ "SF_B": "SFK",
+ "SF_O": "SFN",
+ "SF_P": "SFP",
+ "SF_S": "SFS",
+ "TNEL_D": "T.D",
+ "TNEL_E": "T.E",
+ "TNEL_W": "T.W",
+ "TNEL_Z": "T.Z",
+ "VMOUL_O": "VMD",
+ "VMOUL_M": "VMM",
+ "VMOUL_S": "VMS",
+ "VVERT_X": "VVX",
+ "VVERT_Y": "VVY",
+ "VVERT_Z": "VVD",
+ "PGD": "PLEG",
+ "PMGAA": "PMGA"
+});
+var asTLDepotNames=Object.freeze({"BO":"Borde","DBOT":"Borde","DD":"Denges","DP":"Perrelet","DPO":"Perrelet Ouest","DO":"m1 d’Ecublens"});
 var asTLPlaces=Object.freeze({
- "CHM": "Chauderon Montée · Quai A · Direction St-Roch",
- "CHN": "Chauderon · Quai B · Direction Boston",
- "CHS": "Chauderon · Quai E · Direction Bel-Air",
- "COCAS": "Cocagne · Direction Bussigny, Riettaz",
- "CR1": "Croisettes · Quai A",
- "CR3": "Croisettes · Quai C",
- "CR4": "Croisettes · Quai D",
- "CR5": "Croisettes · Quai E",
- "CR6": "Croisettes · Quai F",
- "DBOT": "Dépôt Borde",
- "DLN": "Délices · Direction Bourdonnette",
- "DLS": "Délices · Direction Pully, gare",
- "EPL": "EPFL [rail m1] · Direction Lausanne-Flon",
- "EPR": "EPFL [rail m1] · Direction Renens VD, gare",
- "FLORIE": "Florissant · Direction Lausanne, Clochatte",
- "FLORIO": "Florissant · Direction Crissier, Timonet",
+ "CHM": "Lausanne, Chauderon · Quai A · Direction Lausanne, St-Roch",
+ "CHN": "Lausanne, Chauderon · Quai B · Direction Lausanne, Boston",
+ "CHS": "Lausanne, Chauderon · Quai E · Direction Lausanne, Bel-Air",
+ "COCAS": "Bussigny, Cocagne · Direction Bussigny, Riettaz",
+ "CR1": "Epalinges, Croisettes · Quai A",
+ "CR3": "Epalinges, Croisettes · Quai C",
+ "CR4": "Epalinges, Croisettes · Quai D",
+ "CR5": "Epalinges, Croisettes · Quai E",
+ "CR6": "Epalinges, Croisettes · Quai F",
+ "DBOT": "Lausanne, Dépôt Borde",
+ "DLN": "Lausanne, Délices · Direction Lausanne, Bourdonnette",
+ "DLS": "Lausanne, Délices · Direction Pully, gare",
+ "EPL": "Ecublens VD, EPFL [rail m1] · Direction Lausanne, Flon",
+ "EPR": "Ecublens VD, EPFL [rail m1] · Direction Renens VD, gare",
+ "FLORIE": "Renens VD, Florissant · Direction Lausanne, Clochatte",
+ "FLORIO": "Renens VD, Florissant · Direction Crissier, Timonet",
  "GAD": "Prilly-Malley, gare · Quai A",
- "GAY": "Prilly-Malley, gare · Direction St-Sulpice, venoge nord",
+ "GAY": "Prilly-Malley, gare · Direction St-Sulpice, Venoge nord",
  "GAP": "Prilly-Malley, gare · Quai E",
  "GAZ": "Prilly-Malley, gare · Direction Prilly, Mont-Goulin",
  "GLYB": "Chavannes-R., Glycines",
  "G.RT": "Lausanne, gare · Quai E",
  "LPS": "Lutry, port · Terminus ligne 69",
  "LYGC": "Lutry, gare · Terminus ligne 68",
- "OYN": "Ouchy-Olympique · Direction Bellerive",
- "OYS": "Ouchy-Olympique · Direction Tour-Haldimand-Lac",
- "PEN": "Perrelet · Direction Renens VD, gare",
- "PES": "Perrelet · Direction Lausanne",
- "PTD": "Pont Chauderon · Direction Cécil",
+ "OYN": "Lausanne, Ouchy-Olympique · Direction Lausanne, Bellerive",
+ "OYS": "Lausanne, Ouchy-Olympique · Direction Lausanne, Tour-Haldimand-Lac",
+ "PEN": "Renens VD, Perrelet · Direction Renens VD, gare",
+ "PES": "Renens VD, Perrelet · Direction Lausanne",
+ "PTD": "Lausanne, Pont Chauderon · Quai F · Direction Lausanne, Cécil",
  "PUT": "Pully, Clergère · Quai G",
- "R14A_X": "Renens VD, 14-Avril · Direction Renens VD, Avenir",
- "RCG": "Renens VD, gare · Quai F · Terminus ligne 54",
- "RCT": "Renens VD, gare · Quai G · Terminus ligne 36",
- "RENTO": "Rente · Direction Bussigny, gare",
- "RIM": "Riponne-M. Béjart · Quai C",
- "RIT": "Riponne-M. Béjart · Quai A",
- "RRM": "Rouvraie",
+ "R14A_X": "Renens VD, 14 Avril · Direction Renens VD, Avenir",
+ "RCG": "Renens VD, gare · Quai J · Terminus ligne 54",
+ "RCT": "Renens VD, gare · Quai I · Terminus ligne 36",
+ "RENTO": "Bussigny, Rente · Direction Bussigny, gare",
+ "RIM": "Lausanne, Riponne-M. Béjart · Quai C",
+ "RIT": "Lausanne, Riponne-M. Béjart · Quai A",
+ "RRM": "Lausanne, Rouvraie",
  "R.S.": "Renens VD, 14 Avril · Direction Renens VD, Avenir",
  "RSNB": "Renens VD, gare · Terminus ligne 31",
- "SA1": "Sallaz · Quai A",
- "SA2": "Sallaz · Quai A",
- "SA3": "Sallaz · Quai C",
- "SA4": "Sallaz · Quai D",
- "SFK": "Saint-François · Quai B",
+ "SA1": "Lausanne, Sallaz · Quai A",
+ "SA2": "Lausanne, Sallaz · Quai A",
+ "SA3": "Lausanne, Sallaz · Quai C",
+ "SA4": "Lausanne, Sallaz · Quai D",
+ "SFK": "Lausanne, St-François · Quai B",
  "SFN": "Saint-François Nord · Quai A",
  "SFP": "Saint-François Poste · Quai C",
  "SFS": "Saint-François Sud · Quai D",
- "T.D": "Tunnel · Quai A",
- "T.E": "Tunnel · Quai C",
- "T.W": "Tunnel · Quai D",
- "T.Z": "Tunnel · Quai A",
- "VMD": "Vieux-Moulin · Direction Lausanne, Casernes",
- "VMS": "Vieux-Moulin · Direction Lausanne, Tunnel",
+ "T.D": "Lausanne, Tunnel · Quai A",
+ "T.E": "Lausanne, Tunnel · Quai C",
+ "T.W": "Lausanne, Tunnel · Quai D",
+ "T.Z": "Lausanne, Tunnel · Quai A",
+ "VMD": "Lausanne, Vieux-Moulin · Direction Lausanne, gare",
+ "VMS": "Lausanne, Vieux-Moulin · Direction Lausanne, Tunnel",
  "VVX": "Pully, Val-Vert · Quai A",
  "VVY": "Pully, Val-Vert · Quai A",
  "VVD": "Pully, Val-Vert · Quai A",
  "VVU": "Pully, Val-Vert",
- "BO": "Dépôt Borde",
- "DP": "Dépôt Perrelet",
- "DPO": "Dépôt Perrelet Ouest",
- "DD": "Dépôt Denges",
- "CH_N": "Chauderon Montée · Quai A · Direction St-Roch",
- "CH_O": "Chauderon · Quai B · Direction Boston",
- "CH_E": "Chauderon · Quai E · Direction Bel-Air",
- "COCAG_O": "Cocagne · Direction Bussigny, Riettaz",
- "CROIS_A": "Croisettes · Quai A",
- "CROIS_C": "Croisettes · Quai C",
- "CROIS_D": "Croisettes · Quai D",
- "CROIS_E": "Croisettes · Quai E",
- "CROIS_F": "Croisettes · Quai F",
- "BO_T": "Dépôt Borde",
- "DLICE_O": "Délices · Direction Bourdonnette",
- "DLICE_E": "Délices · Direction Pully, gare",
- "EPFL_L": "EPFL [rail m1] · Direction Lausanne-Flon",
- "EPFL_R": "EPFL [rail m1] · Direction Renens VD, gare",
- "FLORI_E": "Florissant · Direction Lausanne, Clochatte",
- "FLORI_O": "Florissant · Direction Crissier, Timonet",
+ "BO": "Dépôt de la Borde",
+ "DP": "Dépôt de Perrelet",
+ "DPO": "Dépôt de Perrelet Ouest",
+ "DD": "Dépôt de Denges",
+ "CH_N": "Lausanne, Chauderon · Quai A · Direction Lausanne, St-Roch",
+ "CH_O": "Lausanne, Chauderon · Quai B · Direction Lausanne, Boston",
+ "CH_E": "Lausanne, Chauderon · Quai E · Direction Lausanne, Bel-Air",
+ "COCAG_O": "Bussigny, Cocagne · Direction Bussigny, Riettaz",
+ "CROIS_A": "Epalinges, Croisettes · Quai A",
+ "CROIS_C": "Epalinges, Croisettes · Quai C",
+ "CROIS_D": "Epalinges, Croisettes · Quai D",
+ "CROIS_E": "Epalinges, Croisettes · Quai E",
+ "CROIS_F": "Epalinges, Croisettes · Quai F",
+ "BO_T": "Lausanne, Dépôt Borde",
+ "DLICE_O": "Lausanne, Délices · Direction Lausanne, Bourdonnette",
+ "DLICE_E": "Lausanne, Délices · Direction Pully, gare",
+ "EPFL_L": "Ecublens VD, EPFL [rail m1] · Direction Lausanne, Flon",
+ "EPFL_R": "Ecublens VD, EPFL [rail m1] · Direction Renens VD, gare",
+ "FLORI_E": "Renens VD, Florissant · Direction Lausanne, Clochatte",
+ "FLORI_O": "Renens VD, Florissant · Direction Crissier, Timonet",
  "GALIC_M": "Prilly-Malley, gare · Quai A",
- "GALIC_Y": "Prilly-Malley, gare · Direction St-Sulpice, venoge nord",
+ "GALIC_Y": "Prilly-Malley, gare · Direction St-Sulpice, Venoge nord",
  "GALIC_P": "Prilly-Malley, gare · Quai E",
  "GALIC_Z": "Prilly-Malley, gare · Direction Prilly, Mont-Goulin",
  "GLYCI_B": "Chavannes-R., Glycines",
  "GARU_T": "Lausanne, gare · Quai E",
  "LPORT_B": "Lutry, port · Terminus ligne 69",
  "LYGAR_C": "Lutry, gare · Terminus ligne 68",
- "OUCHY_O": "Ouchy-Olympique · Direction Bellerive",
- "OUCHY_E": "Ouchy-Olympique · Direction Tour-Haldimand-Lac",
- "PERRL_O": "Perrelet · Direction Renens VD, gare",
- "PERRL_E": "Perrelet · Direction Lausanne",
- "PT-CH_S": "Pont Chauderon · Direction Cécil",
+ "OUCHY_O": "Lausanne, Ouchy-Olympique · Direction Lausanne, Bellerive",
+ "OUCHY_E": "Lausanne, Ouchy-Olympique · Direction Lausanne, Tour-Haldimand-Lac",
+ "PERRL_O": "Renens VD, Perrelet · Direction Renens VD, gare",
+ "PERRL_E": "Renens VD, Perrelet · Direction Lausanne",
+ "PT-CH_S": "Lausanne, Pont Chauderon · Quai F · Direction Lausanne, Cécil",
  "CLERG": "Pully, Clergère · Quai G",
- "RCFFN_G": "Renens VD, gare · Quai F · Terminus ligne 54",
- "RCFFN_T": "Renens VD, gare · Quai G · Terminus ligne 36",
- "RENTE_O": "Rente · Direction Bussigny, gare",
- "RIP_N": "Riponne-M. Béjart · Quai C",
- "RIP_T": "Riponne-M. Béjart · Quai A",
- "ROUVR_N": "Rouvraie",
+ "RCFFN_G": "Renens VD, gare · Quai J · Terminus ligne 54",
+ "RCFFN_T": "Renens VD, gare · Quai I · Terminus ligne 36",
+ "RENTE_O": "Bussigny, Rente · Direction Bussigny, gare",
+ "RIP_N": "Lausanne, Riponne-M. Béjart · Quai C",
+ "RIP_T": "Lausanne, Riponne-M. Béjart · Quai A",
+ "ROUVR_N": "Lausanne, Rouvraie",
  "RCFFS_B": "Renens VD, gare · Terminus ligne 31",
- "SALA_A": "Sallaz · Quai A",
- "SALA_B": "Sallaz · Quai A",
- "SALA_C": "Sallaz · Quai C",
- "SALA_D": "Sallaz · Quai D",
- "SF_B": "Saint-François · Quai B",
+ "SALA_A": "Lausanne, Sallaz · Quai A",
+ "SALA_B": "Lausanne, Sallaz · Quai A",
+ "SALA_C": "Lausanne, Sallaz · Quai C",
+ "SALA_D": "Lausanne, Sallaz · Quai D",
+ "SF_B": "Lausanne, St-François · Quai B",
  "SF_O": "Saint-François Nord · Quai A",
  "SF_P": "Saint-François Poste · Quai C",
  "SF_S": "Saint-François Sud · Quai D",
- "TNEL_D": "Tunnel · Quai A",
- "TNEL_E": "Tunnel · Quai C",
- "TNEL_W": "Tunnel · Quai D",
- "TNEL_Z": "Tunnel · Quai A",
- "VMOUL_O": "Vieux-Moulin · Direction Lausanne, Casernes",
- "VMOUL_S": "Vieux-Moulin · Direction Lausanne, Tunnel",
+ "TNEL_D": "Lausanne, Tunnel · Quai A",
+ "TNEL_E": "Lausanne, Tunnel · Quai C",
+ "TNEL_W": "Lausanne, Tunnel · Quai D",
+ "TNEL_Z": "Lausanne, Tunnel · Quai A",
+ "VMOUL_O": "Lausanne, Vieux-Moulin · Direction Lausanne, gare",
+ "VMOUL_S": "Lausanne, Vieux-Moulin · Direction Lausanne, Tunnel",
  "VVERT_X": "Pully, Val-Vert · Quai A",
  "VVERT_Y": "Pully, Val-Vert · Quai A",
  "VVERT_Z": "Pully, Val-Vert · Quai A",
  "SA": "Sallaz",
  "RID": "Riponne-M. Béjart · Quai C · Direction Prilly-Malley, gare/arèna",
  "COGS": "Bussigny, Cocagne",
- "VMM": "Vieux-Moulin Montée",
+ "VMM": "Lausanne, Vieux-Moulin · Direction Lausanne, Rouvraie",
  "VVW": "Pully, Val-Vert",
  "VVV": "Pully, Val-Vert",
  "RNGF": "Renens VD, gare · Quai F",
  "RNGG": "Renens VD, gare · Quai G",
- // Codes relevés dans les cartes d'agent FP2027 : quais vérifiés dans le GTFS lorsque identifiables.
- "LYCT": "Lutry, Culturaz",
+ "LYCT": "Lutry, Culturaz · Terminus ligne 69",
  "PGD": "Pully, gare · Quai A",
  "PMGAA": "Prilly-Malley, gare/aréna · Quai C",
  "PMGAD": "Prilly-Malley, gare · Quai E",
@@ -1377,12 +2183,39 @@ var asTLPlaces=Object.freeze({
  "PMGAZ": "Prilly-Malley, gare · Quai D · Direction Prilly, Mont-Goulin",
  "RENTM": "Bussigny, Rente · Direction Vufflens-la-Ville, gare",
  "RNGK": "Renens VD, gare · Quai D",
- "RNGL": "Renens VD, gare · Quai C",
+ "RNGL": "Renens VD, gare · Quai C · Direction Mex VD, Faraz · Terminus ligne 38",
  "RNGT": "Renens VD, gare",
  "RI": "Riponne-M. Béjart",
  "RNG": "Renens VD, gare",
- "SF": "Saint-François"
+ "SF": "Saint-François",
+ "DO": "Dépôt m1 d’Ecublens",
+ "GAM": "Prilly-Malley, gare · Quai B",
+ "GALIC_N": "Prilly-Malley, gare · Quai B",
+ "LYCT_T": "Lutry, Culturaz · Terminus ligne 69",
+ "PLEG": "Pully, gare · Quai A",
+ "PLY-G_E": "Pully, gare · Quai A",
+ "PMGA": "Prilly-Malley, gare/aréna · Quai C",
+ "PMGAA_A": "Prilly-Malley, gare/aréna · Quai C",
+ "PMGY": "Prilly-Malley, gare · Quai E",
+ "PMGAR_Y": "Prilly-Malley, gare · Quai E",
+ "PMGZ": "Prilly-Malley, gare · Quai D",
+ "PMAR_Z": "Prilly-Malley, gare · Quai D",
+ "RNGA": "Renens VD, gare · Quai D · Direction Prilly-Malley, gare",
+ "RNG_A": "Renens VD, gare · Quai D · Direction Prilly-Malley, gare",
+ "RNG_L": "Renens VD, gare · Quai C · Direction Mex VD, Faraz · Terminus ligne 38",
+ "VMOUL_M": "Lausanne, Vieux-Moulin · Direction Lausanne, Rouvraie"
 });
+function asTLCanonicalCode(value){var key=String(value==null?'':value).trim().toUpperCase();return Object.prototype.hasOwnProperty.call(asTLPlaceAliases,key)?asTLPlaceAliases[key]:key;}
+function asTLOfficialPlace(value){var key=asTLCanonicalCode(value);return Object.prototype.hasOwnProperty.call(asTLOfficialPlaces,key)?asTLOfficialPlaces[key]:null;}
+function asTLServiceLine(segment){var line=String(segment&&segment.line||'').trim().toUpperCase();if(!line){var v=String(segment&&segment.vehicle||'').trim().match(/^([MN]?\d+)\s*[-–]\s*\d+$/i);if(v)line=v[1].toUpperCase();}return line.replace(/^0+(?=\d)/,'');}
+function asTLStopLabel(value,segment){var r=asTLOfficialPlace(value);if(!r)return asTLPlaceLabel(value,segment);return r.stop+(r.quai?' · Quai '+r.quai:'');}
+function asTLExactStop(stop,r){
+ if(!r)return !!stop;
+ if(!stop||r.depot)return false;
+ var norm=function(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bsaint\b/g,'st').replace(/[^a-z0-9]+/g,' ').trim();};
+ return norm(stop.name)===norm(r.stop)&&(!r.quai||norm(stop.quai)===norm(r.quai));
+}
+
 // Direction habituelle d'après les plans TL et les horaires (pas de données temps réel).
 // Les lieux de relève inconnus et les lignes non confirmées restent inchangés.
 var asTLLineDirections=Object.freeze({
@@ -1401,34 +2234,36 @@ var asTLLineDirections=Object.freeze({
  "RNGT": {"31":"St-Sulpice VD, Venoge sud"}
 });
 function asTLPlaceLabel(value,segment){
- var raw=String(value==null?'':value).trim(),key=raw.toUpperCase();
- var label=Object.prototype.hasOwnProperty.call(asTLPlaces,key)?asTLPlaces[key]:raw;
- if(segment&&Object.prototype.hasOwnProperty.call(asTLLineDirections,key)){
-  var line=String(segment.line==null?'':segment.line).trim();
-  if(!line){var vehicle=String(segment.vehicle==null?'':segment.vehicle).trim().match(/^(\d+)\s*[-–]\s*\d+$/);if(vehicle)line=vehicle[1];}
-  var directions=asTLLineDirections[key];
-  if(Object.prototype.hasOwnProperty.call(directions,line))return label+' · Direction '+directions[line];
+ var raw=String(value==null?'':value).trim(),key=asTLCanonicalCode(raw);
+ var row=asTLOfficialPlace(raw),line=asTLServiceLine(segment);
+ if(row){
+  var label=asTLPlaces[row.code].split(' · ')[0]+(row.quai?' · Quai '+row.quai:'');
+  if(row.depot)return label;
+  // Le terminus de relève est distinct de la direction de la prochaine course.
+  var dir=row.direction,terminal=row.terminus;
+  if(terminal&&line===terminal)dir='';
+  if(!dir&&!(terminal&&line===terminal)&&key==='SFN'&&line==='2')dir='Désert';
+  if(!dir&&!(terminal&&line===terminal)&&!row.direction&&asTLLineDirections[key]&&asTLLineDirections[key][line])dir=asTLLineDirections[key][line];
+  if(dir)label+=' · Direction '+dir;
+  if(terminal&&(!line||line===terminal))label+=' · Terminus ligne '+terminal;
+  return label;
  }
+ var label=Object.prototype.hasOwnProperty.call(asTLPlaces,key)?asTLPlaces[key]:raw;
+ var directions=asTLLineDirections[key];
+ if(segment&&directions&&Object.prototype.hasOwnProperty.call(directions,line)&&!label.includes(' · Direction '))label+=' · Direction '+directions[line];
  return label;
 }
-// Short driver codes are for Android display only; speech keeps the full stop name.
+// Affichage Android : la forme courte reste un code, la voix utilise le lieu complet.
 function asAndroidServicePlace(value,segment){
- var raw=String(value==null?'':value).trim(),key=raw.toUpperCase();
- var aliases={SF_O:'SFN',SF_S:'SFS',SF_P:'SFP',SF_B:'SFK',DBOT:'BO',BO_T:'BO'};
- var short=Object.prototype.hasOwnProperty.call(aliases,key)?aliases[key]:key;
+ var raw=String(value==null?'':value).trim(),short=asTLCanonicalCode(raw);
  if(!/^[A-Z0-9_.-]{1,12}$/.test(short)){
   var normalized=function(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')};
-  var n=normalized(raw);
-  var match=Object.keys(asTLPlaces).find(function(k){return normalized(asTLPlaces[k])===n;});
-  short=match?(aliases[match]||match):'';
+  var n=normalized(raw),matches=Object.keys(asTLPlaces).filter(function(k){return normalized(asTLPlaces[k])===n;}).map(asTLCanonicalCode);
+  var unique=Array.from(new Set(matches));short=unique.length===1?unique[0]:'';
  }
- var full=asTLPlaceLabel(raw,segment);
- var line=String(segment&&segment.line||'').trim();
- if(!line){var v=String(segment&&segment.vehicle||'').trim().match(/^(\d+)\s*[-–]\s*\d+$/);if(v)line=v[1];}
- var direction=(full.match(/·\s*Direction\s+(.+)$/i)||[])[1]||'';
- // Confirmed by the driver: line 2, Saint-François Nord, toward Désert.
- if(short==='SFN'&&line==='2'){direction='Désert';if(!/·\s*Direction\s+/i.test(full))full+=' · Direction '+direction;}
- return {full:full,short:short,direction:direction};
+ var full=asTLPlaceLabel(short||raw,segment);
+ var direction=(full.match(/·\s*Direction\s+([^·]+)/i)||[])[1]||'';
+ return {full:full,short:short,direction:direction.trim()};
 }
 // Android only: share a minimal reminder snapshot from inside the private calendar scope.
 var asAndroidApp=/\bASCalendrierAndroid\//.test(navigator.userAgent);
@@ -1579,8 +2414,8 @@ function updateBreakCountdown(){
    var v=String(s.vehicle||'').trim(),m=v.match(/^(\d+)[-–](\d+)$/),line=String(s.line||'').trim();
    if(!m||line&&line!==m[1])return;
    line=m[1];
-   var stop=resolve(asTLPlaceLabel(s.from,s),line),sm=trancheMinutes(s.start),em=trancheMinutes(s.end);
-   if(!stop||sm===null||em===null)return;
+   var official=asTLOfficialPlace(s.from),stop=resolve(asTLStopLabel(s.from,s),line),sm=trancheMinutes(s.start),em=trancheMinutes(s.end);
+   if(!asTLExactStop(stop,official)||sm===null||em===null)return;
    while(em<sm)em+=1440;
    var c={driver:driver,date:r.date,planned:b.next,end:b.next+(em-sm)*60000,line:line,vehicle:m[1]+'-'+m[2].padStart(2,'0'),code:String(s.from||'').toUpperCase(),stop:stop};
    if(now>=c.end||now>=b.end&&!tracker.hold(c))return;
@@ -3048,21 +3883,24 @@ function asSetDetailDirection(el,value){
 function asDetailDirections(r,ss){
  var api=window.asRelayTracker,options=window.asTLDepartureOptions;
  var cards=Array.from($('dialogBody').querySelectorAll('.as-tranche-direction')),lastStart=null;
- var depotNames={BO:'Borde',DBOT:'Borde',BO_T:'Borde',DP:'Perrelet',DPO:'Perrelet Ouest',DD:'Denges'};
+ var depotNames=asTLDepotNames;
  ss.forEach(function(s,i){
   var start=trancheMinutes(s.start),el=cards[i];
   if(!el)return;
-  var depot=depotNames[String(s.from||'').trim().toUpperCase()];
+  var place=asTLOfficialPlace(s.from),depot=depotNames[asTLCanonicalCode(s.from)];
   if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440}lastStart=start;
   var v=asDetailVehicle(s).toUpperCase().match(/^([MN]?\d+)(?:\s*[-–]\s*\d+)?$/);
   var line=String(s.line||'').trim().toUpperCase();
   if(!/^[MN]?\d+$/.test(line)||v&&/[-–]/.test(v[0]))line=v?v[1]:'';
+  if(depot){asSetDetailDirection(el,'Sortie dépôt '+depot);return}
   if(!line)return;
   line=line.replace(/^0+(?=\d)/,'');
-  if(depot){asSetDetailDirection(el,'Sortie dépôt '+depot);return}
+  // Une précision du lieu de relève est un repère, pas nécessairement le terminus du véhicule.
+  if(place&&place.direction&&place.terminus!==line)asSetDetailDirection(el,'Vers '+place.direction);
+  else if(place&&place.terminus===line)asSetDetailDirection(el,'Terminus ligne '+line);
   if(!options)return;
-  var label=asTLPlaceLabel(s.from,{line:line}),match=options(label,line);
-  if(!match)return;
+  var label=asTLStopLabel(s.from,{line:line}),match=options(label,line);
+  if(!match||!asTLExactStop(match.stop,place))return;
   function show(name){if(el.isConnected&&name)asSetDetailDirection(el,'Direction '+name)}
   if(match.unique){show(match.unique);return}
   if(start===null||!api||!api.trancheDirection)return;
@@ -3087,7 +3925,7 @@ function asInitServiceNote(){
  asFitServiceNote(field);requestAnimationFrame(function(){asFitServiceNote(field)});
 }
 window.addEventListener('resize',function(){asFitServiceNote($('noteText'))});
-function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var isOwner=personalDriver===r.driver;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var sickPlanned=freeCode==='M'&&/\d/.test(String(r.job||''));var onlyStatus=!!freeCode&&!sickPlanned;var job=String(r.job??'').trim();var hasJob=/\d/.test(job)||(freeCode==='M'&&!!tlDayCode(job));modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode))+(freeCode==='M'?'<p class="as-sick-planned">'+(hasJob?'JT prévu : '+esc(job)+' · '+esc(absenceInfo(job).label):'JT prévu non renseigné')+'</p>':''):(sickPlanned?'<p class="as-sick-planned">M · Malade — Service prévu, non effectué</p>':'')+'<div class="as-fiche80-span"><span>Début : '+esc(start+' '+(r.start||''))+'</span><span aria-hidden="true">→</span><span>Fin : '+esc(end+' '+(r.end||''))+'</span></div><div class="as-fiche80-metrics"><span class="as-fiche80-work">'+esc(sickPlanned?'Temps prévu':'Travail')+' : '+esc(r.work||'—')+'</span><span class="as-fiche80-bonif">Bonif. : '+esc((sickPlanned?'0h00':r.rr)||'—')+'</span><span class="as-fiche80-chs">CHS : '+esc((sickPlanned?'0.00 CHF':r.pay)||'—')+'</span></div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="as-fiche80-bus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="3"/><path d="M4 12h16M7 3v3h10V3M7 20v2m10-2v2M2 10v4m20-4v4"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg></span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line as-detail-vehicle-line"'+(/^(?:—|–|-)?$/.test(asDetailVehicle(s))?' style="display:none"':'')+'><span class="as-detail-vehicle-number">'+esc(asDetailVehicle(s))+'</span><span class="as-tranche-direction" hidden></span></div></div></div></div><div class="segment-body as-detail-segment-body">'+asDepotNotesHTML(r,ss,i)+'<div class="as-detail-segment-main">'+asTLTravelHTML(r,ss,i)+'<div class="segment-times as-service-route"><div class="as-route-stop"><span class="segment-place">'+esc(s.from||'—')+'</span><strong>'+esc(s.start||'—')+'</strong></div><span class="as-route-track" aria-hidden="true"></span><div class="as-route-stop"><span class="segment-place">'+esc(s.to||'—')+'</span><strong>'+esc(s.end||'—')+'</strong></div></div></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="as-fiche80-bus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="3"/><path d="M4 12h16M7 3v3h10V3M7 20v2m10-2v2M2 10v4m20-4v4"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg></span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+(isOwner?'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea>':'')+(isOwner?'<div class="service-actions" role="group" aria-label="Actions du service">'+(isOwner?'<button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button>':'')+'<button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>':''));document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');asOpenServiceId=r.id;asRememberTurn();if(!onlyStatus)asDetailDirections(r,ss);if(!isOwner){document.querySelector('.as-fav-header-actions')?.remove();return;}asFavoriteHeader(r);asInitServiceNote();pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this,field=$('noteText'),savedValue=field.value;btn.disabled=true;field.disabled=true;try{var value=parsed.legacy.length?parsed.legacy.join('\n')+(String(savedValue).trim()?'\n'+NOTE_SEPARATOR+'\n'+savedValue:''):savedValue;asQueueNote(r,value);field.defaultValue=savedValue;$('noteStatus').textContent='Note enregistrée sur cet appareil · synchronisation en attente.';if(navigator.onLine)void load(false);return true}catch(e){$('noteStatus').textContent='Erreur : '+e.message;return false}finally{btn.disabled=false;field.disabled=false}};$('editButton').onclick=function(){if(asCheckNote(function(){editor(id)}))editor(id)};$('deleteButton').onclick=function(){if(asCheckNote(function(){remove(id)}))remove(id)}}
+function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var isOwner=personalDriver===r.driver;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var sickPlanned=freeCode==='M'&&/\d/.test(String(r.job||''));var onlyStatus=!!freeCode&&!sickPlanned;var job=String(r.job??'').trim();var hasJob=/\d/.test(job)||(freeCode==='M'&&!!tlDayCode(job));modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode))+(freeCode==='M'?'<p class="as-sick-planned">'+(hasJob?'JT prévu : '+esc(job)+' · '+esc(absenceInfo(job).label):'JT prévu non renseigné')+'</p>':''):(sickPlanned?'<p class="as-sick-planned">M · Malade — Service prévu, non effectué</p>':'')+'<div class="as-fiche80-span"><span>Début : '+esc(start+' '+(r.start||''))+'</span><span aria-hidden="true">→</span><span>Fin : '+esc(end+' '+(r.end||''))+'</span></div><div class="as-fiche80-metrics"><span class="as-fiche80-work">'+esc(sickPlanned?'Temps prévu':'Travail')+' : '+esc(r.work||'—')+'</span><span class="as-fiche80-bonif">Bonif. : '+esc((sickPlanned?'0h00':r.rr)||'—')+'</span><span class="as-fiche80-chs">CHS : '+esc((sickPlanned?'0.00 CHF':r.pay)||'—')+'</span></div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="as-fiche80-bus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="3"/><path d="M4 12h16M7 3v3h10V3M7 20v2m10-2v2M2 10v4m20-4v4"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg></span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line as-detail-vehicle-line"'+(/^(?:—|–|-)?$/.test(asDetailVehicle(s))?' style="display:none"':'')+'><span class="as-detail-vehicle-number">'+esc(asDetailVehicle(s))+'</span><span class="as-tranche-direction" hidden></span></div></div></div></div><div class="segment-body as-detail-segment-body">'+asDepotNotesHTML(r,ss,i)+'<div class="as-detail-segment-main">'+asTLTravelHTML(r,ss,i)+'<div class="segment-times as-service-route"><div class="as-route-stop"><span class="segment-place" title="'+esc(asTLPlaceLabel(s.from,s)+(asTLOfficialPlace(s.from)?.address?' · '+asTLOfficialPlace(s.from).address:''))+'">'+esc(s.from||'—')+'</span><strong>'+esc(s.start||'—')+'</strong></div><span class="as-route-track" aria-hidden="true"></span><div class="as-route-stop"><span class="segment-place" title="'+esc(asTLPlaceLabel(s.to)+(asTLOfficialPlace(s.to)?.address?' · '+asTLOfficialPlace(s.to).address:''))+'">'+esc(s.to||'—')+'</span><strong>'+esc(s.end||'—')+'</strong></div></div></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="as-fiche80-bus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="3"/><path d="M4 12h16M7 3v3h10V3M7 20v2m10-2v2M2 10v4m20-4v4"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg></span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+(isOwner?'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea>':'')+(isOwner?'<div class="service-actions" role="group" aria-label="Actions du service">'+(isOwner?'<button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button>':'')+'<button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>':''));document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');asOpenServiceId=r.id;asRememberTurn();if(!onlyStatus)asDetailDirections(r,ss);if(!isOwner){document.querySelector('.as-fav-header-actions')?.remove();return;}asFavoriteHeader(r);asInitServiceNote();pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this,field=$('noteText'),savedValue=field.value;btn.disabled=true;field.disabled=true;try{var value=parsed.legacy.length?parsed.legacy.join('\n')+(String(savedValue).trim()?'\n'+NOTE_SEPARATOR+'\n'+savedValue:''):savedValue;asQueueNote(r,value);field.defaultValue=savedValue;$('noteStatus').textContent='Note enregistrée sur cet appareil · synchronisation en attente.';if(navigator.onLine)void load(false);return true}catch(e){$('noteStatus').textContent='Erreur : '+e.message;return false}finally{btn.disabled=false;field.disabled=false}};$('editButton').onclick=function(){if(asCheckNote(function(){editor(id)}))editor(id)};$('deleteButton').onclick=function(){if(asCheckNote(function(){remove(id)}))remove(id)}}
 
 // Native Android PDF transfer, available only from version 1.3 onward.
 var asNativePdf=null;
