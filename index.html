@@ -4174,9 +4174,10 @@ function openProfile(section){
 $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
-  const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong><small>Organisation et outils de travail</small>';
+  const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong>';
   const descriptions={reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
-  var links=profileLinks();
+  const settingsOrder=['reminders','documents','planning','info','users'];
+  var links=profileLinks().filter(link=>settingsOrder.includes(link[0])).sort((a,b)=>settingsOrder.indexOf(a[0])-settingsOrder.indexOf(b[0]));
   if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[
    ['Réglages Android',function(){location.href='https://scharnold72-max.github.io/planning-chauffeurs/__android__/settings';}],
    ['Autorisations Android',function(){location.href='https://scharnold72-max.github.io/planning-chauffeurs/__android__/permissions';}],
@@ -4185,7 +4186,7 @@ $('profileButton').onclick=function(){
   panel.replaceChildren(heading,...links.map(function(link){
    const button=document.createElement('button');
    button.type='button';
-   if(link[0]==='info'){button.id='asSettingsInfo';button.style.setProperty('order','9999','important');button.style.setProperty('margin-top','4px','important');button.style.setProperty('border-top','1px solid #dce4ec','important');}
+   if(link[0]==='info'){button.id='asSettingsInfo';button.style.setProperty('margin-top','4px','important');button.style.setProperty('border-top','1px solid #dce4ec','important');}
    button.innerHTML='<svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+link[2]+'</svg><span class="as-enterprise-menu-copy"><strong>'+esc(link[1])+'</strong><small>'+esc(descriptions[link[0]]||'')+'</small></span>';
    if(!link[4]||!link[4].length){button.onclick=function(){closeHeaderMenus();link[3]()};return button}
     const group=document.createElement('div'),submenu=document.createElement('div'),chevron=document.createElement('span');
@@ -4196,8 +4197,7 @@ $('profileButton').onclick=function(){
     button.onclick=function(){var expand=submenu.hidden;panel.querySelectorAll('.as-settings-submenu').forEach(function(el){el.hidden=true});panel.querySelectorAll('.as-settings-group').forEach(function(el){el.setAttribute('aria-expanded','false')});submenu.hidden=!expand;button.setAttribute('aria-expanded',String(expand));positionHeaderMenu('settingsMenu','profileButton')};
     group.append(button,submenu);return group;
   }));
-  // Info est un pied de menu : toujours après les outils, y compris en Android.
-  const info=panel.querySelector('#asSettingsInfo');if(info)panel.appendChild(info);
+  // L'administration, réservée à Arnold, reste après Info.
  }
  panel.onscroll=positionSettingsFlyout;
  toggleHeaderMenu('settingsMenu','profileButton');
