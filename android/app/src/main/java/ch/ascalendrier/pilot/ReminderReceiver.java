@@ -65,7 +65,7 @@ public class ReminderReceiver extends BroadcastReceiver {
  }
  static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
  static String timerDetails(JSONObject x){
-  if(FloatingTimerService.serviceBand(x))return FloatingTimerService.bandDetails(x);
+  if(FloatingTimerService.serviceBand(x))return FloatingTimerService.notificationDetails(x);
   String time=new java.text.SimpleDateFormat("HH:mm",java.util.Locale.FRANCE).format(new java.util.Date(x.optLong("eventAt",x.optLong("end"))));
   String place=x.optString("place","").trim();
   if(!"personal".equals(x.optString("kind")))place=VoiceAnnouncement.fullPlace(place);

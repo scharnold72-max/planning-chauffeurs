@@ -391,7 +391,7 @@ public class MainActivity extends Activity {
  }
  private void addTimer(JSONArray a,long at,long end,long eventAt,String title,String place,String kind,JSONObject source)throws JSONException{
   if(end<=System.currentTimeMillis())return;
-  JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("eventAt",eventAt);o.put("title",title);o.put("timer",true);o.put("kind",kind);o.put("place",place.length()>120?place.substring(0,120):place);if(!"personal".equals(kind)){for(String key:new String[]{"driver","vehicle","displayPlace"}){String v=source.optString(key,"").trim();if(!v.isEmpty())o.put(key,v.substring(0,Math.min(v.length(),120)));}}a.put(o);
+  JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("eventAt",eventAt);o.put("title",title);o.put("timer",true);o.put("kind",kind);o.put("place",place.length()>120?place.substring(0,120):place);if(!"personal".equals(kind)){for(String key:new String[]{"driver","vehicle","displayPlace","displayDirection"}){String v=source.optString(key,"").trim();if(!v.isEmpty())o.put(key,v.substring(0,Math.min(v.length(),120)));}}a.put(o);
  }
  private void add(JSONArray a,long at,long end,String title,boolean timer)throws JSONException{if(end<=System.currentTimeMillis())return;JSONObject o=new JSONObject();o.put("at",at);o.put("end",end);o.put("title",title);o.put("timer",timer);a.put(o);}
 }

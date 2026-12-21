@@ -28,7 +28,7 @@ public class FloatingTimerService extends Service {
   JSONObject item=currentTimer();
   startForeground(ID,countdown(item));
   if(serviceBand(item)&&!item.optBoolean("test"))n.cancel(ReminderReceiver.id(item)); // avoid a second, differently styled timer after the foreground strip is active
-  notifiedEnd=item==null?0:item.optLong("end");notifiedTitle=item==null?"":bandTitle(item);notifiedDetails=item==null?"":bandDetails(item);notifiedPromoted=shouldPromote(item);
+  notifiedEnd=item==null?0:item.optLong("end");notifiedTitle=item==null?"":bandTitle(item);notifiedDetails=item==null?"":notificationDetails(item);notifiedPromoted=shouldPromote(item);
   handler.removeCallbacks(tick);refresh();return START_NOT_STICKY;
  }
  private boolean shouldPromote(JSONObject item){
@@ -48,10 +48,16 @@ public class FloatingTimerService extends Service {
   return s.matches("[\\p{Pd}—–-]+")?"":s;
  }
  static String eventPlace(JSONObject item){
-  String s=item.optString("displayPlace","").trim();
-  if(s.isEmpty())s=item.optString("place","").trim();
-  s=s.split("\\s*·\\s*Direction\\s+",2)[0].trim();
-  return VoiceAnnouncement.fullPlace(s);
+  String shortCode=item.optString("displayPlace","").trim().toUpperCase(Locale.ROOT);
+  if(shortCode.matches("[A-Z0-9_.-]{1,12}"))return shortCode;
+  String previous=item.optString("place","").trim();
+  if(previous.isEmpty())previous=item.optString("displayPlace","").trim();
+  return compactPlace(previous);
+ }
+ static String eventDirection(JSONObject item){
+  String dir=item.optString("displayDirection","").trim();
+  if(dir.isEmpty()){String[] parts=item.optString("place","").split("\\s*·\\s*Direction\\s+",2);if(parts.length==2)dir=parts[1].trim();}
+  return dir;
  }
  static String normalized(String s){
   return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").toUpperCase(Locale.ROOT).replaceAll("[\\s\\p{Pd}]+"," ").trim();
@@ -76,24 +82,30 @@ public class FloatingTimerService extends Service {
   String place=eventPlace(item);
   return (bus.isEmpty()?"":"🚌 "+bus+" · ")+(place.isEmpty()?"":place+" · ")+eventTime(item);
  }
- // The existing AS Launcher accepts a single-word location in Android's textual notification metadata.
- // Keep that compatibility string separate from the visible, complete location.
+ // Never produce a joined-up place name. Retain existing TL codes, or known aliases.
  static String compactPlace(String s){
-  String n=normalized(s);
-  if(n.contains("BORDE")&&depot(s))return "Borde";
-  if(n.contains("PERRELET")&&depot(s))return n.contains("OUEST")?"DPO":"Perrelet";
-  if(n.contains("DENGES")&&depot(s))return "Denges";
+  String source=s.trim().split("\\s*·\\s*",2)[0].trim();
+  String n=normalized(source);
+  if(n.contains("BORDE")&&depot(source))return "BO";
+  if(n.contains("PERRELET")&&depot(source))return n.contains("OUEST")?"DPO":"DP";
+  if(n.contains("DENGES")&&depot(source))return "DD";
   if(n.equals("SAINT FRANCOIS SUD"))return "SFS";
   if(n.equals("SAINT FRANCOIS NORD"))return "SFN";
   if(n.equals("SAINT FRANCOIS POSTE"))return "SFP";
-  if(n.equals("PONT CHAUDRON"))return "Chaudron";
+  if(n.equals("PONT CHAUDRON"))return "PTD";
   if(n.equals("VIEUX MOULIN MONTE"))return "VMM";
   if(n.equals("PULLY VAL VERT")||n.equals("VAL VERT"))return "VVU";
-  return s.replaceAll("[^A-Za-z0-9À-ÿ]","");
+  String upper=source.toUpperCase(Locale.ROOT);
+  return upper.matches("[A-Z0-9_.-]{1,12}")?upper:"";
+ }
+ static String notificationDetails(JSONObject item){
+  if(!serviceBand(item))return ReminderReceiver.timerDetails(item);
+  String bus=formatVehicle(item.optString("vehicle","")),place=eventPlace(item),dir=eventDirection(item);
+  return (bus.isEmpty()?"":"🚌 "+bus+" · ")+(place.isEmpty()?"":place+(dir.isEmpty()?"":" direction "+dir)+" · ")+eventTime(item);
  }
  static String compactRoute(JSONObject item){
   if(!serviceBand(item))return "";
-  String bus=formatVehicle(item.optString("vehicle","")),place=compactPlace(eventPlace(item));
+  String bus=formatVehicle(item.optString("vehicle","")),place=eventPlace(item);
   if(bus.isEmpty()||place.isEmpty())return "";
   return bus+" · "+place+" · "+eventTime(item);
  }
@@ -106,12 +118,15 @@ public class FloatingTimerService extends Service {
   boolean band=serviceBand(item);
   String title=item==null?"Minuteur":bandTitle(item);
   String detail=item==null||"personal".equals(item.optString("kind"))?"Temps restant":bandDetails(item);
-  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_as_notification).setContentTitle(title).setContentText(detail).setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_STOPWATCH).addAction(new Notification.Action.Builder(null,"Masquer",stopAction).build());
+  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_as_notification).setContentTitle(title).setContentText(band?notificationDetails(item):detail).setContentIntent(ReminderReceiver.open(this)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setCategory(Notification.CATEGORY_STOPWATCH).addAction(new Notification.Action.Builder(null,"Masquer",stopAction).build());
   if(end>System.currentTimeMillis())b.setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
   if(band){
    RemoteViews view=new RemoteViews(getPackageName(),R.layout.as_timer_band);
    view.setTextViewText(R.id.as_timer_heading,title);
    view.setTextViewText(R.id.as_timer_details,detail);
+   String dir=eventDirection(item);
+   view.setTextViewText(R.id.as_timer_direction,dir.isEmpty()?"":"Direction "+dir);
+   view.setViewVisibility(R.id.as_timer_direction,dir.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
    view.setChronometer(R.id.as_timer_value,SystemClock.elapsedRealtime()+Math.max(0,end-System.currentTimeMillis()),null,true);
    view.setChronometerCountDown(R.id.as_timer_value,true);
    b.setColor(0xff9c202d).setColorized(true).setCustomContentView(view).setCustomBigContentView(view).setStyle(new Notification.DecoratedCustomViewStyle());
@@ -131,7 +146,7 @@ public class FloatingTimerService extends Service {
  private void refresh(){
   long now=System.currentTimeMillis();JSONObject item=currentTimer();long end=item==null?0:item.optLong("end");
   if(end<=now||(testUntil<=now&&end<=ReminderReceiver.prefs(this).getLong("floatingDismissedUntil",0))){stopSelf();return;}
-  String title=bandTitle(item),summary=bandDetails(item);
+  String title=bandTitle(item),summary=notificationDetails(item);
   boolean promote=shouldPromote(item);
   if(end!=notifiedEnd||!title.equals(notifiedTitle)||!summary.equals(notifiedDetails)||promote!=notifiedPromoted){NotificationManager n=getSystemService(NotificationManager.class);if(serviceBand(item)&&!item.optBoolean("test"))n.cancel(ReminderReceiver.id(item));n.notify(ID,countdown(item));notifiedEnd=end;notifiedTitle=title;notifiedDetails=summary;notifiedPromoted=promote;}
   // Notification chronometers continue to run on the lock screen; never create an application overlay.
