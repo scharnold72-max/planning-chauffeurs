@@ -1411,6 +1411,25 @@ function asTLPlaceLabel(value,segment){
  }
  return label;
 }
+// Short driver codes are for Android display only; speech keeps the full stop name.
+function asAndroidServicePlace(value,segment){
+ var raw=String(value==null?'':value).trim(),key=raw.toUpperCase();
+ var aliases={SF_O:'SFN',SF_S:'SFS',SF_P:'SFP',SF_B:'SFK',DBOT:'BO',BO_T:'BO'};
+ var short=Object.prototype.hasOwnProperty.call(aliases,key)?aliases[key]:key;
+ if(!/^[A-Z0-9_.-]{1,12}$/.test(short)){
+  var normalized=function(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')};
+  var n=normalized(raw);
+  var match=Object.keys(asTLPlaces).find(function(k){return normalized(asTLPlaces[k])===n;});
+  short=match?(aliases[match]||match):'';
+ }
+ var full=asTLPlaceLabel(raw,segment);
+ var line=String(segment&&segment.line||'').trim();
+ if(!line){var v=String(segment&&segment.vehicle||'').trim().match(/^(\d+)\s*[-–]\s*\d+$/);if(v)line=v[1];}
+ var direction=(full.match(/·\s*Direction\s+(.+)$/i)||[])[1]||'';
+ // Confirmed by the driver: line 2, Saint-François Nord, toward Désert.
+ if(short==='SFN'&&line==='2'){direction='Désert';if(!/·\s*Direction\s+/i.test(full))full+=' · Direction '+direction;}
+ return {full:full,short:short,direction:direction};
+}
 // Android only: share a minimal reminder snapshot from inside the private calendar scope.
 var asAndroidApp=/\bASCalendrierAndroid\//.test(navigator.userAgent);
 if(asAndroidApp){
@@ -1428,8 +1447,8 @@ if(asAndroidApp){
      if(absenceCode(r))continue;
      var ss=serviceTranches(r),m=trancheMinutes(r.start);var first=ss[0]||{};
      if(m===null&&ss.length)m=trancheMinutes(ss[0].start);
-     if(m!==null){var t=shiftInstant(r.date,m);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:asTLPlaceLabel(first.from||r.service||'',first).slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(first.vehicle||first.line||'').slice(0,40),displayPlace:asTLPlaceLabel(first.from||r.service||'',first).slice(0,120)});}
-     for(var b of trancheBreaks(r)){if(b.end>now&&b.start<max&&b.end>b.start)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:asTLPlaceLabel(b.segment.from||'',b.segment).slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(b.segment.vehicle||b.segment.line||'').slice(0,40),displayPlace:asTLPlaceLabel(b.segment.from||'',b.segment).slice(0,120)});}
+     if(m!==null){var t=shiftInstant(r.date,m),p=asAndroidServicePlace(first.from||r.service||'',first);if(t>now&&t<max)items.push({kind:'work',t:t,lead:reminderLead('work'),place:p.full.slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(first.vehicle||first.line||'').slice(0,40),displayPlace:p.short,displayDirection:p.direction.slice(0,120)});}
+     for(var b of trancheBreaks(r)){var p=asAndroidServicePlace(b.segment.from||'',b.segment);if(b.end>now&&b.start<max&&b.end>b.start)items.push({kind:'pause',t:b.end,start:b.start,eventAt:b.next,place:p.full.slice(0,120),driver:String(personalDriver||'').slice(0,80),vehicle:String(b.segment.vehicle||b.segment.line||'').slice(0,40),displayPlace:p.short,displayDirection:p.direction.slice(0,120)});}
     }catch(e){console.warn('Rappel journée indisponible',e);}
    }
    return {items:items,loaded:true};
@@ -3811,7 +3830,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=71').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=72').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 
