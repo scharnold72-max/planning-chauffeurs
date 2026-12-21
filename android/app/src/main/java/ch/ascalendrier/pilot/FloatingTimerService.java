@@ -101,7 +101,7 @@ public class FloatingTimerService extends Service {
  static String notificationDetails(JSONObject item){
   if(!serviceBand(item))return ReminderReceiver.timerDetails(item);
   String bus=formatVehicle(item.optString("vehicle","")),place=eventPlace(item),dir=eventDirection(item);
-  return (bus.isEmpty()?"":"🚌 "+bus+" · ")+(place.isEmpty()?"":place+(dir.isEmpty()?"":" direction "+dir)+" · ")+eventTime(item);
+  return (bus.isEmpty()?"":"🚌 "+bus+" · ")+(place.isEmpty()?"":place+(dir.isEmpty()?"":" / direction "+dir)+" · ")+eventTime(item);
  }
  static String compactRoute(JSONObject item){
   if(!serviceBand(item))return "";
@@ -123,9 +123,9 @@ public class FloatingTimerService extends Service {
   if(band){
    RemoteViews view=new RemoteViews(getPackageName(),R.layout.as_timer_band);
    view.setTextViewText(R.id.as_timer_heading,title);
-   view.setTextViewText(R.id.as_timer_details,detail);
-   String dir=eventDirection(item);
-   view.setTextViewText(R.id.as_timer_direction,dir.isEmpty()?"":"Direction "+dir);
+   String dir=eventDirection(item),code=eventPlace(item),bus=formatVehicle(item.optString("vehicle",""));
+   view.setTextViewText(R.id.as_timer_details,dir.isEmpty()?detail:(bus.isEmpty()?"":"🚌 "+bus+" · ")+eventTime(item));
+   view.setTextViewText(R.id.as_timer_direction,dir.isEmpty()?"":(code.isEmpty()?"":code+" / ")+"direction "+dir);
    view.setViewVisibility(R.id.as_timer_direction,dir.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
    view.setChronometer(R.id.as_timer_value,SystemClock.elapsedRealtime()+Math.max(0,end-System.currentTimeMillis()),null,true);
    view.setChronometerCountDown(R.id.as_timer_value,true);
