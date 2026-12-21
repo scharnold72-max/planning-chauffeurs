@@ -3072,7 +3072,22 @@ function asDetailDirections(r,ss){
  });
 }
 
-function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var isOwner=personalDriver===r.driver;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var sickPlanned=freeCode==='M'&&/\d/.test(String(r.job||''));var onlyStatus=!!freeCode&&!sickPlanned;var job=String(r.job??'').trim();var hasJob=/\d/.test(job)||(freeCode==='M'&&!!tlDayCode(job));modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode))+(freeCode==='M'?'<p class="as-sick-planned">'+(hasJob?'JT prévu : '+esc(job)+' · '+esc(absenceInfo(job).label):'JT prévu non renseigné')+'</p>':''):(sickPlanned?'<p class="as-sick-planned">M · Malade — Service prévu, non effectué</p>':'')+'<div class="detailgrid">'+box('Début',start+' '+(r.start||''))+box('Fin',end+' '+(r.end||''))+'</div><div class="detailgrid three">'+box(sickPlanned?'Temps prévu':'Temps de travail',r.work)+box('Bonif.',sickPlanned?'0h00':r.rr)+box('CHS',sickPlanned?'0.00 CHF':r.pay)+'</div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line as-detail-vehicle-line"'+(/^(?:—|–|-)?$/.test(asDetailVehicle(s))?' style="display:none"':'')+'><span class="as-detail-vehicle-number">'+esc(asDetailVehicle(s))+'</span><span class="as-tranche-direction" hidden></span></div></div></div></div><div class="segment-body as-detail-segment-body">'+asDepotNotesHTML(r,ss,i)+'<div class="as-detail-segment-main">'+asTLTravelHTML(r,ss,i)+'<div class="segment-times"><span class="segment-place">'+esc(s.from)+'</span> '+esc(s.start)+' – '+esc(s.end)+' <span class="segment-place">'+esc(s.to)+'</span></div></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+(isOwner?'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea>':'')+(isOwner?'<div class="service-actions" role="group" aria-label="Actions du service">'+(isOwner?'<button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button>':'')+'<button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>':''));document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');asOpenServiceId=r.id;asRememberTurn();if(!onlyStatus)asDetailDirections(r,ss);if(!isOwner){document.querySelector('.as-fav-header-actions')?.remove();return;}asFavoriteHeader(r);pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this,field=$('noteText'),savedValue=field.value;btn.disabled=true;field.disabled=true;try{var value=parsed.legacy.length?parsed.legacy.join('\n')+(String(savedValue).trim()?'\n'+NOTE_SEPARATOR+'\n'+savedValue:''):savedValue;asQueueNote(r,value);field.defaultValue=savedValue;$('noteStatus').textContent='Note enregistrée sur cet appareil · synchronisation en attente.';if(navigator.onLine)void load(false);return true}catch(e){$('noteStatus').textContent='Erreur : '+e.message;return false}finally{btn.disabled=false;field.disabled=false}};$('editButton').onclick=function(){if(asCheckNote(function(){editor(id)}))editor(id)};$('deleteButton').onclick=function(){if(asCheckNote(function(){remove(id)}))remove(id)}}
+// Ajustement automatique de la note, y compris les notes déjà enregistrées.
+function asFitServiceNote(field){
+ if(!field||!field.isConnected||!field.getClientRects().length)return;
+ field.style.setProperty('height','auto','important');
+ const css=getComputedStyle(field);
+ const border=(parseFloat(css.borderTopWidth)||0)+(parseFloat(css.borderBottomWidth)||0);
+ const min=parseFloat(css.minHeight)||0;
+ field.style.setProperty('height',Math.max(min,Math.ceil(field.scrollHeight+border))+'px','important');
+}
+function asInitServiceNote(){
+ const field=$('noteText');if(!field)return;
+ field.addEventListener('input',function(){asFitServiceNote(field)});
+ asFitServiceNote(field);requestAnimationFrame(function(){asFitServiceNote(field)});
+}
+window.addEventListener('resize',function(){asFitServiceNote($('noteText'))});
+function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var isOwner=personalDriver===r.driver;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var sickPlanned=freeCode==='M'&&/\d/.test(String(r.job||''));var onlyStatus=!!freeCode&&!sickPlanned;var job=String(r.job??'').trim();var hasJob=/\d/.test(job)||(freeCode==='M'&&!!tlDayCode(job));modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode))+(freeCode==='M'?'<p class="as-sick-planned">'+(hasJob?'JT prévu : '+esc(job)+' · '+esc(absenceInfo(job).label):'JT prévu non renseigné')+'</p>':''):(sickPlanned?'<p class="as-sick-planned">M · Malade — Service prévu, non effectué</p>':'')+'<div class="detailgrid">'+box('Début',start+' '+(r.start||''))+box('Fin',end+' '+(r.end||''))+'</div><div class="detailgrid three">'+box(sickPlanned?'Temps prévu':'Temps de travail',r.work)+box('Bonif.',sickPlanned?'0h00':r.rr)+box('CHS',sickPlanned?'0.00 CHF':r.pay)+'</div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line as-detail-vehicle-line"'+(/^(?:—|–|-)?$/.test(asDetailVehicle(s))?' style="display:none"':'')+'><span class="as-detail-vehicle-number">'+esc(asDetailVehicle(s))+'</span><span class="as-tranche-direction" hidden></span></div></div></div></div><div class="segment-body as-detail-segment-body">'+asDepotNotesHTML(r,ss,i)+'<div class="as-detail-segment-main">'+asTLTravelHTML(r,ss,i)+'<div class="segment-times"><span class="segment-place">'+esc(s.from)+'</span> '+esc(s.start)+' – '+esc(s.end)+' <span class="segment-place">'+esc(s.to)+'</span></div></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="segment-bus" aria-hidden="true">🚌</span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+(isOwner?'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea>':'')+(isOwner?'<div class="service-actions" role="group" aria-label="Actions du service">'+(isOwner?'<button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button>':'')+'<button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button><button type="button" id="pdfChoose" aria-label="Choisir un PDF">PDF</button><input type="file" id="pdfInput" class="hidden" accept="application/pdf,.pdf" aria-label="Choisir un PDF"></div><p id="noteStatus" class="muted" role="status"></p><div class="pdf-panel"><div id="pdfList" aria-live="polite"></div><div id="pdfStatus" class="pdf-status" aria-live="polite"></div></div>':''));document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');asOpenServiceId=r.id;asRememberTurn();if(!onlyStatus)asDetailDirections(r,ss);if(!isOwner){document.querySelector('.as-fav-header-actions')?.remove();return;}asFavoriteHeader(r);asInitServiceNote();pdfInit(r);$('pdfChoose').onclick=function(){$('pdfInput').click()};$('saveNoteButton').onclick=async function(){var btn=this,field=$('noteText'),savedValue=field.value;btn.disabled=true;field.disabled=true;try{var value=parsed.legacy.length?parsed.legacy.join('\n')+(String(savedValue).trim()?'\n'+NOTE_SEPARATOR+'\n'+savedValue:''):savedValue;asQueueNote(r,value);field.defaultValue=savedValue;$('noteStatus').textContent='Note enregistrée sur cet appareil · synchronisation en attente.';if(navigator.onLine)void load(false);return true}catch(e){$('noteStatus').textContent='Erreur : '+e.message;return false}finally{btn.disabled=false;field.disabled=false}};$('editButton').onclick=function(){if(asCheckNote(function(){editor(id)}))editor(id)};$('deleteButton').onclick=function(){if(asCheckNote(function(){remove(id)}))remove(id)}}
 
 // Native Android PDF transfer, available only from version 1.3 onward.
 var asNativePdf=null;
@@ -6100,4 +6115,45 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
+<style id="as-compact-planning-notes-stops-v75">
+/* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
+ min-height:40px!important;padding:5px 8px!important;gap:7px!important;
+}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service .service-text{
+ display:grid!important;grid-template-columns:minmax(0,clamp(64px,23vw,128px)) minmax(0,1fr);
+ align-items:center;column-gap:8px;row-gap:2px;overflow:visible!important;
+}
+#planningMain #agenda .service-text .as-enterprise-driver{
+ display:block!important;min-width:0;line-height:1.25;overflow-wrap:anywhere;
+}
+#planningMain #agenda .service-text .as-enterprise-service{
+ display:block!important;margin:0!important;min-width:0;line-height:1.25;overflow-wrap:break-word;
+}
+#planningMain #agenda .service-text .as-agenda-planned{grid-column:2;min-width:0}
+@media(max-width:360px){
+ html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service .service-text{
+  grid-template-columns:minmax(0,67px) minmax(0,1fr);column-gap:5px;
+ }
+}
+#overlay .service-detail-dialog #noteText{
+ overflow:hidden!important;resize:none!important;max-height:none!important;box-sizing:border-box;
+}
+@media(max-width:600px){
+ html[data-mode][data-mode] #overlay .service-detail-dialog #noteText{min-height:42px!important}
+}
+/* Les départs et la carte restent des actions distinctes, avec de vraies cibles tactiles. */
+html #asNetwork .net-stop-row{gap:12px!important;min-height:44px!important}
+html #asNetwork .net-stop-name{gap:6px!important;min-height:44px!important;padding:6px 0!important;min-width:0}
+html #asNetwork .net-stop-name > span:first-child{min-width:0;overflow-wrap:break-word}
+html #asNetwork .net-stop-chevron{
+ display:grid;place-items:center;flex:0 0 44px;min-width:44px;height:44px;
+ font-size:25px!important;line-height:1;opacity:1;touch-action:manipulation;
+}
+html #asNetwork .net-loc{
+ display:grid;place-items:center;flex:0 0 44px;min-width:44px;min-height:44px;
+ padding:0!important;font-size:25px!important;line-height:1;border-radius:8px;touch-action:manipulation;
+}
+@media(max-width:360px){html #asNetwork .net-stop-row{gap:8px!important}}
+</style>
 </body></html>
