@@ -91,7 +91,7 @@ style.textContent=`
 #asNetwork .net-back{font-size:23px;width:42px;height:42px;padding:0;flex:none}
 #asNetwork .net-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px}
 #asNetwork .net-search{width:100%;border-radius:12px;border:1px solid var(--unified-line,#d9e1e8);padding:10px 12px;background:var(--unified-day,#edf2f6);font-size:14px}
-#asNetwork .net-trip-planner{display:block;width:100%;padding:10px;font-size:13px;font-weight:700;margin-bottom:8px}
+#asNetwork .net-trip-planner{display:block;width:100%;padding:14px 10px;font-size:18px;font-weight:400;margin-bottom:12px;border:1px solid var(--unified-line,#d9e1e8);background:var(--unified-day,#edf2f6);text-align:center}
 #asNetwork .net-card-copy{flex:1;min-width:0}
 #asNetwork .net-found{font-size:12px;margin:9px 0 5px;color:var(--unified-muted,#53677b)}
 #asNetwork .net-suggestions{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:5px 0 8px;font-size:11px;color:var(--unified-muted,#53677b)}
@@ -99,10 +99,10 @@ style.textContent=`
 #asNetwork .net-stops li.net-match{background:var(--unified-day,#edf2f6);border-radius:6px}
 #asNetwork .net-stops li.net-match .net-stop-name{font-weight:800;color:var(--line-color,#245984)}
 #asNetwork .net-section{font-size:12px;font-weight:750;margin:14px 0 7px;color:var(--unified-muted,#53677b)}
-#asNetwork .net-lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px}
-#asNetwork .net-line{display:flex;align-items:center;text-align:left;gap:8px;width:100%;min-height:55px;padding:8px;background:var(--unified-day,#eff3f7)}
+#asNetwork .net-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+#asNetwork .net-line{display:flex;align-items:center;text-align:left;gap:8px;width:100%;min-height:40px;padding:5px 8px;background:var(--unified-day,#eff3f7)}
 #asNetwork .net-number{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:34px;padding:0 6px;border-radius:8px;font-size:17px;font-weight:800;background:var(--line-color,#245984);color:white;-webkit-text-fill-color:white;flex:none}
-#asNetwork .net-line strong{display:block;font-size:12px;line-height:1.3;white-space:pre-line;overflow-wrap:anywhere}
+#asNetwork .net-route-label{display:block;font-size:clamp(10px,3.6vw,14px);line-height:1.3;font-weight:400;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 #asNetwork .net-line small{display:block;font-size:10px;line-height:1.3;color:var(--unified-muted,#53677b);margin-top:2px}
 #asNetwork .net-line .net-chevron{margin-left:auto;font-size:20px;opacity:.65}
 #asNetwork .net-controls{display:grid;gap:10px;margin-bottom:12px}
@@ -154,10 +154,11 @@ style.textContent=`
 #asNetwork .net-dep-head strong{font-size:13px}
 #asNetwork .net-dep-head small,#asNetwork .net-dep-entry small{display:block;font-size:10px;font-weight:500;color:var(--unified-muted,#53677b);margin-top:2px}
 #asNetwork .net-dep-refresh{padding:5px 9px;font-size:17px;line-height:1;border-radius:8px}
-#asNetwork .net-dep-entry{border-top:1px solid var(--unified-line,#d9e1e8);padding:8px 0}
+#asNetwork .net-dep-entry{border-top:1px solid var(--unified-line,#d9e1e8);padding:6px 0}
 #asNetwork .net-dep-entry:first-child{margin-top:8px}
-#asNetwork .net-dep-entry strong{font-size:15px;font-variant-numeric:tabular-nums}
-#asNetwork .net-dep-entry b{font-size:15px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#asNetwork .net-dep-entry strong{font-size:15px;font-weight:400;font-variant-numeric:tabular-nums}
+#asNetwork .net-live-note{font-size:11px;font-weight:400;color:var(--unified-muted,#53677b);margin:8px 0 3px}
+#asNetwork .net-dep-entry b{font-size:15px;font-weight:400;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #asNetwork .net-dep-entry b.net-soon{color:#278052}
 #asNetwork .net-delay{font-size:11px;color:#d05050}
 #asNetwork .net-early{font-size:11px;color:#278052}
@@ -181,7 +182,7 @@ style.textContent=`
 #asNetwork .net-map-attribution a{color:inherit;text-decoration:underline}
 #asNetwork .net-selected{background:var(--unified-day,#edf2f6);border-radius:10px;padding:12px;font-size:13px}
 #asNetwork .net-note{font-size:11px;line-height:1.4;color:var(--unified-muted,#53677b);margin:8px 0}
-@media(max-width:600px){#asNetwork[open]{width:100%;height:100%;max-height:100%;border:0;border-radius:0}#asNetwork header{padding:12px}#asNetwork .net-body{padding:12px}#asNetwork .net-lines{grid-template-columns:1fr 1fr;gap:6px}#asNetwork .net-line{padding:6px;gap:6px;min-height:58px}#asNetwork .net-line .net-number{min-width:32px;height:32px;font-size:15px;padding:0 5px}#asNetwork .net-line strong{font-size:11px}#asNetwork .net-line small{font-size:10px}#asNetwork .net-chevron{display:none}#asNetwork .net-controls{grid-template-columns:1fr;gap:7px}}
+@media(max-width:600px){#asNetwork[open]{width:100%;height:100%;max-height:100%;border:0;border-radius:0}#asNetwork header{padding:12px}#asNetwork .net-body{padding:12px}#asNetwork .net-lines{grid-template-columns:minmax(0,1fr);gap:5px}#asNetwork .net-line{padding:5px 6px;gap:6px;min-height:40px}#asNetwork .net-line .net-number{min-width:32px;height:32px;font-size:15px;padding:0 5px}#asNetwork .net-line strong{font-size:11px}#asNetwork .net-line small{font-size:10px}#asNetwork .net-chevron{display:none}#asNetwork .net-controls{grid-template-columns:1fr;gap:7px}}
 `;
 document.body.append(style);
 const root=document.createElement('dialog');root.id='asNetwork';root.setAttribute('aria-labelledby','netTitle');document.body.append(root);
@@ -195,7 +196,7 @@ function frame(title,sub,back){
 }
 function mainEnds(l){
  const [a,b]=primary(l);
- return l.id==='1'?short(a)+' ↔ '+short(b)+'\n↔ EPFL/Colladon':short(a)+' ↔ '+short(b);
+ return l.id==='1'?short(a)+' – '+short(b)+' / EPFL/Colladon':short(a)+' ↔ '+short(b);
 }
 function originOptions(l){const [a,b]=primary(l);return distinct([a,b,...regularPatterns(l).map(p=>p.start)])}
 function destinationOptions(l,from){return distinct(regularPatterns(l).filter(p=>p.start===from).map(p=>p.end))}
@@ -218,9 +219,11 @@ function showLines(){
   const others=found.other.length?'<div class="net-suggestions"><span>Autres arrêts :</span>'+found.other.slice(0,6).map(n=>'<button type="button" data-stop="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div>':'';
   const cards=['Bus','Tramway','Métro','Bus de nuit'].map(t=>{
    const items=found.items.filter(l=>l.type===t);
-   return items.length?'<h3 class="net-section">'+esc(t==='Bus'?'Bus et trolleybus':t)+'</h3><div class="net-lines">'+items.map(l=>'<button class="net-line" data-line="'+esc(l.id)+'" style="--line-color:'+color(l)+'"><span class="net-number">'+esc(l.id)+'</span><span class="net-card-copy"><strong>'+esc(mainEnds(l))+'</strong><small>'+esc(type(l))+(l.id==='1'?' · Colladon en semaine':'')+'</small></span><span class="net-chevron" aria-hidden="true">›</span></button>').join('')+'</div>':'';
+   return items.length?'<h3 class="net-section">'+esc(t==='Bus'?'Bus et trolleybus':t)+'</h3><div class="net-lines">'+items.map(l=>'<button class="net-line" data-line="'+esc(l.id)+'" style="--line-color:'+color(l)+'"><span class="net-number">'+esc(l.id)+'</span><span class="net-card-copy"><span class="net-route-label" title="'+esc(mainEnds(l))+'">'+esc(mainEnds(l))+'</span></span><span class="net-chevron" aria-hidden="true">›</span></button>').join('')+'</div>':'';
   }).join('');
   results.innerHTML=suggestions+others+(cards||'<p class="net-found">Aucune ligne trouvée.</p>');
+  const fitRows=()=>results.querySelectorAll('.net-route-label').forEach(el=>{el.style.fontSize='';let size=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth+1&&size>10){size=Math.max(10,size-.5);el.style.fontSize=size+'px';}});
+  requestAnimationFrame(fitRows);
   results.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{query=b.dataset.stop;field.value=query;paint()});
   results.querySelectorAll('[data-line]').forEach(b=>b.onclick=()=>{
    line=DATA.lines.find(l=>l.id===b.dataset.line);matchedNames=new Set(found.names);
@@ -351,10 +354,8 @@ const departureMemory=new Map();
 function departurePending(d,now){return d.time<now-10000;}
 function departureRelevant(d,now){return !departurePending(d,now)||now-d.time<=(d.live?DEP_LIVE_GRACE:DEP_LOOKBACK);}
 function departureSelection(items,now){
- const relevant=items.filter(d=>departureRelevant(d,now));
- const pending=relevant.filter(d=>departurePending(d,now)).sort((a,b)=>b.time-a.time);
- const next=relevant.filter(d=>!departurePending(d,now)).sort((a,b)=>a.time-b.time).slice(0,3);
- return [...pending,...next];
+ // An elapsed theoretical or estimated time does not prove actual passage.
+ return items.filter(d=>d.time>=now).sort((a,b)=>a.time-b.time).slice(0,3);
 }
 function mergeDepartureItems(previous,all,settled,now){
  const merged=new Map();
@@ -403,13 +404,14 @@ function watchDepartures(panel,c){
   const now=Date.now();items=items.filter(d=>departureRelevant(d,now));
   const active=departureSelection(items,now);
   displayKey=active.map(d=>d.key+'|'+departurePending(d,now)).join(';');
+  const noLive=active.length>0&&active.every(d=>!d.live||!d.fresh);
   panel.innerHTML='<div class="net-dep-head"><div><strong>Prochains départs</strong><small>Direction '+esc(c.dest)+'</small></div><button class="net-dep-refresh" type="button" aria-label="Actualiser les prochains départs" title="Actualiser" '+(busy?'disabled':'')+'>↻</button></div>'+
+   (noLive?'<p class="net-live-note" role="status">Temps réel indisponible · Horaires indicatifs</p>':'')+
    (active.length?'<div class="net-dep-list">'+active.map(d=>{
     const delay=departureOffset(d);
-    const pending=departurePending(d,now);
     const badge=delay>0?' <span class="net-delay">+'+delay+' min</span>':delay<0?' <span class="net-early">−'+Math.abs(delay)+' min</span>':'';
-    const right=pending?'<b class="net-dep-pending">Passage non confirmé</b>':'<b data-countdown="'+d.time+'" class="'+(d.live&&d.fresh&&d.time-now<=180000?'net-soon':'')+'">'+countdown(d.time)+'</b>';
-    return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong><small>'+esc(departureStatus(d,now))+(d.quai?' · Quai '+esc(d.quai):'')+'</small>'+(delay!==null&&delay!==0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+'</div>'+right+'</div>';
+    const right='<b data-countdown="'+d.time+'" class="'+(d.live&&d.fresh&&d.time-now<=180000?'net-soon':'')+'">'+countdown(d.time)+'</b>';
+    return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong>'+((d.live||!noLive||d.quai)?'<small>'+esc(d.live?departureStatus(d,now):noLive?'':'Horaire prévu')+(d.quai?(d.live||!noLive?' · ':'')+'Quai '+esc(d.quai):'')+'</small>':'')+(delay!==null&&delay!==0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+'</div>'+right+'</div>';
    }).join('')+'</div>':'')+
    (message?'<p class="net-dep-status" role="status">'+esc(message)+'</p>':'')+
    (lastUpdate?'<div class="net-dep-updated">Actualisé à '+esc(swTime.format(lastUpdate))+'</div>':'');
@@ -446,7 +448,7 @@ function watchDepartures(panel,c){
    addPage(current,true);
    // Search earlier services separately, so a delayed bus remains listed.
    try{const recent=await readPage(started-DEP_LOOKBACK);if(!recent)return;addPage(recent,false);}catch(e){if(!alive()||!ctx.isCurrent())return;}
-   const future=[...all.values()].filter(d=>!departurePending(d,Date.now())).length;
+   const future=[...all.values()].filter(d=>d.time>=Date.now()).length;
    if(future<3&&current.count&&current.lastTime>started&&current.lastTime<started+12*3600000){
     try{const later=await readPage(current.lastTime+1000);if(!later)return;addPage(later,true);}catch(e){if(!alive()||!ctx.isCurrent())return;}
    }
