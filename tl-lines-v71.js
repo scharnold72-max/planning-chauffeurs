@@ -409,7 +409,7 @@ function watchDepartures(panel,c){
   const active=departureSelection(items,now);
   displayKey=active.map(d=>{
    const past=d.time<=now;
-   const estActive=past&&d.live&&now-d.time<=180000;
+   const estActive=past&&d.live&&now-d.time<=60000;
    return d.key+'|'+atStopNow(d,now)+'|'+estActive+'|'+past+'|'+(now-d.time>60000)+'|'+departurePending(d,now);
   }).join(';');
   const noLive=active.length>0&&active.every(d=>!d.live||!d.fresh);
@@ -419,7 +419,7 @@ function watchDepartures(panel,c){
     const delay=departureOffset(d);
     const badge=delay>0?' <span class="net-delay">+'+delay+' min</span>':delay<0?' <span class="net-early">−'+Math.abs(delay)+' min</span>':'';
     const past=d.time<=now;
-   const estActive=past&&d.live&&now-d.time<=180000;
+   const estActive=past&&d.live&&now-d.time<=60000;
     const right=d.departed
      ?'<b>Parti</b>'
      :atStopNow(d,now)
@@ -492,7 +492,7 @@ function watchDepartures(panel,c){
  depClock=setInterval(()=>{if(alive()){
   const now=Date.now(),key=departureSelection(items,now).map(d=>{
    const past=d.time<=now;
-   const estActive=past&&d.live&&now-d.time<=180000;
+   const estActive=past&&d.live&&now-d.time<=60000;
    return d.key+'|'+atStopNow(d,now)+'|'+estActive+'|'+past+'|'+(now-d.time>60000)+'|'+departurePending(d,now);
   }).join(';');
   if(key!==displayKey){render();return;}
