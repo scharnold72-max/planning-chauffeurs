@@ -2308,7 +2308,7 @@ function updateShiftCountdown(){
  host.innerHTML=upcoming.map(function(x){
   var seconds=x.seconds,h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
   var remaining=[h,m,s].map(function(n){return String(n).padStart(2,'0')}).join(':');
-   var first=serviceTranches(x.r)[0]||{};var place=asTLPlaceLabel(first.from||x.r.service,first)||'Service';
+   var first=serviceTranches(x.r)[0]||{};var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
   return '<div class="shift-countdown-row"><span class="timer-symbol" aria-hidden="true">🚌</span><strong class="shift-countdown-driver">'+esc(x.r.driver)+'</strong><span class="shift-countdown-meta as-timer-start" title="'+esc(place+' · '+x.start)+'">'+esc(place)+' · '+esc(x.start)+'</span><strong class="shift-countdown-time" aria-label="Temps restant">'+remaining+'</strong></div>';
  }).join('');
  panel.classList.remove('hidden');
@@ -2438,7 +2438,7 @@ function updateBreakCountdown(){
   return '<div class="shift-countdown-row'+(!x.info&&sec<=reminderLead('break')*60?' break-reprise':'')+'"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><strong class="shift-countdown-driver">'+esc(label)+'</strong><span class="shift-countdown-meta">'+esc(meta)+'</span><strong class="shift-countdown-time" aria-label="'+esc(label)+'">'+remaining+'</strong></div>';
  }
  var markup=active.map(function(x){
-  var b=x.b,loc=asTLPlaceLabel(b.segment.from,b.segment)||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
+  var b=x.b,loc=asAndroidServicePlace(b.segment.from,b.segment).short||b.segment.from||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
   var meta=next+(b.prep?' · Préparation bus':'')+(!b.known?' · Temps payé à vérifier':'');
   if(!x.info)return row(x,'Temps avant reprise',b.prep?'🚌':'☕',b.end,meta);
   var d=x.info,c=x.relay,target=d.estimate===null?b.end:d.estimate;
@@ -7146,4 +7146,23 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .as-fiche80-bu
 html[data-mode][data-mode] #overlay .dialog.service-detail-dialog h3{font-weight:500!important}
 @media(max-width:360px){html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .as-fiche80-metrics,html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .as-fiche80-span{gap:3px 5px!important}html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .as-fiche80-metrics>span+span::before{margin-inline-end:3px}}
 </style>
-</body></html>
+<style id="as-compact-approved">
+html[data-mode][data-mode] #swipeArea #liveTimers :is(#shiftCountdown,.break-reprise){padding:3px 8px!important}
+html[data-mode][data-mode] #swipeArea #liveTimers .shift-countdown-row{min-height:30px!important;padding:3px 0!important;gap:5px!important;flex-wrap:nowrap!important}
+html[data-mode][data-mode] #swipeArea #liveTimers .shift-countdown-driver{font-size:13px!important;font-weight:650!important;white-space:nowrap!important}
+html[data-mode][data-mode] #swipeArea #liveTimers .shift-countdown-meta{font-size:13px!important;font-weight:600!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;margin:0!important}
+html[data-mode][data-mode] #swipeArea #liveTimers .shift-countdown-time{font-size:17px!important;font-weight:750!important;white-space:nowrap!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card:has(.as-detail-segment-body){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:0!important;padding:9px 10px!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card:has(.as-detail-segment-body) :is(.segment-head,.segment-left,.segment-meta,.as-detail-segment-main,.as-detail-segment-body,.as-detail-vehicle-line){display:contents!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .segment-title{grid-row:1;grid-column:1;font-size:13px!important;align-self:center}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-tranche-travel{grid-row:1;grid-column:2;text-align:right!important;font-size:12px!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-fiche80-bus{grid-row:2;grid-column:1;justify-self:start;width:24px!important;height:30px!important;border:0!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-detail-vehicle-number{grid-row:2;grid-column:1;margin-left:30px!important;align-self:center;justify-self:start;font-size:21px!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-service-route{grid-row:2;grid-column:2;align-self:center;justify-self:end;font-size:clamp(11px,3.4vw,15px)!important;margin:0!important;gap:3px!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-tranche-direction:not([hidden]){grid-row:3;grid-column:1/-1;padding:4px 0!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-depot-note{grid-column:1/-1;grid-row:4}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-real-end{grid-row:5!important;grid-column:1!important;border:0!important;padding:6px 0 0!important;justify-content:flex-start!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-real-end label{display:flex!important;flex-direction:row!important;align-items:center!important;gap:7px!important;width:auto!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-real-end input[type=time]{width:95px!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-detail-real-result{grid-row:5!important;grid-column:2!important;align-self:center;justify-self:end}
+</style></body></html>
