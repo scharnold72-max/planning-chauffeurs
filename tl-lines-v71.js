@@ -356,9 +356,11 @@ const departureMemory=new Map();
 function departurePending(d,now){return d.time<now-10000;}
 function departureRelevant(d,now){return !departurePending(d,now)||now-d.time<=(d.live?DEP_LIVE_GRACE:DEP_LOOKBACK);}
 function atStopNow(d,now){return !d.departed&&d.atStop&&d.fresh&&now-d.observedAt<=90000;}
-function departureSelection(items,now){
- // An elapsed theoretical or estimated time does not prove actual passage.
- return items.filter(d=>d.departed?Number.isFinite(d.actual)&&now-d.actual<=60000:d.time>=now-60000||atStopNow(d,now)||(d.live&&now-d.time<=180000)).sort((a,b)=>a.time-b.time).slice(0,3);
+function departureSelection(items, now) {
+ return items.filter(d => d.departed
+   ? Number.isFinite(d.actual) && now - d.actual <= 60000
+   : atStopNow(d, now) || d.time >= now - 15000
+ ).sort((a,b)=>a.time-b.time).slice(0,3);
 }
 function mergeDepartureItems(previous,all,settled,now){
  const merged=new Map();
@@ -409,8 +411,8 @@ function watchDepartures(panel,c){
   const active=departureSelection(items,now);
   displayKey=active.map(d=>{
    const past=d.time<=now;
-   const estActive=past&&d.live&&now-d.time<=60000;
-   return d.key+'|'+atStopNow(d,now)+'|'+estActive+'|'+past+'|'+(now-d.time>60000)+'|'+departurePending(d,now);
+   const leftWindow=past&&!d.departed&&!atStopNow(d,now)&&now-d.time<=15000;
+   return d.key+'|'+atStopNow(d,now)+'|'+leftWindow+'|'+past+'|'+departurePending(d,now);
   }).join(';');
   const noLive=active.length>0&&active.every(d=>!d.live||!d.fresh);
   panel.innerHTML='<div class="net-dep-head"><div><strong>Prochains départs</strong><small>Direction '+esc(c.dest)+'</small></div><button class="net-dep-refresh" type="button" aria-label="Actualiser les prochains départs" title="Actualiser" '+(busy?'disabled':'')+'>↻</button></div>'+
@@ -419,17 +421,17 @@ function watchDepartures(panel,c){
     const delay=departureOffset(d);
     const badge=delay>0?' <span class="net-delay">+'+delay+' min</span>':delay<0?' <span class="net-early">−'+Math.abs(delay)+' min</span>':'';
     const past=d.time<=now;
-   const estActive=past&&d.live&&now-d.time<=60000;
+   const leftWindow=past&&!d.departed&&!atStopNow(d,now)&&now-d.time<=15000;
     const right=d.departed
-     ?'<b>Parti</b>'
+     ?'<b>Bus parti</b>'
      :atStopNow(d,now)
       ?"<b>À l'arrêt</b>"
       :!past
        ?'<b data-countdown="'+d.time+'">'+countdown(d.time)+'</b>'
-       :estActive
-        ?'<b>Arrivée estimée</b>'
-        :'<b>Temps réel indisponible</b>';
-    return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong>'+((d.live||!noLive||d.quai)?'<small>'+esc(d.live?departureStatus(d,now):noLive?'':'Horaire prévu')+(d.quai?(d.live||!noLive?' · ':'')+'Quai '+esc(d.quai):'')+'</small>':'')+(delay!==null&&delay!==0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+'</div>'+right+'</div>';
+       :leftWindow
+        ?'<b>Bus parti</b>'
+        :'<b>Bus parti</b>';
+    return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong>'+((d.live||!noLive||d.quai)?'<small>'+esc(d.live?departureStatus(d,now):noLive?'':'Horaire prévu')+(d.quai?(d.live||!noLive?' · ':'')+'Quai '+esc(d.quai):'')+'</small>':'')+(delay!==null&&delay!==0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+(atStopNow(d,now)?'<small>'+esc(c.stop[0])+' · '+esc(swTime.format(d.time))+(d.quai?' · Quai '+esc(d.quai):'')+' · '+esc(d.destination||c.dest)+'</small>':'')+'</div>'+right+'</div>';
    }).join('')+'</div>':'')+
    (message?'<p class="net-dep-status" role="status">'+esc(message)+'</p>':'')+
    (lastUpdate?'<div class="net-dep-updated">Actualisé à '+esc(swTime.format(lastUpdate))+'</div>':'');
@@ -492,8 +494,8 @@ function watchDepartures(panel,c){
  depClock=setInterval(()=>{if(alive()){
   const now=Date.now(),key=departureSelection(items,now).map(d=>{
    const past=d.time<=now;
-   const estActive=past&&d.live&&now-d.time<=60000;
-   return d.key+'|'+atStopNow(d,now)+'|'+estActive+'|'+past+'|'+(now-d.time>60000)+'|'+departurePending(d,now);
+   const leftWindow=past&&!d.departed&&!atStopNow(d,now)&&now-d.time<=15000;
+   return d.key+'|'+atStopNow(d,now)+'|'+leftWindow+'|'+past+'|'+departurePending(d,now);
   }).join(';');
   if(key!==displayKey){render();return;}
   for(const el of panel.querySelectorAll('[data-countdown]'))el.textContent=countdown(Number(el.dataset.countdown));
