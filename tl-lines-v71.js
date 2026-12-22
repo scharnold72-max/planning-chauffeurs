@@ -407,14 +407,26 @@ function watchDepartures(panel,c){
   if(!alive())return;
   const now=Date.now();items=items.filter(d=>departureRelevant(d,now));
   const active=departureSelection(items,now);
-  displayKey=active.map(d=>d.key+'|'+atStopNow(d,now)+'|'+(d.time<=now)+'|'+(now-d.time>60000)+'|'+departurePending(d,now)).join(';');
+  displayKey=active.map(d=>{
+   const estWindow=d.live&&d.time<=now&&now-d.time<=60000;
+   return d.key+'|'+atStopNow(d,now)+'|'+estWindow+'|'+(d.time<=now)+'|'+(now-d.time>60000)+'|'+departurePending(d,now);
+  }).join(';');
   const noLive=active.length>0&&active.every(d=>!d.live||!d.fresh);
   panel.innerHTML='<div class="net-dep-head"><div><strong>Prochains départs</strong><small>Direction '+esc(c.dest)+'</small></div><button class="net-dep-refresh" type="button" aria-label="Actualiser les prochains départs" title="Actualiser" '+(busy?'disabled':'')+'>↻</button></div>'+
    (noLive?'<p class="net-live-note" role="status">Temps réel indisponible · Horaires indicatifs</p>':'')+
    (active.length?'<div class="net-dep-list">'+active.map(d=>{
     const delay=departureOffset(d);
     const badge=delay>0?' <span class="net-delay">+'+delay+' min</span>':delay<0?' <span class="net-early">−'+Math.abs(delay)+' min</span>':'';
-    const right=d.departed?'<b>Parti</b>':atStopNow(d,now)?'<b>À l’arrêt</b>':d.time<=now?'<b>Temps réel indisponible</b>':'<b data-countdown="'+d.time+'">'+countdown(d.time)+'</b>';
+    const estWindow=d.live&&d.time<=now&&now-d.time<=60000;
+    const right=d.departed
+     ?'<b>Parti</b>'
+     :atStopNow(d,now)
+      ?"<b>À l'arrêt</b>"
+      :d.time>now
+       ?'<b data-countdown="'+d.time+'">'+countdown(d.time)+'</b>'
+       :estWindow
+        ?'<b>Arrivée estimée</b>'
+        :'<b>Temps réel indisponible</b>';
     return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong>'+((d.live||!noLive||d.quai)?'<small>'+esc(d.live?departureStatus(d,now):noLive?'':'Horaire prévu')+(d.quai?(d.live||!noLive?' · ':'')+'Quai '+esc(d.quai):'')+'</small>':'')+(delay!==null&&delay!==0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+'</div>'+right+'</div>';
    }).join('')+'</div>':'')+
    (message?'<p class="net-dep-status" role="status">'+esc(message)+'</p>':'')+
@@ -476,7 +488,10 @@ function watchDepartures(panel,c){
  // Dialog opens immediately after rendering in the entry flow.
  requestAnimationFrame(()=>{if(!alive())return;refresh();});
  depClock=setInterval(()=>{if(alive()){
-  const now=Date.now(),key=departureSelection(items,now).map(d=>d.key+'|'+atStopNow(d,now)+'|'+(d.time<=now)+'|'+(now-d.time>60000)+'|'+departurePending(d,now)).join(';');
+  const now=Date.now(),key=departureSelection(items,now).map(d=>{
+   const estWindow=d.live&&d.time<=now&&now-d.time<=60000;
+   return d.key+'|'+atStopNow(d,now)+'|'+estWindow+'|'+(d.time<=now)+'|'+(now-d.time>60000)+'|'+departurePending(d,now);
+  }).join(';');
   if(key!==displayKey){render();return;}
   for(const el of panel.querySelectorAll('[data-countdown]'))el.textContent=countdown(Number(el.dataset.countdown));
  }},1000);
