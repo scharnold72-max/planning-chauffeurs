@@ -359,7 +359,7 @@ function atStopNow(d,now){return !d.departed&&d.atStop&&d.fresh&&now-d.observedA
 function departureSelection(items, now) {
  return items.filter(d => d.departed
    ? Number.isFinite(d.actual) && now - d.actual <= 60000
-   : atStopNow(d, now) || d.time >= now - 15000
+   : atStopNow(d, now) || d.time >= now - 75000
  ).sort((a,b)=>a.time-b.time).slice(0,3);
 }
 function mergeDepartureItems(previous,all,settled,now){
@@ -385,15 +385,14 @@ function departureOffset(d){
  return Math.sign(diff)*Math.round(Math.abs(diff)/60000);
 }
 function departureStatus(d, now) {
-  if (d.departed) return 'Parti';
-  if (atStopNow(d, now)) return "À l'arrêt";
-  if (!d.live || !Number.isFinite(d.planned)) return 'Temps réel indisponible';
-  const offset = departureOffset(d);
-  if (offset > 0) return 'Retard de ' + offset + ' min';
-  if (offset < 0) return 'Avance de ' + Math.abs(offset) + ' min';
-  return d.fresh ? 'Temps réel' : 'Temps réel indisponible';
+ if (d.departed) return 'Parti';
+ if (atStopNow(d, now)) return "À l'arrêt";
+ if (!d.live || !Number.isFinite(d.planned)) return d.time <= now ? 'Parti' : 'Horaire prévu';
+ const offset = departureOffset(d);
+ if (offset > 0) return 'Retard de ' + offset + ' min';
+ if (offset < 0) return 'Avance de ' + Math.abs(offset) + ' min';
+ return d.time <= now ? 'Parti' : 'Temps réel';
 }
-
 function countdown(t){const min=Math.max(0,Math.ceil((t-Date.now())/60000));return min?'Dans '+min+' min':'Maintenant';}
 function watchDepartures(panel,c){
  const generation=depGeneration;
@@ -411,8 +410,8 @@ function watchDepartures(panel,c){
   const active=departureSelection(items,now);
   displayKey=active.map(d=>{
    const past=d.time<=now;
-   const leftWindow=past&&!d.departed&&!atStopNow(d,now)&&now-d.time<=15000;
-   return d.key+'|'+atStopNow(d,now)+'|'+leftWindow+'|'+past+'|'+departurePending(d,now);
+   const estActive=past&&!d.departed&&!atStopNow(d,now)&&d.live&&now-d.time<=60000;
+   return d.key+'|'+atStopNow(d,now)+'|'+estActive+'|'+past+'|'+departurePending(d,now);
   }).join(';');
   const noLive=active.length>0&&active.every(d=>!d.live||!d.fresh);
   panel.innerHTML='<div class="net-dep-head"><div><strong>Prochains départs</strong><small>Direction '+esc(c.dest)+'</small></div><button class="net-dep-refresh" type="button" aria-label="Actualiser les prochains départs" title="Actualiser" '+(busy?'disabled':'')+'>↻</button></div>'+
@@ -421,16 +420,16 @@ function watchDepartures(panel,c){
     const delay=departureOffset(d);
     const badge=delay>0?' <span class="net-delay">+'+delay+' min</span>':delay<0?' <span class="net-early">−'+Math.abs(delay)+' min</span>':'';
     const past=d.time<=now;
-   const leftWindow=past&&!d.departed&&!atStopNow(d,now)&&now-d.time<=15000;
+   const estActive=past&&!d.departed&&!atStopNow(d,now)&&d.live&&now-d.time<=60000;
     const right=d.departed
-     ?'<b>Bus parti</b>'
+     ?'<b>Parti</b>'
      :atStopNow(d,now)
       ?"<b>À l'arrêt</b>"
       :!past
        ?'<b data-countdown="'+d.time+'">'+countdown(d.time)+'</b>'
-       :leftWindow
-        ?'<b>Bus parti</b>'
-        :'<b>Bus parti</b>';
+       :estActive
+        ?'<b>Arrivée estimée</b>'
+        :'<b>Parti</b>';
     return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong>'+((d.live||!noLive||d.quai)?'<small>'+esc(d.live?departureStatus(d,now):noLive?'':'Horaire prévu')+(d.quai?(d.live||!noLive?' · ':'')+'Quai '+esc(d.quai):'')+'</small>':'')+(delay!==null&&delay!==0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+(atStopNow(d,now)?'<small>'+esc(c.stop[0])+' · '+esc(swTime.format(d.time))+(d.quai?' · Quai '+esc(d.quai):'')+' · '+esc(d.destination||c.dest)+'</small>':'')+'</div>'+right+'</div>';
    }).join('')+'</div>':'')+
    (message?'<p class="net-dep-status" role="status">'+esc(message)+'</p>':'')+
@@ -494,8 +493,8 @@ function watchDepartures(panel,c){
  depClock=setInterval(()=>{if(alive()){
   const now=Date.now(),key=departureSelection(items,now).map(d=>{
    const past=d.time<=now;
-   const leftWindow=past&&!d.departed&&!atStopNow(d,now)&&now-d.time<=15000;
-   return d.key+'|'+atStopNow(d,now)+'|'+leftWindow+'|'+past+'|'+departurePending(d,now);
+   const estActive=past&&!d.departed&&!atStopNow(d,now)&&d.live&&now-d.time<=60000;
+   return d.key+'|'+atStopNow(d,now)+'|'+estActive+'|'+past+'|'+departurePending(d,now);
   }).join(';');
   if(key!==displayKey){render();return;}
   for(const el of panel.querySelectorAll('[data-countdown]'))el.textContent=countdown(Number(el.dataset.countdown));
