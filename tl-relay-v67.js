@@ -57,6 +57,7 @@
       const plannedQuay = txt(call, 'PlannedQuay'), estimatedQuay = txt(call, 'EstimatedQuay');
       if (c.stop.quai && (!plannedQuay || norm(plannedQuay.replace(/^Quai\s+/i, '')) !== norm(c.stop.quai))) continue;
       if (c.stop.quai && estimatedQuay && norm(estimatedQuay.replace(/^Quai\s+/i, '')) !== norm(c.stop.quai)) continue;
+      if (c.direction && !norm(txt(service, 'DestinationText')).includes(norm(c.direction))) continue;
       const journey = val(service, 'JourneyRef'), operatingDay = val(service, 'OperatingDayRef');
       if (expected && (journey !== expected.journey || operatingDay !== expected.operatingDay)) continue;
       const arrival = node(call, 'ServiceArrival'), departure = node(call, 'ServiceDeparture');
@@ -130,7 +131,7 @@
         const s = data.stops[a.pattern[i]];
         if (!s || i === a.i) return '';
         const n = short(s[0]);
-        return n + (s[1] ? ' · Quai ' + s[1] : '');
+        return n;
       }
     }
     return '';
@@ -258,7 +259,8 @@
     }
     const r = now - s.fetched <= FRESH ? s.result : null;
     const arrivedNow = Boolean(s.arrived && r && r.arrived);
-    const fresh = !arrivedNow && r && r.estimate >= now - 15000;
+    const estimatedArrival = Boolean(!arrivedNow && r && Number.isFinite(r.estimate) && now >= r.estimate && now <= r.estimate + 60000);
+    const fresh = Boolean(!arrivedNow && r && Number.isFinite(r.estimate) && (r.estimate >= now || estimatedArrival));
     if (!arrivedNow && !fresh && !(s.hold && now >= c.planned)) return null;
     if (fresh && !r.positionActual && s.schedule && (!s.positionAt || now - s.positionAt >= 15000 || s.positionResult !== r)) {
       s.estimatedPosition = position(s.schedule, c, r, now);
@@ -268,8 +270,9 @@
     return {
       id: s.id,
       hold: s.hold,
-      confirmed: false,
+      confirmed: arrivedNow,
       arrived: arrivedNow,
+      estimatedArrival,
       estimate: fresh ? r.estimate : null,
       delay: fresh ? Math.round((r.estimate - r.planned) / MIN) : null,
       isArrival: fresh && r.isArrival,
