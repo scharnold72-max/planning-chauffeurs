@@ -66,14 +66,16 @@
       const timeNode = Number.isFinite(ap) ? arrival : departure;
       const planned = stamp(timeNode, 'TimetabledTime'), estimate = stamp(timeNode, 'EstimatedTime');
       const actual = stamp(arrival, 'ActualTime');
-      const arrived = (Number.isFinite(actual) && actual <= now + 5000) || (trueVal(call, 'VehicleAtStop') && now >= planned - 5 * MIN);
+      const actualDeparture = stamp(departure, 'ActualTime');
+      const departed = Number.isFinite(actualDeparture) && actualDeparture <= now;
+      const arrived = !departed && ((Number.isFinite(actual) && actual <= now + 5000) || (trueVal(call, 'VehicleAtStop') && now >= planned - 5 * MIN));
       const cancelled = ['Cancelled', 'Cancellation'].some(k => trueVal(service, k) || trueVal(e, k)) || trueVal(call, 'NotServicedStop');
       const prev = nodes(e, 'PreviousCall').map(n => node(n, 'CallAtStop')).filter(Boolean).map(p => {
         const a = node(p, 'ServiceArrival'), d = node(p, 'ServiceDeparture');
         return { name: txt(p, 'StopPointName'), actual: stamp(a, 'ActualTime'), dep: stamp(d, 'ActualTime'), atStop: trueVal(p, 'VehicleAtStop') };
       });
       const seen = prev.filter(p => p.name && (p.atStop || (Number.isFinite(p.actual) && p.actual <= now && now - p.actual <= 2 * MIN && (!Number.isFinite(p.dep) || p.dep >= now)))).pop();
-      results.push({ journey, operatingDay, planned, estimate, arrived, cancelled, isArrival: timeNode === arrival, position: seen ? seen.name : '', positionActual: !!seen });
+      results.push({ journey, operatingDay, planned, estimate, arrived, departed, cancelled, isArrival: timeNode === arrival, position: seen ? seen.name : '', positionActual: !!seen });
     }
     const unique = new Map();
     for (const r of results) {
@@ -193,7 +195,13 @@
   function clear() { state = null; }
   function hold(c) {
     const id = key(c);
-    if (state && state.id === id && state.hold && !state.dismissed && !state.arrived) return true;
+    if (state && state.id === id) {
+      if (state.dismissed || state.departed) return false;
+      const r = state.result, now = Date.now();
+      if (r && now - state.fetched <= FRESH && (r.arrived || (Number.isFinite(r.estimate) && now <= r.estimate + MIN))) return true;
+      return now <= c.planned + MIN || (state.hold && !r);
+    }
+    if (Date.now() <= c.planned + MIN) return true;
     try { return sessionStorage.getItem('as-relay-hold:' + id) === '1' && sessionStorage.getItem('as-relay-dismissed:' + id) !== '1'; }
     catch (e) { return false; }
   }
@@ -223,29 +231,29 @@
       try { state.dismissed = sessionStorage.getItem('as-relay-dismissed:' + id) === '1'; } catch (e) {}
     }
     const s = state;
-    if (s.dismissed) return null;
+    if (s.dismissed || s.departed) return null;
     const ctx = window.asDeplacementsAPI?.session?.();
     if (!ctx || ctx.driver !== c.driver || !ctx.isCurrent()) { clear(); return null; }
-    if (!s.arrived && now - s.lastTry >= MIN && !s.busy && !document.hidden && navigator.onLine !== false) {
+    if (now - s.lastTry >= MIN && !s.busy && !document.hidden && navigator.onLine !== false) {
       s.lastTry = now;
       s.busy = true;
       const when = new Date(c.planned - 2 * MIN).toISOString();
       ctx.request('ojpDepartures', { ref: c.stop.ref, name: c.stop.name, time: when }).then(async payload => {
         if (state !== s || !ctx.isCurrent() || s.dismissed) return;
         const r = parse(payload, c, Date.now(), s.expected);
-        if (!r) { s.result = null; return; }
-        if (r.cancelled) { s.result = null; s.hold = false; s.arrived = false; saveHold(s); return; }
+        if (!r) return;
+        if (r.cancelled || r.departed) { s.result = null; s.hold = false; s.arrived = false; s.departed = true; saveHold(s); return; }
         if (r.journey) s.expected = { journey: r.journey, operatingDay: r.operatingDay };
         if (r.arrived) {
           s.arrived = true;
-          s.hold = false;
+          s.hold = true;
           s.result = r;
           s.fetched = Date.now();
           saveHold(s);
           return;
         }
         s.arrived = false;
-        if (!Number.isFinite(r.estimate) || !r.journey) { s.result = null; return; }
+        if (!Number.isFinite(r.estimate) || !r.journey) return;
         if (r.estimate > r.planned && r.estimate > c.planned) s.hold = true;
         else if (Date.now() < c.planned) s.hold = false;
         saveHold(s);
@@ -255,13 +263,14 @@
           const data = await schedule();
           if (state === s && s.result === r) s.schedule = data;
         }
-      }).catch(() => { if (state === s) s.result = null; }).finally(() => { s.busy = false; });
+      }).catch(() => {}).finally(() => { s.busy = false; });
     }
     const r = now - s.fetched <= FRESH ? s.result : null;
     const arrivedNow = Boolean(s.arrived && r && r.arrived);
     const estimatedArrival = Boolean(!arrivedNow && r && Number.isFinite(r.estimate) && now >= r.estimate && now <= r.estimate + 60000);
     const fresh = Boolean(!arrivedNow && r && Number.isFinite(r.estimate) && (r.estimate >= now || estimatedArrival));
-    if (!arrivedNow && !fresh && !(s.hold && now >= c.planned)) return null;
+    const plannedGrace = now >= c.planned && now <= c.planned + MIN && !r;
+    if (!arrivedNow && !fresh && !plannedGrace) return null;
     if (fresh && !r.positionActual && s.schedule && (!s.positionAt || now - s.positionAt >= 15000 || s.positionResult !== r)) {
       s.estimatedPosition = position(s.schedule, c, r, now);
       s.positionAt = now;
@@ -269,7 +278,7 @@
     }
     return {
       id: s.id,
-      hold: s.hold,
+      hold: arrivedNow || fresh || plannedGrace,
       confirmed: arrivedNow,
       arrived: arrivedNow,
       estimatedArrival,
