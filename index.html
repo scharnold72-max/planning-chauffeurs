@@ -2438,7 +2438,7 @@ function updateBreakCountdown(){
  if(!chosen&&tracker)tracker.clear();
  if(info){
   var match=active.find(function(x){return x.r===chosen.r&&x.b.to===chosen.b.to});
-  if(!match&&info.hold){active.push(chosen);match=chosen}
+  if(!match&&(info.hold||info.arrived||info.estimatedArrival)){active.push(chosen);match=chosen}
   if(match){match.relay=chosen.relay;match.info=info}
  }
  active.sort(function(a,b){return a.b.end-b.b.end});
@@ -2452,7 +2452,7 @@ function updateBreakCountdown(){
   var b=x.b,loc=asAndroidServicePlace(b.segment.from,b.segment).short||b.segment.from||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
   var meta=next+(b.prep?' · Préparation bus':'')+(!b.known?' · Temps payé à vérifier':'');
   if(!x.info)return row(x,'Temps avant reprise',b.prep?'🚌':'☕',b.end,meta);
-  var d=x.info,c=x.relay,target=d.estimate===null?b.end:d.estimate;
+  var d=x.info,c=x.relay,target=d.arrived?now:d.estimate===null?b.end:d.estimate;
   var red=d.hold||now>=b.end-reminderLead('break')*60000;
   var summary=d.arrived?"À l'arrêt":d.estimatedArrival?'Arrivée estimée à '+c.code+' à '+tracker.clock(d.estimate):d.pending?'Arrivée non confirmée':(d.isArrival?'Arrivée estimée à ':'Passage estimé à ')+c.code+' à '+tracker.clock(d.estimate);
   var delay=d.delay===null?'':d.delay>0?'+'+d.delay+' min':d.delay<0?d.delay+' min':'À l’heure';
