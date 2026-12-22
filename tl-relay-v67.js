@@ -111,10 +111,10 @@
       for (const shift of [0, 1]) {
         const di = day - shift;
         if (di < 0 || di >= data.days || !mask || !(atob(mask).charCodeAt(di >> 3) & (1 << (di & 7)))) continue;
+        const m = localMinute + 1440 * shift;
         for (let i = 0; i < pattern.length; i += 3) {
           const s = data.stops[pattern[i]];
           if (root(s[2]) !== c.stop.root || (c.stop.quai && norm(s[1]) !== norm(c.stop.quai))) continue;
-          const m = localMinute + 1440 * shift;
           if (Math.floor((first + pattern[i + 1]) / 60) !== m && Math.floor((first + pattern[i + 2]) / 60) !== m) continue;
           candidates.push({ pattern, i, anchor: result.isArrival ? pattern[i + 1] : pattern[i + 2], ref });
         }
@@ -192,7 +192,7 @@
   function clear() { state = null; }
   function hold(c) {
     const id = key(c);
-    if (state && state.id === id && state.hold && !state.dismissed) return true;
+    if (state && state.id === id && state.hold && !state.dismissed && !state.arrived) return true;
     try { return sessionStorage.getItem('as-relay-hold:' + id) === '1' && sessionStorage.getItem('as-relay-dismissed:' + id) !== '1'; }
     catch (e) { return false; }
   }
@@ -225,9 +225,9 @@
     if (s.dismissed) return null;
     const ctx = window.asDeplacementsAPI?.session?.();
     if (!ctx || ctx.driver !== c.driver || !ctx.isCurrent()) { clear(); return null; }
-
-    if (now - s.lastTry >= MIN && !s.busy && !document.hidden && navigator.onLine !== false) {
-      s.lastTry = now; s.busy = true;
+    if (!s.arrived && now - s.lastTry >= MIN && !s.busy && !document.hidden && navigator.onLine !== false) {
+      s.lastTry = now;
+      s.busy = true;
       const when = new Date(c.planned - 2 * MIN).toISOString();
       ctx.request('ojpDepartures', { ref: c.stop.ref, name: c.stop.name, time: when }).then(async payload => {
         if (state !== s || !ctx.isCurrent() || s.dismissed) return;
@@ -236,7 +236,10 @@
         if (r.cancelled) { s.result = null; s.hold = false; s.arrived = false; saveHold(s); return; }
         if (r.journey) s.expected = { journey: r.journey, operatingDay: r.operatingDay };
         if (r.arrived) {
-          s.arrived = true; s.hold = false; s.result = r; s.fetched = Date.now();
+          s.arrived = true;
+          s.hold = false;
+          s.result = r;
+          s.fetched = Date.now();
           saveHold(s);
           return;
         }
@@ -245,11 +248,14 @@
         if (r.estimate > r.planned && r.estimate > c.planned) s.hold = true;
         else if (Date.now() < c.planned) s.hold = false;
         saveHold(s);
-        s.result = r; s.fetched = Date.now();
-        if (!r.positionActual) { const data = await schedule(); if (state === s && s.result === r) s.schedule = data; }
+        s.result = r;
+        s.fetched = Date.now();
+        if (!r.positionActual) {
+          const data = await schedule();
+          if (state === s && s.result === r) s.schedule = data;
+        }
       }).catch(() => { if (state === s) s.result = null; }).finally(() => { s.busy = false; });
     }
-
     const r = now - s.fetched <= FRESH ? s.result : null;
     const arrivedNow = Boolean(s.arrived && r && r.arrived);
     const fresh = !arrivedNow && r && r.estimate >= now - 15000;
