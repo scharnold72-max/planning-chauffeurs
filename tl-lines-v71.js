@@ -322,7 +322,8 @@ function parseDeparturePage(payload,c,now){
   const times=xmlChild(call,'ServiceDeparture');
   const planned=Date.parse(xmlValue(times,'TimetabledTime')),estimated=Date.parse(xmlValue(times,'EstimatedTime'));
   const actual=Date.parse(xmlValue(times,'ActualTime'));
-  const live=Number.isFinite(estimated),time=live?estimated:planned;
+  const arrivalEstimate=Date.parse(xmlValue(xmlChild(call,'ServiceArrival'),'EstimatedTime'));
+  const live=Number.isFinite(estimated)||Number.isFinite(arrivalEstimate),time=Number.isFinite(estimated)?estimated:Number.isFinite(arrivalEstimate)?arrivalEstimate:planned;
   const arrivalActual=Date.parse(xmlValue(xmlChild(call,'ServiceArrival'),'ActualTime'));
   // Paginate by the scheduled service, not an unusually late forecast.
   if(Number.isFinite(planned))lastTime=Math.max(lastTime,planned);
@@ -338,13 +339,13 @@ function parseDeparturePage(payload,c,now){
   if(!reachesDest)continue;
   const quai=xmlText(call,'EstimatedQuay')||xmlText(call,'PlannedQuay');
   const trip=xmlValue(service,'JourneyRef'),day=xmlValue(service,'OperatingDayRef');
-  const key=[day,trip||c.line,Number.isFinite(planned)?planned:time].join('|');
+  const key=trip?[day,trip,c.stop[4]].join('|'):[day,c.line,Number.isFinite(planned)?planned:time].join('|');
   const yes=(node,k)=>['true','1'].includes(xmlValue(node,k).toLowerCase());
   // Only a recorded departure (not an arrival or vehicle at the stop) is confirmation.
-  if((Number.isFinite(actual)&&actual<=now)||['Cancelled','Cancellation'].some(k=>yes(service,k)||yes(event,k))||['NotServicedStop','NoBoardingAtStop'].some(k=>yes(call,k))){
+  if(['Cancelled','Cancellation'].some(k=>yes(service,k)||yes(event,k))||['NotServicedStop','NoBoardingAtStop'].some(k=>yes(call,k))){
    settled.push(key);continue;
   }
-  departures.push({time,planned,live,quai,destination:destName||c.dest,key,fresh:true,atStop:yes(call,'VehicleAtStop')||(Number.isFinite(arrivalActual)&&arrivalActual<=now&&now-arrivalActual<=120000),observedAt:now});
+  departures.push({time,planned,live,departed:Number.isFinite(actual)&&actual<=now,actual,quai,destination:destName||c.dest,key,fresh:true,atStop:yes(call,'VehicleAtStop')||(Number.isFinite(arrivalActual)&&arrivalActual<=now&&now-arrivalActual<=120000),observedAt:now});
  }
  return {departures,settled,lastTime,count:entries.length};
 }
@@ -354,10 +355,10 @@ const DEP_LOOKBACK=30*60000,DEP_LIVE_GRACE=60*60000;
 const departureMemory=new Map();
 function departurePending(d,now){return d.time<now-10000;}
 function departureRelevant(d,now){return !departurePending(d,now)||now-d.time<=(d.live?DEP_LIVE_GRACE:DEP_LOOKBACK);}
-function atStopNow(d,now){return d.atStop&&d.fresh&&now-d.observedAt<=90000;}
+function atStopNow(d,now){return !d.departed&&d.atStop&&d.fresh&&now-d.observedAt<=90000;}
 function departureSelection(items,now){
  // An elapsed theoretical or estimated time does not prove actual passage.
- return items.filter(d=>d.time>=now-60000||atStopNow(d,now)||(d.live&&now-d.time<=180000)).sort((a,b)=>a.time-b.time).slice(0,3);
+ return items.filter(d=>d.departed?now-d.actual<=60000:d.time>=now-60000||atStopNow(d,now)||(d.live&&now-d.time<=180000)).sort((a,b)=>a.time-b.time).slice(0,3);
 }
 function mergeDepartureItems(previous,all,settled,now){
  const merged=new Map();
@@ -382,15 +383,11 @@ function departureOffset(d){
  return Math.sign(diff)*Math.round(Math.abs(diff)/60000);
 }
 function departureStatus(d,now){
+ if(d.departed)return 'Parti';
  if(atStopNow(d,now))return "À l'arrêt";
- if(d.time<=now&&d.time>=now-60000)return d.live?'Arrivée estimée':'Arrivée prévue';
- if(departurePending(d,now))return d.live?'Passage non confirmé':'Horaire prévu dépassé · Temps réel indisponible';
- if(d.live){
-  const offset=departureOffset(d);
-  const label=offset===null?'':offset<0?' · En avance':offset>0?' · En retard':' · À l’heure';
-  return d.fresh?'Temps réel'+label:'Dernière estimation'+(offset?' ('+(offset<0?'avance':'retard')+')':'');
- }
- return 'Horaire prévu · Temps réel indisponible';
+ if(!d.live||!d.fresh||d.time<=now)return 'Temps réel indisponible';
+ const offset=departureOffset(d);
+ return offset>0?'Retard de '+offset+' min':offset<0?'Avance de '+Math.abs(offset)+' min':'Temps réel';
 }
 function countdown(t){const min=Math.max(0,Math.ceil((t-Date.now())/60000));return min?'Dans '+min+' min':'Maintenant';}
 function watchDepartures(panel,c){
@@ -414,7 +411,7 @@ function watchDepartures(panel,c){
    (active.length?'<div class="net-dep-list">'+active.map(d=>{
     const delay=departureOffset(d);
     const badge=delay>0?' <span class="net-delay">+'+delay+' min</span>':delay<0?' <span class="net-early">−'+Math.abs(delay)+' min</span>':'';
-    const right=atStopNow(d,now)?'<b>À l’arrêt</b>':d.time<=now?'<b>'+ (d.live?(now-d.time<=60000?'Arrivée estimée':'Passage non confirmé'):'Arrivée prévue')+'</b>':'<b data-countdown="'+d.time+'" class="'+(d.live&&d.fresh&&d.time-now<=180000?'net-soon':'')+'">'+countdown(d.time)+'</b>';
+    const right=d.departed?'<b>Parti</b>':atStopNow(d,now)?'<b>À l’arrêt</b>':d.time<=now?'<b>Temps réel indisponible</b>':'<b data-countdown="'+d.time+'">'+countdown(d.time)+'</b>';
     return '<div class="net-dep-entry"><div><strong>'+esc(swTime.format(d.time))+badge+'</strong>'+((d.live||!noLive||d.quai)?'<small>'+esc(d.live?departureStatus(d,now):noLive?'':'Horaire prévu')+(d.quai?(d.live||!noLive?' · ':'')+'Quai '+esc(d.quai):'')+'</small>':'')+(delay!==null&&delay!==0?'<small>Prévu à '+esc(swTime.format(d.planned))+'</small>':'')+(d.destination&&!nameEqual(d.destination,c.dest)&&!shortEqual(d.destination,c.dest)?'<small>'+esc(d.destination)+'</small>':'')+'</div>'+right+'</div>';
    }).join('')+'</div>':'')+
    (message?'<p class="net-dep-status" role="status">'+esc(message)+'</p>':'')+
@@ -433,6 +430,11 @@ function watchDepartures(panel,c){
    const readPage=async cursor=>{
     const payload=await ctx.request('ojpDepartures',{ref,name:c.stop[0],time:new Date(cursor).toISOString()});
     if(!alive()||!ctx.isCurrent())return null;
+    if(new URLSearchParams(location.search).get('departuresDebug')==='1'){
+     window.asOjpDepartureSamples=window.asOjpDepartureSamples||[];
+     window.asOjpDepartureSamples.push({queryTime:new Date(cursor).toISOString(),xml:payload.xml});
+     if(window.asOjpDepartureSamples.length>12)window.asOjpDepartureSamples.shift();
+    }
     const page=parseDeparturePage(payload,c,Date.now());
     if(new URLSearchParams(location.search).get('departuresDebug')==='1'){
      console.info('AS departure matches',JSON.stringify({queryTime:new Date(cursor).toISOString(),matched:page.departures.length,live:page.departures.filter(d=>d.live).length,settled:page.settled.length}));
@@ -444,7 +446,7 @@ function watchDepartures(panel,c){
     for(const d of page.departures){
      if(settled.has(d.key))continue;
      const prior=all.get(d.key);
-     if(!prior||(!prior.live&&d.live)||(prefer&&Boolean(prior.live)===Boolean(d.live)))all.set(d.key,d);
+     if(!prior||d.departed||(!prior.departed&&!prior.live&&d.live)||(prefer&&Boolean(prior.live)===Boolean(d.live)))all.set(d.key,d);
     }
    }
    const current=await readPage(started);
