@@ -358,7 +358,7 @@ function departureRelevant(d,now){return !departurePending(d,now)||now-d.time<=(
 function atStopNow(d,now){return !d.departed&&d.atStop&&d.fresh&&now-d.observedAt<=90000;}
 function departureSelection(items,now){
  // An elapsed theoretical or estimated time does not prove actual passage.
- return items.filter(d=>d.departed?now-d.actual<=60000:d.time>=now-60000||atStopNow(d,now)||(d.live&&now-d.time<=180000)).sort((a,b)=>a.time-b.time).slice(0,3);
+ return items.filter(d=>d.departed?Number.isFinite(d.actual)&&now-d.actual<=60000:d.time>=now-60000||atStopNow(d,now)||(d.live&&now-d.time<=180000)).sort((a,b)=>a.time-b.time).slice(0,3);
 }
 function mergeDepartureItems(previous,all,settled,now){
  const merged=new Map();
@@ -382,13 +382,16 @@ function departureOffset(d){
  const diff=d.time-d.planned;
  return Math.sign(diff)*Math.round(Math.abs(diff)/60000);
 }
-function departureStatus(d,now){
- if(d.departed)return 'Parti';
- if(atStopNow(d,now))return "À l'arrêt";
- if(!d.live||!d.fresh||d.time<=now)return 'Temps réel indisponible';
- const offset=departureOffset(d);
- return offset>0?'Retard de '+offset+' min':offset<0?'Avance de '+Math.abs(offset)+' min':'Temps réel';
+function departureStatus(d, now) {
+  if (d.departed) return 'Parti';
+  if (atStopNow(d, now)) return "À l'arrêt";
+  if (!d.live || !Number.isFinite(d.planned)) return 'Temps réel indisponible';
+  const offset = departureOffset(d);
+  if (offset > 0) return 'Retard de ' + offset + ' min';
+  if (offset < 0) return 'Avance de ' + Math.abs(offset) + ' min';
+  return d.fresh ? 'Temps réel' : 'Temps réel indisponible';
 }
+
 function countdown(t){const min=Math.max(0,Math.ceil((t-Date.now())/60000));return min?'Dans '+min+' min':'Maintenant';}
 function watchDepartures(panel,c){
  const generation=depGeneration;
