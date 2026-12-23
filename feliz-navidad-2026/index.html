@@ -1,1 +1,117 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta property="og:title" content="Feliz Navidad 2026 · Arnold Schwendimann"><title>Feliz Navidad 2026 · Arnold Schwendimann</title><style>*{box-sizing:border-box}body{margin:0;background:#071626;color:#fff5dc;font-family:Georgia,serif;text-align:center;min-height:100svh}canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}main{position:relative;z-index:1;min-height:100svh;display:grid;place-items:center;padding:24px}section{width:min(100%,680px)}h1{font-weight:normal;font-size:clamp(44px,10vw,90px);line-height:1;margin:18px 0;color:#ffe2a1;text-shadow:0 0 35px #d9a94d77}p{font-size:clamp(18px,4vw,23px);line-height:1.6;text-shadow:0 2px 8px #000}button,a{font:16px system-ui;color:#ffe7b0;border:1px solid #d8b674;background:#102c3cdd;border-radius:40px;padding:14px 23px;cursor:pointer;text-decoration:none;display:inline-block;margin:6px}button:hover{background:#66512c}small{letter-spacing:5px}#card{display:none}#card.show{display:block;animation:rise 1.5s both}.wish{animation:rise 1.4s both;animation-delay:var(--delay)}@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}.tree{width:180px;height:210px;margin:auto;filter:drop-shadow(0 0 20px #e4b54c55)}.signature{font-style:italic;font-size:30px;color:#ffdda0}.tools{margin-top:18px}#star{font-size:38px;color:#ffdc7d;cursor:pointer;background:none;border:none;padding:0} @media(prefers-reduced-motion:reduce){*{animation:none!important}}</style><canvas id="sky"></canvas><main><section id="welcome"><small>✦ NOËL · NAVIDAD ✦</small><h1>2026</h1><p>Un regalo para ti · Un cadeau pour toi</p><button onclick="start('es')">🇪🇸 Español</button><button onclick="start('fr')">🇫🇷 Français</button><p class="signature">Arnold Schwendimann</p></section><section id="card"><small>✦ 2026 — 2027 ✦</small><h1 id="heading"></h1><button id="star" onclick="burst()">★</button><svg class="tree" viewBox="0 0 180 210" style="display:block"><path d="M90 0 32 82 55 82 15 137 42 137 0 190 180 190 138 137 165 137 125 82 148 82Z" fill="#195c4d" stroke="#8cbca0"/><path d="M45 76Q95 105 137 78M27 132Q90 168 154 130M12 180Q90 210 168 178" fill="none" stroke="#e8c26d" stroke-width="3"/><g id="lights"></g><rect x="80" y="190" width="20" height="20" fill="#8a6543"/></svg><p class="wish" style="--delay:.2s" id="w1"></p><p class="wish" style="--delay:1s" id="w2"></p><p class="wish" style="--delay:1.8s" id="w3"></p><p class="signature wish" style="--delay:2.4s">Arnold Schwendimann</p><button id="magic" onclick="burst()"></button><div class="tools"><button id="sound" onclick="toggle()">♫</button><button onclick="document.getElementById('welcome').style.display='block';document.getElementById('card').classList.remove('show');stop()">ES / FR</button><button id="share" onclick="window.open('https://wa.me/?text='+encodeURIComponent(document.title+' '+location.href),'_blank')">WhatsApp</button></div><a href="mailto:scharnold72@gmail.com">scharnold72@gmail.com</a></section></main><script>const $=id=>document.getElementById(id);let c=$('sky'),g=c.getContext('2d'),W,H,flakes=[],sparks=[],ctx,timer,playing=false;function resize(){W=c.width=innerWidth;H=c.height=innerHeight;flakes=Array.from({length:150},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2.7+.5,v:Math.random()*1.5+.3}))}resize();onresize=resize;function frame(){let bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#061225');bg.addColorStop(1,'#21465a');g.fillStyle=bg;g.fillRect(0,0,W,H);g.fillStyle='#f4e6bd';g.beginPath();g.arc(W*.83,H*.13,34,0,7);g.fill();for(let j=0;j<3;j++){g.fillStyle=['#345268','#243e52','#172f42'][j];g.beginPath();g.moveTo(0,H);for(let i=0;i<=8;i++)g.lineTo(i*W/8,H*(.65+j*.09)-((i+j)%2)*H*.19);g.lineTo(W,H);g.fill()}for(let f of flakes){g.fillStyle='#ffffffb0';g.beginPath();g.arc(f.x,f.y,f.r,0,7);g.fill();f.y+=f.v;f.x+=Math.sin(f.y*.015)*.5;if(f.y>H){f.y=0;f.x=Math.random()*W}}for(let s of sparks){g.globalAlpha=Math.max(0,s.life/75);g.fillStyle=s.color;g.fillRect(s.x,s.y,3,3);s.x+=s.vx;s.y+=s.vy;s.vy+=.035;s.life--}g.globalAlpha=1;sparks=sparks.filter(s=>s.life>0);requestAnimationFrame(frame)}frame();function burst(){for(let k=0;k<4;k++){let x=W*(.15+Math.random()*.7),y=H*(.1+Math.random()*.4);for(let i=0;i<65;i++){let a=Math.random()*Math.PI*2,v=1+Math.random()*4;sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:75,color:['#ffe6a0','#ff9d85','#fff','#85e9c5'][k]})}}}for(let i=0;i<35;i++){let y=25+Math.random()*155,x=90+(Math.random()-.5)*y*.78;let n=document.createElementNS('http://www.w3.org/2000/svg','circle');n.setAttribute('cx',x);n.setAttribute('cy',y);n.setAttribute('r',3.5);n.setAttribute('fill',['#ffce65','#ff7777','#fff','#8ce9db'][i%4]);let a=document.createElementNS(n.namespaceURI,'animate');a.setAttribute('attributeName','opacity');a.setAttribute('values','1;.3;1');a.setAttribute('dur',(1+Math.random()*2)+'s');a.setAttribute('repeatCount','indefinite');n.append(a);$('lights').append(n)}function start(l){let f=l==='fr';document.documentElement.lang=l;$('welcome').style.display='none';$('card').classList.add('show');$('heading').textContent=f?'Joyeux Noël':'¡Feliz Navidad!';$('w1').textContent=f?'Que la magie de Noël illumine vos foyers et remplisse vos cœurs de paix, de santé et d’amour.':'Que la magia de la Navidad ilumine vuestros hogares y llene vuestros corazones de paz, salud y amor.';$('w2').textContent=f?'À ma famille et à mes amis, proches ou lointains, je vous envoie une chaleureuse pensée et toute mon affection.':'A mi familia y amigos, estén cerca o lejos, les envío un abrazo lleno de cariño.';$('w3').textContent=f?'Que 2027 vous apporte mille raisons de sourire !':'¡Que 2027 os regale mil razones para sonreír!';$('magic').textContent=f?'✨ Faire briller les étoiles':'✨ Iluminar el cielo';$('share').textContent=f?'Partager sur WhatsApp':'Compartir por WhatsApp';burst();if(!playing)toggle()}function tune(){if(!ctx)return;let t=ctx.currentTime;let notes=[392,440,392,329.63,392,440,392,329.63,587.33,587.33,493.88,523.25,523.25,392,440,440,523.25,493.88,440,392,440,392,329.63];notes.forEach((n,i)=>{let o=ctx.createOscillator(),a=ctx.createGain();o.type='sine';o.frequency.value=n;o.connect(a);a.connect(ctx.destination);a.gain.setValueAtTime(.001,t+i*.65);a.gain.exponentialRampToValueAtTime(.12,t+i*.65+.035);a.gain.exponentialRampToValueAtTime(.001,t+i*.65+.62);o.start(t+i*.65);o.stop(t+i*.65+.65)})}function stop(){clearInterval(timer);if(ctx)ctx.close();ctx=null;playing=false;$('sound').textContent='♫'}function toggle(){if(playing){stop();return}try{ctx=new(window.AudioContext||window.webkitAudioContext)();ctx.resume();playing=true;$('sound').textContent='♫ ⏸';tune();timer=setInterval(tune,16000)}catch(e){stop()}}</script></html>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>¡Feliz Navidad! - Arnold Schwendimann</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1f3b2c, #0d1d15 70%);
+      font-family: 'Georgia', serif;
+      color: #fdf6e3;
+      overflow: hidden;
+      padding: 20px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      border-radius: 20px;
+      padding: 45px 30px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+      animation: fadeIn 1.4s ease-out;
+    }
+    .bell-container {
+      font-size: 72px;
+      display: inline-block;
+      transform-origin: top center;
+      animation: ringBell 2.2s ease-in-out infinite;
+      margin-bottom: 18px;
+      filter: drop-shadow(0 6px 12px rgba(212, 175, 55, 0.45));
+    }
+    h1 {
+      font-size: 2.2rem;
+      color: #f3d27a;
+      margin-bottom: 16px;
+      letter-spacing: 1px;
+    }
+    p {
+      font-size: 1.15rem;
+      line-height: 1.65;
+      color: #f5efe0;
+      margin-bottom: 28px;
+    }
+    .divider {
+      width: 60%;
+      height: 1px;
+      background: linear-gradient(to right, transparent, #d4af37, transparent);
+      margin: 0 auto 20px;
+    }
+    .signature {
+      font-size: 1.25rem;
+      font-style: italic;
+      color: #f3d27a;
+      font-weight: bold;
+    }
+    .snow {
+      position: fixed;
+      top: -10px;
+      color: rgba(255, 255, 255, 0.75);
+      user-select: none;
+      pointer-events: none;
+      animation: fall linear infinite;
+    }
+    @keyframes ringBell {
+      0%   { transform: rotate(0deg); }
+      10%  { transform: rotate(18deg); }
+      20%  { transform: rotate(-16deg); }
+      30%  { transform: rotate(12deg); }
+      40%  { transform: rotate(-10deg); }
+      50%  { transform: rotate(6deg); }
+      60%  { transform: rotate(-4deg); }
+      70%  { transform: rotate(0deg); }
+      100% { transform: rotate(0deg); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fall {
+      to { transform: translateY(110vh); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="bell-container">🔔</div>
+    <h1>¡Feliz Navidad!</h1>
+    <p>
+      Que estas fiestas llenen tu hogar de paz, alegría y hermosos momentos junto a tus seres queridos.
+      Te deseo una Navidad muy especial y un próspero Año Nuevo.
+    </p>
+    <div class="divider"></div>
+    <div class="signature">Con mucho cariño,<br>Arnold Schwendimann</div>
+  </div>
+
+  <script>
+    for (let i = 0; i < 35; i++) {
+      const flake = document.createElement('div');
+      flake.className = 'snow';
+      flake.textContent = '❄';
+      flake.style.left = Math.random() * 100 + 'vw';
+      flake.style.fontSize = (Math.random() * 12 + 8) + 'px';
+      flake.style.animationDuration = (Math.random() * 6 + 5) + 's';
+      flake.style.animationDelay = (Math.random() * 5) + 's';
+      document.body.appendChild(flake);
+    }
+  </script>
+</body>
+</html>
