@@ -200,7 +200,7 @@ function play(){
 }
 $('musicToggle').onclick=()=>musicOn?stopMusic():startMusic();
 $('backLanguage').onclick=()=>{$('language').hidden=false;$('msg').classList.remove('v');$('go').textContent=TXT[lang][2];};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicOn&&start!==null)startMusic()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicOn&&start!==null&&ac&&ac.state==='suspended')ac.resume().catch(()=>{})});
 $('go').onclick=play;
 c.onclick=()=>{if(start!==null&&performance.now()/1000-start>16){$('msg').classList.remove('v');start=performance.now()/1000}};
 </script>
