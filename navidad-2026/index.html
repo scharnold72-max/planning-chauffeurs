@@ -25,6 +25,8 @@ button{background:#ffffff18;color:inherit;border:1px solid #ffcf6b88;border-radi
 #go{margin-top:18px;width:100%;padding:14px;font-size:1.1rem;background:#ffcf6b;color:#17102d;border:0}
 #musicToggle{position:fixed;right:14px;bottom:max(20px,env(safe-area-inset-bottom));z-index:4;display:none}
 #musicToggle.show{display:block}
+#backLanguage{position:fixed;left:14px;bottom:max(20px,env(safe-area-inset-bottom));z-index:4;display:none}
+#backLanguage.show{display:block}
 #msg{top:max(56px,env(safe-area-inset-top));}
 #msg small{margin-top:14px;letter-spacing:.08em}
 </style>
@@ -34,6 +36,7 @@ button{background:#ffffff18;color:inherit;border:1px solid #ffcf6b88;border-radi
 <div id="msg"><h1 id="t"></h1><p id="b"></p><small>Arnold Schwendimann</small></div>
 <div id="language"><section><div style="font-size:2.5rem">✦ 🎄 ✦</div><h2 id="chooseTitle">Elige tu idioma</h2><p id="chooseSub">Choose your language · Choisissez votre langue</p><div id="choices"><button data-lang="es" class="active">🇪🇸 Español</button><button data-lang="fr">🇫🇷 Français</button><button data-lang="en">🇬🇧 English</button><button data-lang="it">🇮🇹 Italiano</button><button data-lang="pt">🇵🇹 Português</button><button data-lang="sq">🇦🇱 Shqip</button><button data-lang="hu">🇭🇺 Magyar</button></div><button id="go">Tocar para empezar ✦</button></section></div>
 <button id="musicToggle" type="button">♫ Música: ON</button>
+<button id="backLanguage" type="button">🌐 Idioma</button>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
 const TXT={
@@ -172,9 +175,10 @@ function startMusic(){
 function stopMusic(){musicOn=false;clearTimeout(musicTimer);musicTimer=null;if(ac)ac.suspend();$('musicToggle').textContent='♫ Música: OFF'}
 function play(){
  $('msg').classList.remove('v');start=performance.now()/1000;
- $('language').hidden=true;startMusic();$('musicToggle').classList.add('show');
+ $('language').hidden=true;startMusic();$('musicToggle').classList.add('show');$('backLanguage').classList.add('show');
 }
 $('musicToggle').onclick=()=>musicOn?stopMusic():startMusic();
+$('backLanguage').onclick=()=>{$('language').hidden=false;$('msg').classList.remove('v');$('go').textContent=TXT[lang][2];};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicOn&&start!==null)startMusic()});
 $('go').onclick=play;
 c.onclick=()=>{if(start!==null&&performance.now()/1000-start>16){$('msg').classList.remove('v');start=performance.now()/1000}};
