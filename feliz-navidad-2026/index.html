@@ -23,10 +23,10 @@ button{background:#ffffff18;color:inherit;border:1px solid #ffcf6b88;border-radi
 #choices button{padding:12px 8px}
 #choices button.active{background:#ffcf6b;color:#17102d;border-color:#ffcf6b}
 #go{margin-top:18px;width:100%;padding:14px;font-size:1.1rem;background:#ffcf6b;color:#17102d;border:0}
-#musicToggle{position:fixed;right:14px;bottom:max(20px,env(safe-area-inset-bottom));z-index:4;display:none}
-#musicToggle.show{display:block}
-#backLanguage{position:fixed;left:14px;bottom:max(20px,env(safe-area-inset-bottom));z-index:4;display:none}
-#backLanguage.show{display:block}
+#musicToggle,#backLanguage{position:fixed;bottom:max(22px,calc(env(safe-area-inset-bottom) + 14px));z-index:20;display:none;width:calc(50vw - 24px);max-width:220px;min-height:54px;padding:13px 12px;border:1.5px solid #ffd978;border-radius:16px;background:linear-gradient(145deg,#202958f5,#101735f5);color:#fff4d6;font-family:Arial,sans-serif;font-size:clamp(14px,3.7vw,17px);font-weight:700;letter-spacing:.01em;text-shadow:0 1px 2px #000;box-shadow:0 5px 22px #0009, inset 0 1px 0 #ffffff30;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap}
+#musicToggle{right:14px}#backLanguage{left:14px}
+#musicToggle.show,#backLanguage.show{display:block}
+#musicToggle:active,#backLanguage:active{transform:translateY(1px);background:#35416f}
 #msg{top:max(56px,env(safe-area-inset-top));}
 #msg small{margin-top:14px;letter-spacing:.08em}
 </style>
@@ -151,16 +151,12 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-/* Noche de paz: melodía completa (tres estrofas) con acompañamiento suave.
-   La partitura es de dominio público. Se repite la canción entera al terminar. */
+/* Noche de paz: melodía clara, sin acordes disonantes. Una interpretación suave de la melodía tradicional. */
 const verse=[
- [67,1.5],[69,.5],[67,1],[64,3],
- [67,1.5],[69,.5],[67,1],[64,3],
- [74,2],[74,1],[71,3],
- [72,2],[72,1],[67,3],
+ [67,1.5],[69,.5],[67,1],[64,3], [67,1.5],[69,.5],[67,1],[64,3],
+ [74,2],[74,1],[71,3], [72,2],[72,1],[67,3],
  [69,2],[69,1],[72,2],[71,1],[69,1],[67,3],
- [69,2],[69,1],[67,1],[64,3],
- [69,2],[69,1],[67,1],[64,3],
+ [69,2],[69,1],[67,1],[64,3], [69,2],[69,1],[67,1],[64,3],
  [74,2],[74,1],[76,2],[74,1],[71,3],
  [72,2],[76,1],[72,2],[67,1],[64,1],[67,3],
  [76,2],[72,1],[67,2],[64,1],[67,3],
@@ -168,39 +164,36 @@ const verse=[
  [72,2],[76,1],[72,2],[67,1],[64,1],[67,3]
 ];
 const song=[...verse,...verse,...verse];
+let musicNodes=[];
 const hz=m=>440*Math.pow(2,(m-69)/12);
-function tone(freq,at,dur,volume,type='sine'){
- const o=ac.createOscillator(),g=ac.createGain();
- o.type=type;o.frequency.value=freq;
- g.gain.setValueAtTime(.0001,at);
- g.gain.linearRampToValueAtTime(volume,at+.055);
- g.gain.setValueAtTime(volume,at+dur*.72);
- g.gain.exponentialRampToValueAtTime(.0001,at+dur);
- o.connect(g).connect(ac.destination);o.start(at);o.stop(at+dur+.04);
-}
 function scheduleMusic(){
  if(!ac||!musicOn)return;
- if(ac.state==='suspended')ac.resume().catch(()=>{});
- let at=ac.currentTime+.15,total=0;
- const beat=.34;
- song.forEach(([m,b],i)=>{
+ const beat=.48, startAt=ac.currentTime+.12;let at=startAt;
+ song.forEach(([m,b])=>{
   const dur=b*beat;
-  tone(hz(m),at,dur*.96,.105,'sine');
-  /* notas de acompañamiento cálidas al inicio de cada compás */
-  if(i%4===0){
-   const chord=[m-12,m-5,m-1];
-   chord.forEach((n,j)=>tone(hz(n),at+j*.018,dur*2.7,.018,'triangle'));
-  }
-  at+=dur;total+=dur;
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type='sine';o.frequency.setValueAtTime(hz(m),at);
+  g.gain.setValueAtTime(.0001,at);
+  g.gain.linearRampToValueAtTime(.085,at+.08);
+  g.gain.setValueAtTime(.085,at+dur*.72);
+  g.gain.exponentialRampToValueAtTime(.0001,at+dur);
+  o.connect(g).connect(ac.destination);o.start(at);o.stop(at+dur+.03);
+  musicNodes.push(o);
+  at+=dur;
  });
- musicTimer=setTimeout(scheduleMusic,total*1000+500);
+ musicTimer=setTimeout(()=>{musicNodes=[];scheduleMusic()},Math.max(0,(at-ac.currentTime)*1000+250));
 }
 function startMusic(){
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
- ac=ac||new AC();musicOn=true;ac.resume().then(()=>{clearTimeout(musicTimer);scheduleMusic()}).catch(()=>{});
- $('musicToggle').textContent='♫ Música: ON';
+ ac=ac||new AC();musicOn=true;clearTimeout(musicTimer);
+ if(ac.state==='suspended')ac.resume().then(()=>{scheduleMusic()}).catch(()=>{});else scheduleMusic();
+ $('musicToggle').textContent='♫  Música activada';
 }
-function stopMusic(){musicOn=false;clearTimeout(musicTimer);musicTimer=null;if(ac)ac.suspend();$('musicToggle').textContent='♫ Música: OFF'}
+function stopMusic(){
+ musicOn=false;clearTimeout(musicTimer);musicTimer=null;
+ musicNodes.forEach(o=>{try{o.stop()}catch(e){}});musicNodes=[];
+ if(ac)ac.suspend();$('musicToggle').textContent='♫  Música pausada';
+}
 function play(){
  $('msg').classList.remove('v');start=performance.now()/1000;
  $('language').hidden=true;startMusic();$('musicToggle').classList.add('show');$('backLanguage').classList.add('show');
