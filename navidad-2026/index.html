@@ -23,10 +23,12 @@ button{background:#ffffff18;color:inherit;border:1px solid #ffcf6b88;border-radi
 #choices button{padding:12px 8px}
 #choices button.active{background:#ffcf6b;color:#17102d;border-color:#ffcf6b}
 #go{margin-top:18px;width:100%;padding:14px;font-size:1.1rem;background:#ffcf6b;color:#17102d;border:0}
-#musicToggle,#backLanguage{position:fixed;bottom:max(22px,calc(env(safe-area-inset-bottom) + 14px));z-index:20;display:none;width:calc(50vw - 24px);max-width:220px;min-height:54px;padding:13px 12px;border:1.5px solid #ffd978;border-radius:16px;background:linear-gradient(145deg,#202958f5,#101735f5);color:#fff4d6;font-family:Arial,sans-serif;font-size:clamp(14px,3.7vw,17px);font-weight:700;letter-spacing:.01em;text-shadow:0 1px 2px #000;box-shadow:0 5px 22px #0009, inset 0 1px 0 #ffffff30;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap}
-#musicToggle{right:14px}#backLanguage{left:14px}
+/* Controles compactos en las esquinas superiores: dejan libre el pesebre. */
+#musicToggle,#backLanguage{position:fixed;top:max(76px,calc(env(safe-area-inset-top) + 12px));bottom:auto;z-index:20;display:none;width:auto;max-width:none;min-height:40px;padding:8px 11px;border:1px solid #ffd978;border-radius:13px;background:linear-gradient(145deg,#202958f5,#101735f5);color:#fff4d6;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0;text-shadow:0 1px 2px #000;box-shadow:0 3px 12px #0007,inset 0 1px 0 #ffffff30;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);white-space:nowrap}
+#musicToggle{right:10px}#backLanguage{left:10px}
 #musicToggle.show,#backLanguage.show{display:block}
 #musicToggle:active,#backLanguage:active{transform:translateY(1px);background:#35416f}
+@media(max-width:380px){#musicToggle,#backLanguage{font-size:12px;padding:7px 9px;min-height:36px;top:max(72px,calc(env(safe-area-inset-top) + 8px))}}
 #msg{top:max(56px,env(safe-area-inset-top));}
 #msg small{margin-top:14px;letter-spacing:.08em}
 </style>
