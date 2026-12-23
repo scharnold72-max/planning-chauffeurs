@@ -13,22 +13,47 @@ canvas{display:block;width:100vw;height:100dvh;cursor:pointer}
 h1{font-weight:300;font-size:clamp(2rem,9vw,3.6rem);margin:0 0 6px}
 p{margin:0 auto;max-width:34ch;font-size:.9rem;line-height:1.5}
 small{display:block;margin-top:6px;font-size:.95rem;color:#ffcf6b;font-weight:600}
-button{position:fixed;top:12px;right:12px;background:#ffffff18;color:inherit;border:1px solid #ffcf6b88;border-radius:99px;padding:6px 14px;font:inherit;cursor:pointer}
-#go{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);padding:16px 30px;font-size:1.2rem;white-space:nowrap}
+button{background:#ffffff18;color:inherit;border:1px solid #ffcf6b88;border-radius:99px;padding:10px 16px;font:inherit;cursor:pointer}
+#language{position:fixed;inset:0;z-index:10;background:linear-gradient(160deg,#0b1035ee,#25184fee);display:flex;align-items:center;justify-content:center;padding:22px}
+#language[hidden]{display:none}
+#language section{width:min(100%,440px);max-height:90dvh;overflow:auto;text-align:center;border:1px solid #ffcf6b88;border-radius:24px;padding:26px 18px;background:#0b1035e8;box-shadow:0 20px 70px #0008}
+#language h2{font-size:clamp(1.7rem,7vw,2.5rem);font-weight:300;color:#ffcf6b;margin:8px 0}
+#language p{margin:8px auto 18px}
+#choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#choices button{padding:12px 8px}
+#choices button.active{background:#ffcf6b;color:#17102d;border-color:#ffcf6b}
+#go{margin-top:18px;width:100%;padding:14px;font-size:1.1rem;background:#ffcf6b;color:#17102d;border:0}
+#musicToggle{position:fixed;right:14px;bottom:max(20px,env(safe-area-inset-bottom));z-index:4;display:none}
+#musicToggle.show{display:block}
+#msg{top:max(56px,env(safe-area-inset-top));}
+#msg small{margin-top:14px;letter-spacing:.08em}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Santa, una estrella que se convierte en árbol y un pesebre"></canvas>
 <div id="msg"><h1 id="t"></h1><p id="b"></p><small>Arnold Schwendimann</small></div>
-<button id="lang">FR</button>
-<button id="go">Tocar para empezar ✦</button>
+<div id="language"><section><div style="font-size:2.5rem">✦ 🎄 ✦</div><h2 id="chooseTitle">Elige tu idioma</h2><p id="chooseSub">Choose your language · Choisissez votre langue</p><div id="choices"><button data-lang="es" class="active">🇪🇸 Español</button><button data-lang="fr">🇫🇷 Français</button><button data-lang="en">🇬🇧 English</button><button data-lang="it">🇮🇹 Italiano</button><button data-lang="pt">🇵🇹 Português</button><button data-lang="sq">🇦🇱 Shqip</button><button data-lang="hu">🇭🇺 Magyar</button></div><button id="go">Tocar para empezar ✦</button></section></div>
+<button id="musicToggle" type="button">♫ Música: ON</button>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
-const TXT={es:['¡Feliz Navidad!','Que la luz de esta noche llene tu hogar de paz y alegría. Un venturoso Año Nuevo.'],
-fr:['Joyeux Noël !','Que la lumière de cette nuit remplisse votre foyer de paix et de joie. Heureuse Nouvelle Année.']};
-let lang='es',W,H,start=null,ac;
-function setLang(){$('t').textContent=TXT[lang][0];$('b').textContent=TXT[lang][1];$('lang').textContent=lang=='es'?'FR':'ES';document.documentElement.lang=lang}
-$('lang').onclick=()=>{lang=lang=='es'?'fr':'es';setLang()};setLang();
+const TXT={
+es:['¡Feliz Navidad!','Que la luz de esta noche llene tu hogar de paz y alegría. Un venturoso Año Nuevo.','Tocar para empezar ✦','Elige tu idioma'],
+fr:['Joyeux Noël !','Que la lumière de cette nuit remplisse votre foyer de paix et de joie. Heureuse Nouvelle Année.','Toucher pour commencer ✦','Choisissez votre langue'],
+en:['Merry Christmas!','May the light of this night fill your home with peace and joy. Wishing you a wonderful New Year.','Tap to begin ✦','Choose your language'],
+it:['Buon Natale!','Che la luce di questa notte riempia la tua casa di pace e gioia. Ti auguro un felice Anno Nuovo.','Tocca per iniziare ✦','Scegli la tua lingua'],
+pt:['Feliz Natal!','Que a luz desta noite encha o seu lar de paz e alegria. Desejo-lhe um Feliz Ano Novo.','Toque para começar ✦','Escolha o seu idioma'],
+sq:['Gëzuar Krishtlindjet!','Qoftë që drita e kësaj nate ta mbushë shtëpinë tuaj me paqe dhe gëzim. Ju uroj një Vit të Ri të mbarë.','Prek për të filluar ✦','Zgjidhni gjuhën tuaj'],
+hu:['Boldog karácsonyt!','Töltse be otthonodat ennek az éjszakának a fénye békével és örömmel. Boldog új évet kívánok!','Érintsd meg a kezdéshez ✦','Válaszd ki a nyelvet']
+};
+let lang='es',W,H,start=null,ac,musicTimer=null,musicOn=true;
+function setLang(){
+ $('t').textContent=TXT[lang][0];$('b').textContent=TXT[lang][1];
+ $('go').textContent=TXT[lang][2];$('chooseTitle').textContent=TXT[lang][3];
+ document.documentElement.lang=lang;
+ document.querySelectorAll('#choices button').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));
+}
+document.querySelectorAll('#choices button').forEach(b=>b.addEventListener('click',()=>{lang=b.dataset.lang;setLang()}));
+setLang();
 function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',size);size();
 
@@ -123,18 +148,36 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-/* Noche de paz (melodía de 1818), sintetizada */
-function music(){
- ac=ac||new(window.AudioContext||window.webkitAudioContext)();
- const M=[[392,1.5],[440,.5],[392,1],[330,3],[392,1.5],[440,.5],[392,1],[330,3],[587,2],[587,1],[494,3],[523,2],[523,1],[392,3]];
- let at=ac.currentTime+.3;
- M.forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain(),s=d*.48;o.frequency.value=f;
-  g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(.15,at+.04);g.gain.exponentialRampToValueAtTime(.001,at+s*1.3);
-  o.connect(g).connect(ac.destination);o.start(at);o.stop(at+s*1.3);at+=s});
+/* Noche de paz en bucle continuo, con pausa/reanudación */
+const melody=[[392,1.5],[440,.5],[392,1],[330,3],[392,1.5],[440,.5],[392,1],[330,3],[587,2],[587,1],[494,3],[523,2],[523,1],[392,3]];
+function scheduleMusic(){
+ if(!ac||!musicOn)return;
+ if(ac.state==='suspended')ac.resume().catch(()=>{});
+ let at=ac.currentTime+.12,total=0;
+ melody.forEach(([f,d])=>{
+  const o=ac.createOscillator(),g=ac.createGain(),dur=d*.48;
+  o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(.095,at+.06);
+  g.gain.setValueAtTime(.095,at+dur*.72);g.gain.exponentialRampToValueAtTime(.0001,at+dur);
+  o.connect(g).connect(ac.destination);o.start(at);o.stop(at+dur+.03);
+  at+=dur;total+=dur;
+ });
+ musicTimer=setTimeout(scheduleMusic,(total*1000)+250);
 }
-function play(){$('msg').classList.remove('v');start=performance.now()/1000;$('go').hidden=true;try{music()}catch(e){}}
+function startMusic(){
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ ac=ac||new AC();musicOn=true;ac.resume().then(()=>{clearTimeout(musicTimer);scheduleMusic()}).catch(()=>{});
+ $('musicToggle').textContent='♫ Música: ON';
+}
+function stopMusic(){musicOn=false;clearTimeout(musicTimer);musicTimer=null;if(ac)ac.suspend();$('musicToggle').textContent='♫ Música: OFF'}
+function play(){
+ $('msg').classList.remove('v');start=performance.now()/1000;
+ $('language').hidden=true;startMusic();$('musicToggle').classList.add('show');
+}
+$('musicToggle').onclick=()=>musicOn?stopMusic():startMusic();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&musicOn&&start!==null)startMusic()});
 $('go').onclick=play;
-c.onclick=()=>{if(start!==null&&performance.now()/1000-start>16)play()};
+c.onclick=()=>{if(start!==null&&performance.now()/1000-start>16){$('msg').classList.remove('v');start=performance.now()/1000}};
 </script>
 </body>
 </html>
