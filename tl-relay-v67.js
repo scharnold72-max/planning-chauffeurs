@@ -1,7 +1,7 @@
 /* AS Calendrier: suivi estimé du prochain relais. Aucun suivi GPS ni numéro de parc. */
 (function () {
   'use strict';
-  const MIN = 60000, LEAD = 30 * MIN, FRESH = 130000, MAX_WAIT = 120 * MIN;
+  const MIN = 60000, LEAD = 120 * MIN, FRESH = 130000, MAX_WAIT = 120 * MIN;
   const fmt = new Intl.DateTimeFormat('fr-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' });
   const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\bsaint\b/g, 'st').replace(/[^a-z0-9]+/g, ' ').trim();

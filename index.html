@@ -534,12 +534,27 @@ html #planningHeader .header-toolbar{display:flex!important;flex-wrap:nowrap!imp
 }
 @media(max-width:365px){#planningMain .calendar-nav #todayButton{font-size:9px!important;padding-inline:3px!important}#planningHeader .header-toolbar{gap:1px!important}}
 
-#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers .break-reprise{background:#8d1934;color:#fff;border-color:#d55270;animation:tl-countdown-pulse 1.15s ease-in-out infinite;transform-origin:center}
+#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise{background:#8d1934;color:#fff;border-color:#d55270;animation:tl-countdown-pulse 2.2s ease-in-out infinite}
 #swipeArea #liveTimers .break-reprise{padding-inline:5px;border-radius:7px}
-#swipeArea #liveTimers :is(#shiftCountdown,.break-reprise) .shift-countdown-time{color:#fff;background:#5e1125;border-radius:6px;padding:1px 6px;animation:tl-countdown-time-pulse 1.15s ease-in-out infinite}
-@keyframes tl-countdown-pulse{0%,36%,100%{background-color:#8d1934;box-shadow:0 2px 8px rgba(0,0,0,.15);transform:scale(1)}8%{background-color:#c42d50;box-shadow:0 0 0 3px rgba(196,45,80,.28);transform:scale(1.012)}16%{background-color:#8d1934;box-shadow:0 2px 8px rgba(0,0,0,.15);transform:scale(1)}24%{background-color:#e23d60;box-shadow:0 0 14px 3px rgba(226,61,96,.42);transform:scale(1.02)}}
-@keyframes tl-countdown-time-pulse{0%,36%,100%{background-color:#5e1125}8%{background-color:#8a1c38}16%{background-color:#5e1125}24%{background-color:#a32242}}
-@media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers .break-reprise,#swipeArea #liveTimers :is(#shiftCountdown,.break-reprise) .shift-countdown-time{animation:none;transform:none}}
+#swipeArea #liveTimers :is(#shiftCountdown,#breakCountdown,.break-reprise) .shift-countdown-time{color:#fff;background:#5e1125;border-radius:6px;padding:1px 6px;animation:tl-countdown-time-pulse 2.2s ease-in-out infinite}
+@keyframes tl-countdown-pulse{0%,100%{background-color:#8d1934}50%{background-color:#9c2440}}
+@keyframes tl-countdown-time-pulse{0%,100%{background-color:#5e1125}50%{background-color:#6e1830}}
+@media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise,#swipeArea #liveTimers :is(#shiftCountdown,#breakCountdown,.break-reprise) .shift-countdown-time{animation:none}}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row,#swipeArea #liveTimers #breakCountdown .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;gap:1px 8px!important;align-items:center!important;height:auto!important;max-height:none!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .timer-symbol,#swipeArea #liveTimers #breakCountdown .as-duty-row .timer-symbol{grid-column:1!important;grid-row:1/3!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .as-duty-place,#swipeArea #liveTimers #breakCountdown .as-duty-row .as-duty-place{grid-column:2!important;grid-row:1!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .shift-countdown-driver,#swipeArea #liveTimers #breakCountdown .as-duty-row .shift-countdown-driver{grid-column:2!important;grid-row:2!important;white-space:normal!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .shift-countdown-time,#swipeArea #liveTimers #breakCountdown .as-duty-row .shift-countdown-time{grid-column:3!important;grid-row:1/3!important}
+#swipeArea #liveTimers .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;gap:1px 8px!important;align-items:center}
+#swipeArea #liveTimers .as-duty-row .timer-symbol{grid-column:1;grid-row:1/3}
+#swipeArea #liveTimers .as-duty-place{grid-column:2;grid-row:1;font-size:15px;font-weight:800;line-height:1.2}
+#swipeArea #liveTimers .as-duty-row .shift-countdown-driver{grid-column:2;grid-row:2;font-size:12px;font-weight:650}
+#swipeArea #liveTimers .as-duty-row .shift-countdown-time{grid-column:3;grid-row:1/3}
+#swipeArea #liveTimers .as-relay-below{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 8px;padding:7px 4px 2px;border-top:1px solid #ffffff55;color:#fff}
+#swipeArea #liveTimers .as-relay-below strong{font-size:14px}
+#swipeArea #liveTimers .as-relay-below span{grid-column:1;font-size:12px}
+#swipeArea #liveTimers .as-relay-below .as-relay-delay{grid-column:2;grid-row:1/3;align-self:center;font-weight:800}
+#swipeArea #liveTimers .as-relay-below .as-relay-close{grid-column:3;grid-row:1/3}
 
 /* Repères explicites pour les vues de planning. */
 html #planningHeader .header-toolbar>#profileButton{margin-right:auto}
@@ -2338,11 +2353,11 @@ function asOwnTrancheContexts(){
  return out;
 }
 var asWorkView=null;
+var asDutyPhase='';
 function asPaintWorkPosition(){
  var box=$('asWorkPosition');if(!box)return;
- var pause=$('breakCountdown'),paused=pause&&!pause.classList.contains('hidden');
  var view=asWorkView;
- if(!view||paused&&!view.marked){box.hidden=true;return}
+ if(!view||!view.marked||asDutyPhase!=='tranche'){box.hidden=true;return}
  box.hidden=false;
  var title=box.querySelector('[data-work-title]'),detail=box.querySelector('[data-work-detail]');
  if(title&&title.textContent!==view.title)title.textContent=view.title;
@@ -2362,10 +2377,11 @@ function updateShiftCountdown(){
  .sort(function(a,b){return a.seconds-b.seconds});
  if(!upcoming.length){panel.classList.add('hidden');host.innerHTML='';return}
  host.innerHTML=upcoming.map(function(x){
-  var seconds=x.seconds,h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
-  var remaining=[h,m,s].map(function(n){return String(n).padStart(2,'0')}).join(':');
-   var first=serviceTranches(x.r)[0]||{};var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
-  return '<div class="shift-countdown-row"><span class="timer-symbol" aria-hidden="true">🚌</span><strong class="shift-countdown-driver">'+esc(x.r.driver)+'</strong><span class="shift-countdown-meta as-timer-start" title="'+esc(place+' · '+x.start)+'">'+esc(place)+' · '+esc(x.start)+'</span><strong class="shift-countdown-time" aria-label="Temps restant">'+remaining+'</strong></div>';
+  var first=serviceTranches(x.r)[0]||{},depart=trancheMinutes(first.start),prep=first&&asDepotCode(first.from)&&asDepotVehicle(first)?13:0;
+  var target=shiftInstant(x.r.date,trancheMinutes(x.start)),label='Temps avant le service',clock=x.start;
+  if(prep&&depart!==null){var departAt=shiftInstant(x.r.date,depart);if(now>=departAt-prep*60000&&now<departAt){label='Bus en préparation';clock=asDepotClock(depart);target=departAt}}
+  var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
+  return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><strong class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</strong><span class="shift-countdown-driver">'+label+'</span><strong class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</strong></div>';
  }).join('');
  panel.classList.remove('hidden');
 }
@@ -2458,15 +2474,50 @@ function trancheBreaks(r){
  return breaks;
 }
 // Suivi du prochain relais personnel (sans modifier les heures de la fiche).
+var asRelayVersCache={};
+function asRelayShort(name){return String(name||'').replace(/^(Lausanne|Pully|Prilly|Renens VD|Ecublens VD|Bussigny|Epalinges|Lutry|Chavannes-Renens),\s*/i,'')}
+function asRelayVers(c,segment){
+ var tracker=window.asRelayTracker;if(!tracker||!tracker.trancheDirection||!c)return c&&c.direction||'';
+ var id=[c.date,c.line,c.planned,c.code].join('|');
+ if(Object.prototype.hasOwnProperty.call(asRelayVersCache,id))return asRelayVersCache[id];
+ asRelayVersCache[id]='';
+ var start=trancheMinutes(segment.start),end=trancheMinutes(segment.end),from=asTLOfficialPlace(segment.from),to=asTLOfficialPlace(segment.to);
+ tracker.trancheDirection(c.date,c.line,c.stop,start,null,end).then(function(found){
+  var name=found&&found.name?asRelayShort(found.name):'';
+  if(name&&asRelayVersCache[id]!==name){asRelayVersCache[id]=name;updateBreakCountdown()}
+ }).catch(function(){});
+ return c.direction||'';
+}
+function asDutyClock(target,now){
+ var sec=Math.max(0,Math.ceil((target-now)/1000)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),v=sec%60;
+ return [h,m,v].map(function(n){return String(n).padStart(2,'0')}).join(':');
+}
+function asDutyRow(place,clock,label,target,now,icon){
+ return '<div class="shift-countdown-row as-duty-row break-reprise"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><strong class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</strong><span class="shift-countdown-driver">'+esc(label)+'</span><strong class="shift-countdown-time" aria-label="'+esc(label)+'">'+asDutyClock(target,now)+'</strong></div>';
+}
+function asDutyBounds(r){
+ var ss=serviceTranches(r),start=trancheMinutes(r.start),end=trancheMinutes(r.end);
+ if(start===null&&ss[0])start=trancheMinutes(ss[0].start);
+ if(end===null&&ss.length)end=trancheMinutes(ss[ss.length-1].end);
+ if(start===null||end===null)return null;
+ while(end<start)end+=1440;
+ return {start:shiftInstant(r.date,start),end:shiftInstant(r.date,end),ss:ss};
+}
+function asPrepMinutes(ss,i){
+ if(i===0){var s=ss[0];return s&&asDepotCode(s.from)&&asDepotVehicle(s)?13:0}
+ return asDepotPrep(ss,i);
+}
 function updateBreakCountdown(){
  var panel=$('breakCountdown'),host=$('breakCountdownRows');if(!panel||!host)return;
- var now=Date.now(),driver=personalDriver,dates=[key(new Date(now)),key(new Date(now-86400000))],active=[],candidates=[];
+ var now=Date.now(),driver=personalDriver,dates=[key(new Date(now)),key(new Date(now-86400000))],active=[],candidates=[],duty=null;
  var tracker=window.asRelayTracker,resolve=window.asRelayResolveStop;
- records.filter(function(r){return dates.indexOf(r.date)!==-1&&r.driver===driver}).forEach(function(r){
+ records.filter(function(r){return dates.indexOf(r.date)!==-1&&r.driver===driver&&!absenceCode(r)}).forEach(function(r){
+  var bounds=asDutyBounds(r);
+  if(bounds&&now>=bounds.start&&now<bounds.end&&(!duty||bounds.start>duty.bounds.start))duty={r:r,bounds:bounds};
   trancheBreaks(r).forEach(function(b){
    var x={r:r,b:b},s=b.segment;
    if(now>=b.start&&now<b.end)active.push(x);
-   if(!tracker||!resolve||!sessionToken||!driver||b.prep||now<b.start||now<b.next-1800000||now>=b.next+7200000)return;
+   if(!tracker||!resolve||!sessionToken||!driver||b.prep||now<b.start||now<b.next-7200000||now>=b.next+7200000)return;
    var v=String(s.vehicle||'').trim(),m=v.match(/^(\d+)[-–](\d+)$/),line=String(s.line||'').trim();
    if(!m||line&&line!==m[1])return;
    line=m[1];
@@ -2486,31 +2537,49 @@ function updateBreakCountdown(){
   if(!match&&(info.hold||info.arrived||info.estimatedArrival)){active.push(chosen);match=chosen}
   if(match){match.relay=chosen.relay;match.info=info}
  }
- active.sort(function(a,b){return a.b.end-b.b.end});
- if(!active.length){host.innerHTML='';panel.classList.add('hidden');return}
- function row(x,label,icon,target,meta){
-  var sec=Math.max(0,Math.ceil((target-now)/1000)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),v=sec%60;
-  var remaining=[h,m,v].map(function(n){return String(n).padStart(2,'0')}).join(':');
-  return '<div class="shift-countdown-row'+(!x.info&&sec<=reminderLead('break')*60?' break-reprise':'')+'"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><strong class="shift-countdown-driver">'+esc(label)+'</strong><span class="shift-countdown-meta">'+esc(meta)+'</span><strong class="shift-countdown-time" aria-label="'+esc(label)+'">'+remaining+'</strong></div>';
+ var markup='';
+ asDutyPhase='';
+ if(duty){
+  var ss=duty.bounds.ss,phase=null;
+  ss.forEach(function(segment,i){
+   var start=trancheMinutes(segment.start),end=trancheMinutes(segment.end);
+   if(start===null||end===null)return;
+   if(i&&trancheMinutes(ss[i-1].start)!==null){while(start<trancheMinutes(ss[i-1].start))start+=1440}
+   while(end<start)end+=1440;
+   var prep=asPrepMinutes(ss,i),startAt=shiftInstant(duty.r.date,start),endAt=shiftInstant(duty.r.date,end),prepAt=startAt-prep*60000;
+   if(prep&&now>=prepAt&&now<startAt)phase={kind:'prep',segment:segment,target:startAt,clock:asDepotClock(start)};
+   else if(now>=startAt&&now<endAt)phase={kind:'tranche',segment:segment,target:endAt,clock:asDepotClock(end)};
+  });
+  var pause=active.filter(function(x){return x.r===duty.r}).sort(function(a,b){return a.b.end-b.b.end})[0];
+  if(pause&&(!phase||phase.kind!=='prep'))phase={kind:'pause',pause:pause,segment:pause.b.segment,target:pause.b.end,clock:asDepotClock(trancheMinutes(pause.b.segment.start))};
+  if(!phase){
+   var next=ss.map(function(segment,i){var start=trancheMinutes(segment.start);if(start===null)return null;if(i&&trancheMinutes(ss[i-1].start)!==null){while(start<trancheMinutes(ss[i-1].start))start+=1440}return {segment:segment,start:start,at:shiftInstant(duty.r.date,start)}}).filter(function(x){return x&&x.at>now}).sort(function(a,b){return a.at-b.at})[0];
+   if(next)phase={kind:'wait',segment:next.segment,target:next.at,clock:asDepotClock(next.start)};
+  }
+  if(phase){
+   asDutyPhase=phase.kind==='wait'?'before':phase.kind;
+   var place=asAndroidServicePlace(phase.segment.from,phase.segment).short||phase.segment.from||'—';
+   if(phase.kind==='tranche')place=asAndroidServicePlace(phase.segment.to,phase.segment).short||phase.segment.to||place;
+   var label=phase.kind==='prep'?'Bus en préparation':phase.kind==='pause'?'Temps avant reprise':phase.kind==='wait'?'Temps avant le service':'Tranche en cours';
+   var icon=phase.kind==='pause'?'☕':'🚌';
+   markup=asDutyRow(place,phase.clock,label,phase.target,now,icon);
+   if(phase.kind==='pause'&&phase.pause.info&&(phase.pause.info.position||phase.pause.info.arrived)){
+    var d=phase.pause.info,c=phase.pause.relay,vers=asRelayVers(c,phase.segment);
+    var delay=d.delay===null?'':d.delay>0?'+'+d.delay+' min':d.delay<0?d.delay+' min':'À l’heure';
+    var summary=d.arrived?'À l’arrêt à '+c.code:(d.isArrival?'Arrivée estimée à ':'Passage estimé à ')+c.code+' à '+tracker.clock(d.estimate);
+    markup='<div class="as-relay-banner break-reprise">'+markup+'<div class="as-relay-below"><strong>'+esc(c.vehicle+(vers?' vers '+vers:''))+'</strong>'+(delay?'<strong class="as-relay-delay">'+esc(delay)+'</strong>':'')+'<span>'+esc(summary)+'</span><button type="button" class="as-relay-close" data-relay-dismiss="'+esc(d.id)+'" title="Fermer le suivi du relais" aria-label="Fermer le suivi du relais">×</button></div></div>';
+   }
+  }
  }
- var markup=active.map(function(x){
-  var b=x.b,loc=asAndroidServicePlace(b.segment.from,b.segment).short||b.segment.from||'—',next=loc+' · '+asDepotClock(trancheMinutes(b.segment.start)-b.prep);
-  var meta=next+(b.prep?' · Préparation bus':'')+(!b.known?' · Temps payé à vérifier':'');
-  if(!x.info)return row(x,'Temps avant reprise',b.prep?'🚌':'☕',b.end,meta);
-  var d=x.info,c=x.relay,target=d.arrived?now:d.estimate===null?b.end:d.estimate;
-  var red=d.hold||now>=b.end-reminderLead('break')*60000;
-  var summary=d.arrived?"À l'arrêt":d.estimatedArrival?'Arrivée estimée à '+c.code+' à '+tracker.clock(d.estimate):d.pending?'Arrivée non confirmée':(d.isArrival?'Arrivée estimée à ':'Passage estimé à ')+c.code+' à '+tracker.clock(d.estimate);
-  var delay=d.delay===null?'':d.delay>0?'+'+d.delay+' min':d.delay<0?d.delay+' min':'À l’heure';
-  var details='<div class="as-relay-detail"><strong class="as-relay-vehicle">🚌 '+esc(c.vehicle+(c.direction?' · Direction '+c.direction:''))+'</strong><div class="as-relay-text">'+(d.position?'<span>'+esc((d.positionActual?'Actuellement à ':'Actuellement vers ')+d.position.replace(/\s*·\s*Quai\s+[\w-]+\s*$/i,'')+(d.positionActual?'':' (estimation)'))+'</span>':'')+'<strong>'+esc(summary)+'</strong></div>'+(delay?'<strong class="as-relay-delay">'+esc(delay)+'</strong>':'')+'<button type="button" class="as-relay-close" data-relay-dismiss="'+esc(d.id)+'" title="Fermer le suivi du relais" aria-label="Fermer le suivi du relais">×</button></div>';
-  return '<div class="as-relay-banner'+(red?' break-reprise':'')+'">'+row(x,'Temps avant reprise','☕',target,meta)+details+'</div>';
- }).join('');
+ if(!markup){host.innerHTML='';panel.classList.add('hidden');asPaintWorkPosition();return}
  if(host.innerHTML!==markup){
   var focus=document.activeElement,focused=focus&&host.contains(focus)&&focus.dataset.relayDismiss;
   host.innerHTML=markup;
   if(focused){var btn=Array.from(host.querySelectorAll('[data-relay-dismiss]')).find(function(el){return el.dataset.relayDismiss===focused});if(btn)btn.focus({preventScroll:true})}
  }
  if(!host.dataset.relayClick){host.dataset.relayClick='1';host.addEventListener('click',function(event){var btn=event.target.closest('[data-relay-dismiss]');if(btn&&window.asRelayTracker){window.asRelayTracker.dismiss(btn.dataset.relayDismiss);updateBreakCountdown()}})}
- panel.classList.toggle('hidden',!host.innerHTML);
+ panel.classList.remove('hidden');
+ asPaintWorkPosition();
 }
 
 // Réunions de choix des horaires, distinctes des journées de service.
