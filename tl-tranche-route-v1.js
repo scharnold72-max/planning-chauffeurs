@@ -206,8 +206,9 @@ function routePosition(c,r,stale,now=Date.now()){
    }
    if(prev&&prev.departure.t<=now&&now<p.arrival.t){
     const dep=prev.departure,kind=dep.derived?'planned':dep.kind;
+    const etaText=Number.isFinite(p.arrival?.t)?' · arrivée '+hh(p.arrival.t):'';
     const movement=(kind==='actual'?'Parti de ':kind==='estimated'?'Départ estimé de ':'Départ prévu de ')+prev.p.name+' à '+hh(dep.t);
-    hits.push(marker(i,p,movement+' · vers '+p.p.name,'Prochain arrêt',[dep,p.arrival],{phase:'travel',movement,previousName:prev.p.name,previousIndex:prev.i,departure:dep,arrival:p.arrival}));break;
+    hits.push(marker(i,p,movement+' · vers '+p.p.name+etaText,'Prochain arrêt'+etaText,[dep,p.arrival],{phase:'travel',movement,previousName:prev.p.name,previousIndex:prev.i,departure:dep,arrival:p.arrival,eta:p.arrival?.t}));break;
    }
   }
  }
@@ -810,6 +811,10 @@ function attach(card,c){
   open(c,b,entry);
  });
 }
+function positionAt(c,result,stale=false,now=Date.now()){
+ const prep=prepareContext(c);
+ return positionDetails(prep,result,stale,now);
+}
 const style=document.createElement('style');
 style.textContent=
 '.as-route-clickable{cursor:pointer}#overlay .service-detail-dialog .segment-card .as-route-footer{grid-row:6;grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;margin:6px 0 0;min-width:0;width:100%;box-sizing:border-box}#overlay .service-detail-dialog .as-route-footer .as-route-open{font:inherit;font-size:12px!important;font-weight:750;min-height:40px;white-space:nowrap;padding:5px 10px!important;border-radius:8px!important;flex:none;cursor:pointer;background:var(--unified-day,#e6f0f9);color:var(--unified-ink,#18314a);border:1px solid var(--unified-line,#91aac0)}'+
@@ -846,5 +851,5 @@ html[data-mode="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-li
 #overlay .service-detail-dialog .ar-day-link:disabled{opacity:1;cursor:default}
 `;
 document.head.append(style);
-window.asTrancheRoute=Object.freeze({attach});
+window.asTrancheRoute=Object.freeze({attach,positionAt});
 })();
