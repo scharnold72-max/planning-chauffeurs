@@ -45,10 +45,11 @@ def init(page,d,fixtures):
        fromOfficial:'Lausanne, Chauderon',toOfficial:'Lausanne, Chauderon',fromQuai:'A',toQuai:'A'
     })''',str(d))
 def open_route(page):
-    page.get_by_role('button',name='Ouvrir la fiche de route de la tranche 1').click()
+    page.get_by_role('button',name='Ouvrir la carte de route de la tranche 1').click()
     page.wait_for_function("document.querySelector('[data-refresh]') && !document.querySelector('[data-refresh]').disabled")
 def validate(page):
     init(page,future,fixtures(future))
+    assert page.locator('#card > .as-route-footer > button').inner_text()=='Carte de route'
     page.locator('#hour').click()
     assert not page.locator('.as-route-dialog').count()
     page.locator('#note').fill('Note modifiée, non enregistrée')
