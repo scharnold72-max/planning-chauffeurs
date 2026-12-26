@@ -86,7 +86,8 @@ def validate(page):
     assert 'Parcours non garanti' not in body
     assert page.locator('.ar-turn').count()==0
     assert page.locator('.ar-options').count()==1
-    page.get_by_role('button',name='Retour à la journée').click()
+    assert page.get_by_role('button',name='Retour à la journée').count()==0
+    page.get_by_role('button',name='Fermer',exact=True).click()
     assert page.locator('.as-route-dialog').count()==0
     init(page,future,[payload(version=0)])
     open_route(page)

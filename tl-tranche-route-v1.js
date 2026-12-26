@@ -1117,12 +1117,12 @@ function open(c,trigger,entry=null){
  const ctx=window.asDeplacementsAPI?.session?.();
  c=prepareContext(c);
  const d=document.createElement('dialog');d.className='as-route-dialog';d.setAttribute('aria-labelledby','asRouteTitle');
- d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small class="ar-route-date">'+esc(c.date.split('-').reverse().join('.'))+'</small><small class="ar-route-duty"><span class="ar-route-line">'+esc(c.reserve?'Réserve':c.vehicle||c.line||'Ligne inconnue')+'</span> <span class="ar-route-place">'+esc(c.from)+' '+esc(c.startText)+' - '+esc(c.endText)+' '+esc(c.to)+'</span></small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span></button></header>'+
+ d.innerHTML='<header><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small class="ar-route-date">'+esc(c.date.split('-').reverse().join('.'))+'</small><small class="ar-route-duty"><span class="ar-route-line">'+esc(c.reserve?'Réserve':c.vehicle||c.line||'Ligne inconnue')+'</span> <span class="ar-route-place">'+esc(c.from)+' '+esc(c.startText)+' - '+esc(c.endText)+' '+esc(c.to)+'</span></small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span></button></header>'+
  '<button type="button" data-refresh hidden>Actualiser</button><small data-updated hidden aria-live="polite"></small><div class="ar-body" data-body aria-live="polite"></div>';
  document.body.append(d);
  const a={dialog:d,trigger,c,ctx,body:d.querySelector('[data-body]'),refresh:d.querySelector('[data-refresh]'),updated:d.querySelector('[data-updated]'),busy:false,result:entry?.state?.result||null,stale:!!entry?.state?.stale,entry,positionButton:d.querySelector('[data-position]'),follow:true};
  active=a;
- d.querySelector('[data-back]').onclick=close;d.querySelector('[data-close]').onclick=close;a.refresh.onclick=()=>load(a);
+ d.querySelector('[data-close]').onclick=close;a.refresh.onclick=()=>load(a);
  a.positionButton.onclick=()=>{a.follow=true;updatePosition(a,true)};
  for(const event of ['wheel','touchmove'])d.addEventListener(event,()=>{a.follow=false},{passive:true});
  d.addEventListener('pointerdown',e=>{if(e.target===d)a.follow=false});
@@ -1130,7 +1130,7 @@ function open(c,trigger,entry=null){
  d.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();close()});
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
  d.addEventListener('close',()=>{if(active===a)close()});
- d.showModal();d.querySelector('[data-back]').focus();if(!c.reserve)updatePosition(a);
+ d.showModal();d.querySelector('[data-close]').focus();if(!c.reserve)updatePosition(a);
  if(c.reserve){
   a.refresh.hidden=true;
   a.body.innerHTML='<p class="ar-depot"><strong>Réserve · '+esc(c.depotName)+'</strong><small>Aucune ligne ni voiture attribuée. Le départ du dépôt et le lieu de présence ne sont pas confirmés. Aucun parcours OJP ne peut être établi.</small></p>';
@@ -1178,7 +1178,7 @@ style.textContent=
 'html[data-theme="dark"] .as-route-dialog,html[data-mode="dark"] .as-route-dialog{background:#18263a;color:#eef4fb;color-scheme:dark}html[data-theme="dark"] .ar-run,html[data-mode="dark"] .ar-run{background:#18263a}html[data-theme="dark"] .ar-run-head,html[data-mode="dark"] .ar-run-head{background:#263b54}html[data-theme="dark"] .ar-run-arrow,html[data-mode="dark"] .ar-run-arrow{border-color:#d5e6f7}html[data-theme="dark"] .ar-relay,html[data-mode="dark"] .ar-relay{background:#24486b}html[data-theme="dark"] .ar-label,html[data-mode="dark"] .ar-label{color:#92d4ff}html[data-theme="dark"] .ar-outside,html[data-mode="dark"] .ar-outside{background:#243247;color:#c4d3e2}html[data-theme="dark"] .ar-late,html[data-mode="dark"] .ar-late{color:#ff9c96}html[data-theme="dark"] .ar-early,html[data-mode="dark"] .ar-early{color:#ffe29a}html[data-theme="dark"] .ar-ok,html[data-mode="dark"] .ar-ok{color:#99ecc6}'+
 '@media(max-width:430px){.as-route-dialog{width:calc(100% - 12px);max-height:94dvh}.as-route-dialog header h2{font-size:13px}.ar-body{padding:8px 8px 14px}.ar-run th,.ar-run td{padding:8px 4px;font-size:12px}.ar-run td small{font-size:10px}.ar-run th:first-child,.ar-run td:first-child{width:44%;padding-left:6px} .as-route-open{font-size:12px!important;min-height:40px;padding:5px 9px!important}}';
 style.textContent+=`
-.as-route-dialog header{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+.as-route-dialog header{display:grid;grid-template-columns:minmax(0,1fr) auto}
 .as-route-dialog header [data-position]{grid-column:1/-1;text-align:left;min-height:0;line-height:1.35;font-size:13px;padding:7px 10px;color:#fff;background:#ffffff12;overflow-wrap:anywhere}
 .as-route-dialog header [data-position] span{display:block;font-weight:400}
 .as-route-dialog header [data-position]:disabled{cursor:default}
