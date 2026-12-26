@@ -2562,10 +2562,9 @@ function asOwnTrancheContexts(){
    if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440}
    if(start!==null)lastStart=start;
    if(start!==null&&end!==null){while(end<start)end+=1440}
-   var v=String(t.vehicle||'').trim().match(/^([MN]?\d+)\s*[-–]\s*\d+$/i);
-   var line=v?v[1].toUpperCase():asTLServiceLine(t);
+   var line=asTLServiceLine(t);
    var from=asTLOfficialPlace(t.from),to=asTLOfficialPlace(t.to);
-   out.push({index:i+1,date:r.date,line:String(line||'').replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),
+   out.push({index:i+1,date:r.date,line:String(line||'').replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),storedLine:String(t.line||'').trim(),
     from:t.from||'—',to:t.to||'—',startText:t.start||'—',endText:t.end||'—',
     startMinute:start,endMinute:end,fromLabel:asTLStopLabel(t.from,t),toLabel:asTLStopLabel(t.to,t),
     fromOfficial:from&&from.stop||'',toOfficial:to&&to.stop||'',fromQuai:from&&from.quai||'',toQuai:to&&to.quai||''});
@@ -2753,13 +2752,12 @@ function updateBreakCountdown(){
    var x={r:r,b:b},s=b.segment;
    if(now>=b.start&&now<b.end)active.push(x);
    if(!tracker||!resolve||!sessionToken||!driver||b.prep||now<b.start||now<b.next-7200000||now>=b.next+7200000)return;
-   var v=String(s.vehicle||'').trim(),m=v.match(/^(\d+)[-–](\d+)$/),line=String(s.line||'').trim();
-   if(!m||line&&line!==m[1])return;
-   line=m[1];
+   var v=String(s.vehicle||'').trim(),m=v.match(/^(\d+)[-–](\d+)$/),line=asTLServiceLine(s);
+   if(!line)return;
    var official=asTLOfficialPlace(s.from),stop=resolve(asTLStopLabel(s.from,s),line),sm=trancheMinutes(s.start),em=trancheMinutes(s.end);
    if(!asTLExactStop(stop,official)||sm===null||em===null)return;
    while(em<sm)em+=1440;
-   var c={driver:driver,date:r.date,planned:b.next,end:b.next+(em-sm)*60000,line:line,vehicle:m[1]+'-'+m[2].padStart(2,'0'),code:String(s.from||'').toUpperCase(),stop:stop,direction:asTLCanonicalCode(s.from)==='RIM'&&line==='7'?'Val-Vert':''};
+   var c={driver:driver,date:r.date,planned:b.next,end:b.next+(em-sm)*60000,line:line,vehicle:m?m[1]+'-'+m[2].padStart(2,'0'):asDetailVehicle(s),code:String(s.from||'').toUpperCase(),stop:stop,direction:asTLCanonicalCode(s.from)==='RIM'&&line==='7'?'Val-Vert':''};
    if(now>=c.end||now>=b.end&&!tracker.hold(c))return;
    x.relay=c;candidates.push(x);
   });
@@ -4271,9 +4269,7 @@ function asDetailDirections(r,ss){
   if(!el)return;
   var place=asTLOfficialPlace(s.from),depot=depotNames[asTLCanonicalCode(s.from)];
   if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440}lastStart=start;
-  var v=asDetailVehicle(s).toUpperCase().match(/^([MN]?\d+)(?:\s*[-–]\s*\d+)?$/);
-  var line=String(s.line||'').trim().toUpperCase();
-  if(!/^[MN]?\d+$/.test(line)||v&&/[-–]/.test(v[0]))line=v?v[1]:'';
+  var line=asTLServiceLine(s);
   if(depot){asSetDetailDirection(el,'Sortie dépôt '+depot);return}
   if(!line)return;
   line=line.replace(/^0+(?=\d)/,'');
@@ -4317,11 +4313,10 @@ function asAttachTrancheRoutes(r,ss){
   if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440;}
   if(start!==null)lastStart=start;
   if(start!==null&&end!==null){while(end<start)end+=1440;}
-  var v=String(t.vehicle||'').trim().match(/^([MN]?\d+)\s*[-–]\s*\d+$/i);
-  var line=v?v[1].toUpperCase():asTLServiceLine(t);
+  var line=asTLServiceLine(t);
   var from=asTLOfficialPlace(t.from),to=asTLOfficialPlace(t.to);
   window.asTrancheRoute?.attach(cards[i],{
-   index:i+1,date:r.date,line:line.replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),
+   index:i+1,date:r.date,line:line.replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),storedLine:String(t.line||'').trim(),
    from:t.from||'—',to:t.to||'—',startText:t.start||'—',endText:t.end||'—',
    startMinute:start,endMinute:end,fromLabel:asTLStopLabel(t.from,t),toLabel:asTLStopLabel(t.to,t),
    fromOfficial:from?.stop||'',toOfficial:to?.stop||'',fromQuai:from?.quai||'',toQuai:to?.quai||''
@@ -5087,7 +5082,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=72').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=120').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 

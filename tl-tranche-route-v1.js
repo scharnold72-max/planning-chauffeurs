@@ -405,6 +405,41 @@ function timetable(){
 }
 const SEC_DAY=86400;
 const civilDay=(date,offset)=>new Date(Date.parse(date+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+function lineServesStart(data,c,line){
+ if(!data||!c?.date||!c.startStop||!Number.isInteger(c.startMinute))return false;
+ const entry=data.lines?.[lineCode(line)];
+ if(!entry)return false;
+ const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
+ if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return false;
+ const [patterns,rows]=entry,masks=new Map();
+ const placeMatch=(s,v)=>!!s&&!!v&&root(s[2])===v.root&&(!v.quai||norm(s[1])===norm(v.quai));
+ for(const row of rows){
+  const pattern=patterns[row[0]],base=row[1];
+  if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
+  if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
+  const mask=masks.get(row[2]);
+  for(let shift=-1;shift<=0;shift++){
+   const di=baseDay+shift;
+   if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
+   for(let i=0;i<pattern.length;i+=3){
+    const s=data.stops[pattern[i]],a=base+shift*SEC_DAY+pattern[i+1],b=base+shift*SEC_DAY+pattern[i+2];
+    if(placeMatch(s,c.startStop)&&[a,b].some(v=>Math.floor(v/60)===c.startMinute))return true;
+   }
+  }
+ }
+ return false;
+}
+function resolveDutyLine(data,c){
+ const current=lineCode(c?.line);
+ if(!data||!c||c.fromDepot||!c.startStop)return current;
+ if(current&&lineServesStart(data,c,current))return current;
+ const hits=Object.keys(data.lines||{}).filter(line=>lineServesStart(data,c,line)).map(lineCode);
+ if(hits.length===1)return hits[0];
+ const vehicle=String(c.vehicle||'').trim().match(/^([MN]?\d+)\s*[-–]\s*\d+$/i);
+ const preferred=[c.storedLine,vehicle&&vehicle[1],current].map(lineCode).filter(Boolean);
+ const prefHits=[...new Set(hits.filter(line=>preferred.includes(line)))];
+ return prefHits.length===1?prefHits[0]:current;
+}
 function proposedPlan(data,c){
  if(!data||!c.date||(!c.startStop&&!c.fromDepot)||(!c.endStop&&!c.toDepot))return null;
  const entry=data.lines?.[lineCode(c.line)],first=c.startMinute*60,last=c.endMinute*60;
@@ -510,6 +545,102 @@ function proposedPlan(data,c){
  const alternative=solutions[1]?.path.map(t=>Math.floor(t.departure/60))||[];
  return {runs,alternative,wide:!choices.length};
 }
+function startOnlyPlan(data,c){
+ if(!data||!c.date||!c.startStop||c.fromDepot||c.toDepot)return null;
+ const full=proposedPlan(data,c);
+ if(full)return full;
+ const entry=data.lines?.[lineCode(c.line)],first=c.startMinute*60,last=c.endMinute*60;
+ if(!entry||!Number.isFinite(first)||!Number.isFinite(last)||last<first||last-first>20*3600)return null;
+ const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
+ if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return null;
+ const [patterns,rows]=entry,masks=new Map(),journeys=new Map();
+ const placeMatch=(s,v)=>!!s&&!!v&&root(s[2])===v.root&&(!v.quai||norm(s[1])===norm(v.quai));
+ for(const row of rows){
+  const pattern=patterns[row[0]],base=row[1],ref=row[3];
+  if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
+  if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
+  const mask=masks.get(row[2]);
+  for(let shift=-1;shift<=Math.floor(last/SEC_DAY);shift++){
+   const di=baseDay+shift;
+   if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
+   const departure=base+shift*SEC_DAY+pattern[2],arrival=base+shift*SEC_DAY+pattern[pattern.length-2];
+   if(!Number.isFinite(departure)||!Number.isFinite(arrival)||arrival<=departure||arrival<first||departure>last)continue;
+   const origin=data.stops[pattern[0]],destination=data.stops[pattern[pattern.length-3]];
+   if(!origin||!destination)continue;
+   const key=[civilDay(c.date,shift),ref,departure,arrival,origin[3],destination[3]].join('|');
+   if(journeys.has(key))continue;
+   let startMatch=false,endMatch=false;
+   for(let i=0;i<pattern.length;i+=3){
+    const s=data.stops[pattern[i]],a=base+shift*SEC_DAY+pattern[i+1],b=base+shift*SEC_DAY+pattern[i+2];
+    if(placeMatch(s,c.startStop)&&[a,b].some(v=>Math.floor(v/60)===c.startMinute))startMatch=true;
+    if(c.endStop&&placeMatch(s,c.endStop)&&[a,b].some(v=>Math.floor(v/60)===c.endMinute))endMatch=true;
+   }
+   journeys.set(key,{key,ref,shift,base:base+shift*SEC_DAY,pattern,departure,arrival,origin,destination,startMatch,endMatch});
+  }
+ }
+ const trips=[...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+ if(trips.some(t=>t.endMatch)||!trips.some(t=>t.startMatch))return null;
+ function search(maxGap){
+  const best=new Map(),ends=[],byTerminal=new Map();
+  const sort=(a,b)=>b.arrival-a.arrival||a.cost-b.cost||a.path.length-b.path.length||a.signature.localeCompare(b.signature);
+  const keep=(choices,n=2)=>{
+   const unique=new Map();for(const x of choices){if(!unique.has(x.signature)||unique.get(x.signature).cost>x.cost)unique.set(x.signature,x);}
+   return [...unique.values()].sort(sort).slice(0,n);
+  };
+  for(const t of trips){
+   const choices=[];
+   if(t.startMatch)choices.push({cost:0,path:[t],signature:t.key,arrival:t.arrival});
+   for(const p of byTerminal.get(root(t.origin[2]))||[]){
+    const gap=(t.departure-p.arrival)/60;
+    if(gap<0||gap>maxGap)continue;
+    for(const before of best.get(p.key)||[]){
+     if(before.path.length>=60)continue;
+     choices.push({cost:before.cost+gap*gap,path:[...before.path,t],signature:before.signature+'>'+t.key,arrival:t.arrival});
+    }
+   }
+   const selected=keep(choices);
+   if(selected.length){
+    best.set(t.key,selected);
+    const term=root(t.destination[2]);
+    if(!byTerminal.has(term))byTerminal.set(term,[]);
+    byTerminal.get(term).push(t);
+    if(t.arrival<=last)for(const x of selected)ends.push(x);
+   }
+  }
+  if(!ends.length)return [];
+  const latest=Math.max(...ends.map(x=>x.arrival));
+  return keep(ends.filter(x=>x.arrival===latest));
+ }
+ const choices=search(30);
+ const solutions=choices.length?choices:search(60);
+ if(!solutions.length)return null;
+ const times=new Map(),asTime=seconds=>{
+  if(!Number.isFinite(seconds))return NaN;
+  const minute=Math.floor(seconds/60),offset=Math.floor(minute/1440);
+  if(!times.has(minute))times.set(minute,timeAt(civilDay(c.date,offset),minute-offset*1440));
+  return times.get(minute)+(seconds-minute*60)*1000;
+ };
+ function materialize(t){
+  const calls=[];
+  for(let i=0;i<t.pattern.length;i+=3){
+   const s=data.stops[t.pattern[i]];
+   if(!s)return null;
+   const a=asTime(t.base+t.pattern[i+1]),b=asTime(t.base+t.pattern[i+2]);
+   if(!Number.isFinite(a)||!Number.isFinite(b))return null;
+   calls.push({name:s[0],ref:s[3]||s[2],quai:s[1]||'',estimatedQuai:'',order:i/3+1,
+    arrival:{planned:i===0?NaN:a,estimated:NaN,actual:NaN},
+    departure:{planned:i===t.pattern.length-3?NaN:b,estimated:NaN,actual:NaN}});
+  }
+  const origin=calls[0],dest=calls[calls.length-1];
+  return {id:t.key,journey:t.ref,operatingDay:civilDay(c.date,t.shift),source:'gtfs',verifyState:'À vérifier',
+    operator:'',vehicle:'',origin:origin.name,destination:dest.name,originRef:origin.ref,destRef:dest.ref,
+    calls,anchor:origin,complete:true,cancelled:false};
+ }
+ const runs=solutions[0].path.map(materialize);
+ if(runs.some(r=>!r))return null;
+ const alternative=solutions[1]?.path.map(t=>Math.floor(t.departure/60))||[];
+ return {runs,alternative,wide:!choices.length,endUnmatched:true};
+}
 function compatibleOjp(candidate,run){
  const first=candidate.calls[0],last=candidate.calls[candidate.calls.length-1],a=run.calls[0],b=run.calls[run.calls.length-1];
  if(!run.complete||root(a.ref)!==root(first.ref)||root(b.ref)!==root(last.ref)||
@@ -531,6 +662,7 @@ function planStatus(a){
   (r.wide?' Des battements prolongés ont été nécessaires.':'')+
   (a.c.fromDepot&&a.c.toDepot?' Les deux bornes sont des dépôts ; aucune relève publique ne confirme cette proposition.':'')+
   (r.alternative.length?' D’autres enchaînements horaires sont possibles.':'')+
+  (r.endUnmatched?' L’heure de fin '+a.c.endText+' à '+a.c.to+' ne correspond à aucun passage publié de la ligne '+a.c.line+' à cet arrêt.':'')+
   (conflicts?' OJP signale des références de véhicules différentes sur des courses consécutives ; ce parcours ne peut pas être considéré comme une affectation.':'');
 }
 // Preserve previously reported actual stop times for the same dated journey;
@@ -633,7 +765,16 @@ async function load(a,liveOnly=false){
  try{
   a.body.innerHTML='<p role="status">Recherche des courses entre le début et la fin de la tranche…</p>';
   const data=await timetable();ensure(a);
+  if(data){
+   const line=resolveDutyLine(data,c);
+   if(line&&lineCode(line)!==lineCode(c.line)){
+    c.line=line;a.c.line=line;
+    c.startStop=resolve({label:c.fromLabel,official:c.fromOfficial,quai:c.fromQuai,line:c.line});
+    c.endStop=resolve({label:c.toLabel,official:c.toOfficial,quai:c.toQuai,line:c.line});
+   }
+  }
   plan=proposedPlan(data,c);
+  if(!plan&&data&&!c.fromDepot&&!c.toDepot)plan=startOnlyPlan(data,c);
  }catch(e){if(!alive(a))return;}
  finally{a.busy=false;if(stateCurrent(a))a.refresh.disabled=false;}
  if(!alive(a))return;

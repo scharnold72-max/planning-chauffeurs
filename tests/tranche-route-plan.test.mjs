@@ -6,7 +6,7 @@ const src=fs.readFileSync(fs.existsSync('workfix/tl-tranche-route-v1.js')?'workf
 const data=JSON.parse(gunzipSync(Buffer.from(JSON.parse(fs.readFileSync(fs.existsSync('work/schedule.json')?'work/schedule.json':'tl-relay-schedule-v1.json','utf8').replace(/\n/g,'')).gzip,'base64')));
 const docs=new Map();
 const ctx=vm.createContext({Date,Intl,console,atob,navigator:{onLine:true},DOMParser:class {parseFromString(x){return docs.get(x)}},document:{createElement:()=>({}),head:{append:()=>{}}},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({proposedPlan,compatibleOjp,renderRun,draw,planStatus,timeAt,hh,at,arr,verifyPlan,setActive:a=>active=a});'),ctx);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({proposedPlan,startOnlyPlan,resolveDutyLine,compatibleOjp,renderRun,draw,planStatus,timeAt,hh,at,arr,verifyPlan,setActive:a=>active=a});'),ctx);
 const api=ctx.window.asTrancheRoute;
 function c(line,startMinute,endMinute,startStop,endStop,fromDepot=false){
  let date='2026-12-29';return {date,line,startMinute,endMinute,startStop,endStop,fromDepot,start:api.timeAt(date,startMinute),end:api.timeAt(date,endMinute),vehicle:line+'-test',from:fromDepot?'BO':'SFP',to:'SFN',startText:fromDepot?'04:58':'10:23',endText:fromDepot?'09:25':'12:47'}
@@ -58,3 +58,14 @@ assert.equal(ctest.result.runs.filter(x=>x.source==='ojp').length,4);
 assert.match(ctest.body.innerHTML,/4\/4 courses vérifiées auprès d’OJP/);
 assert.doesNotMatch(ctest.body.innerHTML,/Retard \+|Avance −/);
 console.log('OK OJP verification simulated: 4/4 courses, no vehicle assignment invented, no future delay');
+const cr4={root:'79239',quai:'D',name:'Epalinges, Croisettes'};
+const holiday={date:'2026-12-25',line:'45',storedLine:'46',vehicle:'45-01',startMinute:570,endMinute:786,startStop:cr4,endStop:cr4,fromDepot:false,toDepot:false,from:'CR4',to:'CR4',startText:'09:30',endText:'13:06'};
+holiday.start=api.timeAt(holiday.date,holiday.startMinute);holiday.end=api.timeAt(holiday.date,holiday.endMinute);
+assert.equal(api.resolveDutyLine(data,holiday),'46');
+assert.equal(api.proposedPlan(data,{...holiday,line:'46'}),null);
+const holidayPlan=api.startOnlyPlan(data,{...holiday,line:'46'});
+assert.equal(holidayPlan.runs.length,15);
+assert.equal(holidayPlan.endUnmatched,true);
+assert.equal(holidayPlan.runs[0].calls.some(p=>p.name==='Epalinges, Croisettes'&&p.quai==='D'&&api.hh(api.at(p))==='09:30'),true);
+assert.equal(api.resolveDutyLine(data,c9),'9');
+console.log('OK holiday CR4 09:30 uses line 46 when the vehicle is numbered 45-01');
