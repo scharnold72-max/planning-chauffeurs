@@ -201,9 +201,11 @@ function routePosition(c,r,stale,now=Date.now()){
    }
    if(prev&&prev.departure.t<=now&&now<p.arrival.t){
     const dep=prev.departure,kind=dep.derived?'planned':dep.kind;
-    const etaText=Number.isFinite(p.arrival?.t)?' · arrivée '+hh(p.arrival.t):'';
-    const movement=(kind==='actual'?'Parti de ':kind==='estimated'?'Départ estimé de ':'Départ prévu de ')+prev.p.name+' à '+hh(dep.t);
-    hits.push(marker(i,p,movement+' · vers '+p.p.name+etaText,'Prochain arrêt'+etaText,[dep,p.arrival],{phase:'travel',movement,previousName:prev.p.name,previousIndex:prev.i,departure:dep,arrival:p.arrival,eta:p.arrival?.t}));break;
+    const depVerb=kind==='actual'?'Parti de ':kind==='estimated'?'Départ estimé de ':'Départ prévu de ';
+    const movement=depVerb+prev.p.name+' à '+hh(dep.t);
+    const arrTime=Number.isFinite(p.arrival?.t)?hh(p.arrival.t):'';
+    const text='Prochain arrêt - '+p.p.name+(arrTime?' · '+arrTime:'');
+    hits.push(marker(i,p,text,'Prochain arrêt',[dep,p.arrival],{phase:'travel',movement,previousName:prev.p.name,previousIndex:prev.i,departure:dep,arrival:p.arrival,eta:p.arrival?.t}));break;
    }
   }
  }
@@ -625,21 +627,9 @@ function daySelection(entries,now){
  if(next)return {entry:null,text:valid.some(e=>e.c.end<=now)?'Pause · prochaine tranche à '+hh(next.c.start):'Service prévu à '+hh(next.c.start)};
  return {entry:null,text:'Service terminé'};
 }
-function upcomingPassages(run,startIndex,fresh,now,maxItems=5){
- if(!run?.calls?.length)return '';
- const items=[];
- for(let j=Math.max(0,startIndex);j<run.calls.length&&items.length<maxItems;j++){
-  const call=run.calls[j];
-  if(call.skipped)continue;
-  const pick=t=>fresh?(Number.isFinite(t?.actual)&&t.actual<=now?t.actual:Number.isFinite(t?.estimated)?t.estimated:t?.planned):t?.planned;
-  const tVal=Number.isFinite(pick(call.arrival))?pick(call.arrival):pick(call.departure);
-  if(Number.isFinite(tVal))items.push(call.name+' '+hh(tVal));
- }
- return items.length?'Passages : '+items.join(' · '):'';
-}
 function positionDetails(c,result,stale,now){
  const pos=routePosition(c,result,stale,now);
- if(pos?.courseIndex==null)return {name:pos?.text||'Position indisponible',source:'',time:'',live:false,passages:''};
+ if(pos?.courseIndex==null)return {name:pos?.text||'Position indisponible',source:'',time:'',live:false};
  const run=result.runs[pos.courseIndex],stop=run.calls[pos.stopIndex];
  const t=pos.phase==='travel'||(pos.confirmedPresence&&!pos.departure)?(Number.isFinite(stop.arrival.planned)?stop.arrival:stop.departure):
   (Number.isFinite(stop.departure.planned)?stop.departure:stop.arrival);
@@ -647,29 +637,33 @@ function positionDetails(c,result,stale,now){
  const real=fresh?(Number.isFinite(t.actual)&&t.actual<=now?t.actual:t.estimated):NaN;
  const delta=Number.isFinite(real)&&Number.isFinite(t.planned)?Math.round((real-t.planned)/MIN):null;
  const delay=delta===null?'':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
- const resolvedTime=hh(Number.isFinite(real)?real:t.planned);
- const passages=upcomingPassages(run,pos.stopIndex,fresh,now);
- return {name:stop.name,source:pos.source,time:resolvedTime,
-  status:pos.label+(delay?' · '+delay:''),label:pos.label,phase:pos.phase,delay,movement:pos.movement||'',previousName:pos.previousName||'',live:Number.isFinite(real),marked:true,passages};
+ const prevCall=pos.previousIndex!=null?run.calls[pos.previousIndex]:null;
+ const prevDepPlanned=prevCall&&Number.isFinite(prevCall.departure?.planned)?prevCall.departure.planned:NaN;
+ const prevDepReal=prevCall&&fresh?(Number.isFinite(prevCall.departure?.actual)&&prevCall.departure.actual<=now?prevCall.departure.actual:prevCall.departure?.estimated):NaN;
+ const prevDepTime=Number.isFinite(prevDepReal)?prevDepReal:prevDepPlanned;
+ const prevDepKind=prevCall&&fresh?(Number.isFinite(prevCall.departure?.actual)&&prevCall.departure.actual<=now?'réel':Number.isFinite(prevCall.departure?.estimated)?'estimé':'prévu'):'prévu';
+ return {name:stop.name,source:pos.source,time:hh(Number.isFinite(real)?real:t.planned),
+  status:pos.label+(delay?' · '+delay:''),label:pos.label,phase:pos.phase,delay,
+  movement:pos.movement||'',previousName:pos.previousName||'',
+  previousDepTime:Number.isFinite(prevDepTime)?hh(prevDepTime):'',previousDepKind,
+  live:Number.isFinite(real),marked:true};
 }
 function compactDayPosition(p){
- const [label,...rest]=String(p.label||'').split(' · ');
- let departure=p.movement||rest.join(' · ');
- if(p.movement&&p.previousName){
-  const prev=p.previousName.indexOf(','),current=p.name.indexOf(',');
-  if(prev>0&&current>0&&norm(p.previousName.slice(0,prev))===norm(p.name.slice(0,current))){
-   departure=departure.replace(p.previousName,p.previousName.slice(prev+1).trim());
-  }
+ const isNextStop=p.phase==='travel'||/^Prochain arrêt\b/i.test(String(p.label||''));
+ const headLabel=isNextStop?'Prochain arrêt':String(p.label||'').split(' · ')[0];
+ const arrivalClock=p.time&&p.time!=='—'?p.time:'';
+ const topLine=[headLabel,p.name,p.delay,arrivalClock].filter(Boolean).join(' - ');
+ let bottomLine='';
+ if(p.previousName){
+  const verb=p.previousDepKind==='réel'?'Départ réel de ':p.previousDepKind==='estimé'?'Départ estimé de ':'Départ prévu de ';
+  bottomLine=verb+p.previousName+(p.previousDepTime?' à '+p.previousDepTime:'');
+ }else if(p.movement){
+  bottomLine=p.movement.charAt(0).toUpperCase()+p.movement.slice(1);
+ }else{
+  const rest=String(p.label||'').split(' · ').slice(1).join(' · ');
+  bottomLine=rest?rest.charAt(0).toUpperCase()+rest.slice(1):'';
  }
- if(departure)departure=departure.charAt(0).toUpperCase()+departure.slice(1);
- const arrivalHint=p.phase==='travel'&&p.time&&p.time!=='—'?'Arrivée '+p.time:'';
- const statusParts=[departure,arrivalHint].filter(Boolean);
- return {
-  name:[label,p.name,p.delay].filter(Boolean).join(' - '),
-  time:p.time&&p.time!=='—'?p.time:'',
-  status:statusParts.join(' · '),
-  passages:p.passages||''
- };
+ return {name:topLine,status:bottomLine};
 }
 let daySummary=null;
 function summaryValid(s){return daySummary===s&&s.box.isConnected&&s.dialog.classList.contains('service-detail-dialog')&&
@@ -685,7 +679,7 @@ function renderDayPosition(s){
  const now=Date.now(),selection=daySelection(s.entries,now),entry=selection.entry,box=s.box;
  box.hidden=selection.hidden===true;
  if(box.hidden){s.current=null;s.button.disabled=true;updateCalendarBanner();return}
- let name=selection.text||'',status='',source='',time='',passages='',highlight=false;
+ let name=selection.text||'',status='',source='',time='',highlight=false;
  if(entry){
   const c=entry.c,prefix='Tranche '+c.index+(selection.before?' · Avant la relève':'');
   if(c.reserve){name='Réserve · '+c.depotName;status='Aucune ligne attribuée';source='Lieu de présence non confirmé';}
@@ -693,30 +687,39 @@ function renderDayPosition(s){
    const a=active?.entry===entry?active:entry.state;
    const stale=!!a?.stale||navigator.onLine===false;
    const p=a?.result?positionDetails(c,a.result,stale,now):{name:navigator.onLine===false?'Connexion indisponible':a?.loadError?'Position indisponible':'Recherche de la position…'};
-   name=p.name;status=p.status||'';highlight=!!p.marked;passages=p.passages||'';
+   name=p.name;status=p.status||'';highlight=!!p.marked;
    if(p.marked){
-    const compact=compactDayPosition(p);name=compact.name;status=compact.status;time=compact.time||'';passages=compact.passages||'';
+    const compact=compactDayPosition(p);name=compact.name;status=compact.status;
     if(selection.before)status='Avant la relève'+(status?' · '+status:'');
    }else time=p.time||'';
   }
   if(!highlight)status=prefix+(status?' · '+status:'');
  }
- const fields={'[data-day-name]':name,'[data-day-status]':status,'[data-day-source]':source,'[data-day-time]':time,'[data-day-passages]':passages};
- for(const [sel,value] of Object.entries(fields)){
-  const el=box.querySelector(sel);
-  if(el){if(el.textContent!==value)el.textContent=value;el.hidden=!value}
- }
+ const fields={'[data-day-name]':name,'[data-day-status]':status,'[data-day-source]':source,'[data-day-time]':time};
+ for(const [sel,value] of Object.entries(fields)){const el=box.querySelector(sel);if(el.textContent!==value)el.textContent=value;el.hidden=!value}
  box.classList.toggle('ar-day-marked',highlight);
  s.button.disabled=!entry;s.current=entry||null;
  updateCalendarBanner();
 }
+function ensureCalendarBanner(){
+ if(document.getElementById('asCalendarPassages'))return document.getElementById('asCalendarPassages');
+ const anchor=document.querySelector('#calendar,.calendar,#as-calendar,[data-calendar]')||document.querySelector('main')||document.body;
+ if(!anchor)return null;
+ const sec=document.createElement('section');
+ sec.id='asCalendarPassages';
+ sec.className='ar-calendar-banner ar-cal-marked';
+ sec.setAttribute('aria-live','polite');
+ sec.innerHTML='<div class="ar-calendar-heading">Emplacement actuel</div><button type="button" class="ar-calendar-link" disabled><span class="ar-calendar-main"><span data-cal-name>Prochain arrêt</span><span data-cal-time></span></span><small data-cal-status></small></button>';
+ if(anchor===document.body)document.body.append(sec);
+ else anchor.after(sec);
+ return sec;
+}
 function updateCalendarBanner(){
- const banner=document.getElementById('asCalendarPassages');
+ const banner=ensureCalendarBanner();
  if(!banner)return;
  const nameEl=banner.querySelector('[data-cal-name]');
  const timeEl=banner.querySelector('[data-cal-time]');
  const statusEl=banner.querySelector('[data-cal-status]');
- const passagesEl=banner.querySelector('[data-cal-passages]');
  const btn=banner.querySelector('button');
  banner.hidden=false;
  banner.classList.add('ar-cal-marked');
@@ -726,9 +729,8 @@ function updateCalendarBanner(){
   if(p.marked){
    const compact=compactDayPosition(p);
    if(nameEl)nameEl.textContent=compact.name;
-   if(timeEl){timeEl.textContent=compact.time;timeEl.hidden=!compact.time}
+   if(timeEl){timeEl.textContent='';timeEl.hidden=true}
    if(statusEl){statusEl.textContent=compact.status;statusEl.hidden=!compact.status}
-   if(passagesEl){passagesEl.textContent=compact.passages;passagesEl.hidden=!compact.passages}
    if(btn)btn.disabled=false;
    return;
   }
@@ -740,26 +742,16 @@ function updateCalendarBanner(){
   if(a?.result){
    const p=positionDetails(entry.c,a.result,stale,now);
    const compact=compactDayPosition(p);
-   if(nameEl)nameEl.textContent=compact.name||'Horaires de passage';
-   if(timeEl){timeEl.textContent=compact.time;timeEl.hidden=!compact.time}
+   if(nameEl)nameEl.textContent=compact.name;
+   if(timeEl){timeEl.textContent='';timeEl.hidden=true}
    if(statusEl){statusEl.textContent=compact.status;statusEl.hidden=!compact.status}
-   if(passagesEl){passagesEl.textContent=compact.passages;passagesEl.hidden=!compact.passages}
    if(btn)btn.disabled=false;
    return;
   }
-  const firstRun=a?.result?.runs?.[0];
-  const fallbackPassages=firstRun?upcomingPassages(firstRun,0,false,now):'';
-  if(nameEl)nameEl.textContent='Tranche '+entry.c.index+' · '+(entry.c.line||'Service')+' ('+entry.c.startText+' → '+entry.c.endText+')';
-  if(timeEl){timeEl.textContent=entry.c.startText||'';timeEl.hidden=!entry.c.startText}
-  if(statusEl){statusEl.textContent=entry.c.from+' → '+entry.c.to;statusEl.hidden=!(entry.c.from||entry.c.to)}
-  if(passagesEl){passagesEl.textContent=fallbackPassages;passagesEl.hidden=!fallbackPassages}
-  if(btn)btn.disabled=false;
-  return;
  }
- if(nameEl)nameEl.textContent='Horaires de passage · En attente de service actif';
+ if(nameEl)nameEl.textContent='Prochain arrêt';
  if(timeEl){timeEl.textContent='';timeEl.hidden=true}
- if(statusEl){statusEl.textContent='Sélectionnez une journée ou un service pour afficher la prochaine arrivée et les passages';statusEl.hidden=false}
- if(passagesEl){passagesEl.textContent='';passagesEl.hidden=true}
+ if(statusEl){statusEl.textContent='';statusEl.hidden=true}
  if(btn)btn.disabled=true;
 }
 function summaryTick(s){
@@ -783,7 +775,7 @@ function attachDayPosition(card,c,button){
   stopSummary();
   const box=document.createElement('section');
   box.className='ar-day-position';box.hidden=true;
-  box.innerHTML='<div class="ar-day-heading">Emplacement actuel</div><button type="button" class="ar-day-link" aria-label="Ouvrir la carte de route de la tranche suivie" disabled><span class="ar-day-main"><span data-day-name></span><span data-day-time></span></span><small data-day-status></small><small data-day-source></small><small data-day-passages hidden></small></button>';
+  box.innerHTML='<div class="ar-day-heading">Emplacement actuel</div><button type="button" class="ar-day-link" aria-label="Ouvrir la carte de route de la tranche suivie" disabled><span class="ar-day-main"><span data-day-name></span><span data-day-time></span></span><small data-day-status></small><small data-day-source></small></button>';
   const noteStatus=dialog.querySelector('#noteStatus');
   if(noteStatus)noteStatus.after(box);
   else{const list=card.closest('.segment-list');if(!list)return null;list.after(box)}
@@ -859,7 +851,7 @@ function positionAt(c,result,stale=false,now=Date.now()){
 }
 const style=document.createElement('style');
 style.textContent=
-'.as-route-clickable{cursor:pointer}#overlay .service-detail-dialog .segment-card .as-route-footer{grid-row:6;grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;margin:6px 0 0;min-width:0;width:100%;box-sizing:border-box}#overlay .service-detail-dialog .as-route-footer .as-route-open{font:inherit;font-size:12px!important;font-weight:750;min-height:40px;white-space:nowrap;padding:5px 10px!important;border-radius:8px!important;flex:none;cursor:pointer;background:var(--unified-day,#e6f0f9);color:var(--unified-ink,#18314a);border:1px solid var(--unified-line,#91aac0)}'+
+'.as-route-clickable{cursor:pointer}#overlay .service-detail-dialog .segment-card .as-route-footer{grid-row:6;grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;margin:6px 0 0;min-width:0;width:100%;box-sizing:border-box}#overlay .service-detail-dialog .segment-card .as-route-footer .as-route-open{font:inherit;font-size:12px!important;font-weight:750;min-height:40px;white-space:nowrap;padding:5px 10px!important;border-radius:8px!important;flex:none;cursor:pointer;background:var(--unified-day,#e6f0f9);color:var(--unified-ink,#18314a);border:1px solid var(--unified-line,#91aac0)}'+
 '.as-route-dialog{box-sizing:border-box;width:min(720px,calc(100% - 20px));max-height:92dvh;height:auto;max-width:none;border:1px solid #8cabc880;border-radius:17px;padding:0;background:#f8fafc;color:#18314a;box-shadow:0 20px 80px #0008;overflow:auto;font:inherit;color-scheme:light}'+
 '.ar-depot{border:1px solid #91a6ba66;border-radius:10px;padding:11px;background:#8aacca20;margin:0 0 12px}.ar-depot small{display:block;margin-top:4px;opacity:.8;font-size:12px}.ar-source{margin:0;padding:7px 10px;background:#91a6ba19;font-size:12px;font-weight:650}.as-route-dialog::backdrop{background:#0b1429aa;backdrop-filter:blur(3px)}.as-route-dialog *{box-sizing:border-box}.as-route-dialog header{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#1c3d5c;color:#fff;padding:12px;z-index:2}.as-route-dialog header div{flex:1;min-width:0}.as-route-dialog header h2{font-size:18px;margin:0;line-height:1.28}.as-route-dialog header small{opacity:.9}.as-route-dialog button{font:inherit;cursor:pointer;min-height:40px;border-radius:9px;border:1px solid #8196ac70;padding:6px 12px}.as-route-dialog header button{min-width:42px;color:#fff;background:#ffffff16;font-size:25px;line-height:1}.ar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #91a6ba55}.ar-meta strong{flex:1;min-width:150px;font-size:14px}.ar-meta button{background:#dde9f6;color:#18314a}.ar-meta small{flex-basis:100%}.ar-body{padding:12px 14px 20px}.ar-alert{margin:0 0 14px;padding:10px 12px;color:#784800;background:#fff1cd;border:1px solid #d5aa55;border-radius:9px;line-height:1.4;font-size:14px}.ar-run{border:1px solid #8babc865;border-radius:12px;overflow:hidden;margin-bottom:12px}.ar-run-head{display:flex;align-items:center;gap:9px;background:#dfeaf6;padding:10px;font-size:13px}.ar-line{background:#1c3d5c;color:#fff;font-weight:800;border-radius:8px;padding:7px 10px;font-size:18px}.ar-run table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.ar-run th,.ar-run td{text-align:left;vertical-align:top;border-bottom:1px solid #9caec43d;padding:9px 6px;overflow-wrap:anywhere}.ar-run th:first-child,.ar-run td:first-child{width:46%;padding-left:10px}.ar-run td small{display:block;font-size:11px;margin-top:3px;line-height:1.3}.ar-relay{background:#d1e9ff;box-shadow:inset 4px 0 #1677bd}.ar-label{font-weight:800;color:#145b8e}.ar-outside{color:#50667b;background:#e6edf4}.ar-late{color:#ae291e;font-weight:800}.ar-early{color:#825600;font-weight:800}.ar-ok{color:#14734d;font-weight:700}.ar-turn{text-align:center;font-size:13px;font-weight:700}.ar-muted{font-size:13px;opacity:.8}.ar-options{margin-bottom:8px;border:1px solid #8babc865;border-radius:8px;padding:8px}.ar-options summary{cursor:pointer;font-weight:700;padding:4px}'+
 'html[data-theme="dark"] .as-route-dialog,html[data-mode="dark"] .as-route-dialog{background:#18263a;color:#eef4fb;color-scheme:dark}html[data-theme="dark"] .ar-run-head,html[data-mode="dark"] .ar-run-head{background:#263b54}html[data-theme="dark"] .ar-relay,html[data-mode="dark"] .ar-relay{background:#24486b}html[data-theme="dark"] .ar-label,html[data-mode="dark"] .ar-label{color:#92d4ff}html[data-theme="dark"] .ar-outside,html[data-mode="dark"] .ar-outside{background:#243247;color:#c4d3e2}html[data-theme="dark"] .ar-late,html[data-mode="dark"] .ar-late{color:#ff9c96}html[data-theme="dark"] .ar-early,html[data-mode="dark"] .ar-early{color:#ffe29a}html[data-theme="dark"] .ar-ok,html[data-mode="dark"] .ar-ok{color:#99ecc6}'+
@@ -897,7 +889,7 @@ html[data-mode="dark"] .ar-calendar-banner.ar-cal-marked .ar-calendar-link,html[
 `;
 document.head.append(style);
 const bindBannerClick=()=>{
- const banner=document.getElementById('asCalendarPassages');
+ const banner=ensureCalendarBanner();
  const btn=banner?.querySelector('button');
  if(btn&&!btn.dataset.bound){
   btn.dataset.bound='1';
