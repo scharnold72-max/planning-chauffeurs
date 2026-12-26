@@ -3254,7 +3254,7 @@ function attach(r){
   lab.appendChild(inp);line.appendChild(lab);
   var result=document.createElement('span');result.className='as-real-result';result.hidden=true;result.setAttribute('aria-live','polite');
   if(parent.classList.contains('as-detail-segment-body')){
-   result.classList.add('as-detail-real-result');parent.appendChild(line);parent.appendChild(result);
+   result.classList.add('as-detail-real-result');line.appendChild(result);parent.appendChild(line);
   }else{
    var vehicle=card.querySelector('.segment-head .segment-line');if(vehicle){vehicle.classList.add('as-real-vehicle-row');vehicle.appendChild(result);}else{var head=card.querySelector('.segment-head');if(head)head.appendChild(result);else line.appendChild(result);}
    parent.appendChild(line);
@@ -7410,7 +7410,9 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card 
 html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-route-footer{grid-row:4!important;grid-column:2!important;margin:4px 0 0!important;justify-content:flex-end!important}
 html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card:has(.as-depot-note,.as-tranche-travel) .as-route-footer{grid-row:5!important}
 html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-route-open{min-height:32px!important;padding:4px 9px!important}
-html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-detail-real-result{grid-row:6!important;grid-column:1/-1!important;justify-self:end!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-real-end{display:flex!important;align-items:center!important;gap:6px!important;flex-wrap:nowrap!important;min-width:0}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-real-end .as-real-result:not([hidden]){display:inline!important;margin:0!important;padding:0!important;border-radius:0!important;background:transparent!important;color:var(--unified-ink)!important;font-size:12px!important;font-weight:400!important;line-height:1.2!important;white-space:nowrap!important}
+html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-real-end .as-real-result[hidden]{display:none!important}
 html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .notearea{min-height:40px!important;padding:7px 8px!important;font-size:14px!important}
 html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .service-actions{margin-top:8px!important;padding-top:6px!important}
 html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .service-actions>button{min-height:34px!important}
