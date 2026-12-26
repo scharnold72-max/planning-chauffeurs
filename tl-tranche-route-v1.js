@@ -582,7 +582,7 @@ function daySelection(entries,now){
  if(ongoing.length===1)return {entry:ongoing[0],before:false};
  if(ongoing.length>1)return {entry:null,text:'Tranches simultanées · position non déterminée'};
  if(!valid.length)return {entry:null,text:'Horaires de service indisponibles'};
- if(day(now)!==valid[0].c.date&&!valid.some(e=>day(e.c.end)===day(now)&&now>=e.c.start&&now<=e.c.end))return {entry:null,text:'Temps réel non disponible pour cette date'};
+ if(day(now)!==valid[0].c.date&&!valid.some(e=>day(e.c.end)===day(now)&&now>=e.c.start&&now<=e.c.end))return {entry:null,hidden:true};
  const next=valid.filter(e=>e.c.start>now).sort((a,b)=>a.c.start-b.c.start)[0];
  if(next&&now>=next.c.start-30*MIN&&!next.c.reserve)return {entry:next,before:true};
  if(next)return {entry:null,text:valid.some(e=>e.c.end<=now)?'Pause · prochaine tranche à '+hh(next.c.start):'Service prévu à '+hh(next.c.start)};
@@ -613,6 +613,8 @@ function summaryState(s,entry){
 function renderDayPosition(s){
  if(!summaryValid(s))return;
  const now=Date.now(),selection=daySelection(s.entries,now),entry=selection.entry,box=s.box;
+ box.hidden=selection.hidden===true;
+ if(box.hidden){s.current=null;s.button.disabled=true;return}
  let name=selection.text||'',status='',source='',time='',highlight=false;
  if(entry){
   const c=entry.c,prefix='Tranche '+c.index+(selection.before?' · Avant la relève':'');
@@ -649,12 +651,11 @@ function attachDayPosition(card,c,button){
  if(!s||s.dialog!==dialog||!s.box.isConnected||!s.ctx.isCurrent()){
   stopSummary();
   const box=document.createElement('section');
-  box.className='ar-day-position';
+  box.className='ar-day-position';box.hidden=true;
   box.innerHTML='<div class="ar-day-heading">Emplacement actuel</div><button type="button" class="ar-day-link" aria-label="Ouvrir la carte de route de la tranche suivie" disabled><span class="ar-day-main"><span data-day-name></span><span data-day-time></span></span><small data-day-status></small><small data-day-source></small></button>';
-  const pdf=dialog.querySelector('.pdf-panel');
-  if(pdf){
-   const wrap=document.createElement('div');wrap.className='ar-day-docs';pdf.before(wrap);wrap.append(pdf,box);
-  }else{const list=card.closest('.segment-list');if(!list)return null;list.after(box)}
+  const noteStatus=dialog.querySelector('#noteStatus');
+  if(noteStatus)noteStatus.after(box);
+  else{const list=card.closest('.segment-list');if(!list)return null;list.after(box)}
   s={dialog,ctx,box,button:box.querySelector('button'),entries:[],current:null};
   daySummary=s;
   s.button.onclick=()=>{if(s.current&&summaryValid(s))open(s.current.c,s.button,s.current)};
@@ -744,11 +745,8 @@ html[data-theme="dark"] .as-route-dialog tr.ar-position [data-position-label],ht
 @media(prefers-reduced-motion:reduce){.as-route-dialog tr.ar-position{animation:none}}
 `;
 style.textContent+=`
-#overlay .service-detail-dialog .ar-day-docs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px;align-items:start;margin-top:8px}
-#overlay .service-detail-dialog .ar-day-docs>.pdf-panel{margin:0!important;padding:6px 0 0!important;min-width:0}
-#overlay .service-detail-dialog .ar-day-docs:has(>.pdf-panel #pdfList:empty):has(>.pdf-panel #pdfStatus:empty){grid-template-columns:minmax(0,1fr)}
+#overlay .service-detail-dialog .ar-day-position[hidden],#overlay .service-detail-dialog .pdf-panel,#overlay .service-detail-dialog #pdfChoose{display:none!important}
 #overlay .service-detail-dialog .ar-day-position{min-width:0;margin:9px 0 0;color:var(--unified-ink,#18314a)}
-#overlay .service-detail-dialog .ar-day-docs .ar-day-position{margin:0}
 .ar-day-heading{font-size:12px;font-weight:700;margin:0 0 4px}
 #overlay .service-detail-dialog .ar-day-link{width:100%;display:block;text-align:left;padding:9px 10px!important;border:1px solid var(--unified-line,#b1c2d3);border-radius:10px;background:var(--unified-day,#e8eff7);color:var(--unified-ink,#18314a);white-space:normal;min-width:0;min-height:46px;box-shadow:none;line-height:1.3;font:inherit}
 .ar-day-main{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
@@ -758,7 +756,6 @@ style.textContent+=`
 #overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#f9d9da!important;color:#802e31!important;border-color:#dc9b9e}
 html[data-mode="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link,html[data-theme="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#60373f!important;color:#ffe1e1!important;border-color:#a86570}
 #overlay .service-detail-dialog .ar-day-link:disabled{opacity:1;cursor:default}
-@media(max-width:360px){#overlay .service-detail-dialog .ar-day-docs{grid-template-columns:minmax(0,1fr)}}
 `;
 document.head.append(style);
 window.asTrancheRoute=Object.freeze({attach});
