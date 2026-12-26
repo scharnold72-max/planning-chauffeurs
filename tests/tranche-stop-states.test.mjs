@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const src=fs.readFileSync(fs.existsSync('workstop/tl-tranche-route-v1.js')?'workstop/tl-tranche-route-v1.js':'tl-tranche-route-v1.js','utf8');
 const ctx=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach});','window.asTrancheRoute=Object.freeze({routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun});'),ctx);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun});'),ctx);
 const {routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun}=ctx.window.asTrancheRoute;
 const date='2026-12-26',base=timeAt(date,16*60+40),t=n=>base+n*60000;
 const timing=(p,e,a=NaN)=>({planned:t(p),estimated:t(e),actual:Number.isFinite(a)?t(a):NaN});

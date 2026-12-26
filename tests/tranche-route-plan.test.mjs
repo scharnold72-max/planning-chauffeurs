@@ -6,7 +6,7 @@ const src=fs.readFileSync(fs.existsSync('workfix/tl-tranche-route-v1.js')?'workf
 const data=JSON.parse(gunzipSync(Buffer.from(JSON.parse(fs.readFileSync(fs.existsSync('work/schedule.json')?'work/schedule.json':'tl-relay-schedule-v1.json','utf8').replace(/\n/g,'')).gzip,'base64')));
 const docs=new Map();
 const ctx=vm.createContext({Date,Intl,console,atob,navigator:{onLine:true},DOMParser:class {parseFromString(x){return docs.get(x)}},document:{createElement:()=>({}),head:{append:()=>{}}},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach});','window.asTrancheRoute=Object.freeze({proposedPlan,compatibleOjp,renderRun,draw,planStatus,timeAt,hh,at,arr,verifyPlan,setActive:a=>active=a});'),ctx);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({proposedPlan,compatibleOjp,renderRun,draw,planStatus,timeAt,hh,at,arr,verifyPlan,setActive:a=>active=a});'),ctx);
 const api=ctx.window.asTrancheRoute;
 function c(line,startMinute,endMinute,startStop,endStop,fromDepot=false){
  let date='2026-12-29';return {date,line,startMinute,endMinute,startStop,endStop,fromDepot,start:api.timeAt(date,startMinute),end:api.timeAt(date,endMinute),vehicle:line+'-test',from:fromDepot?'BO':'SFP',to:'SFN',startText:fromDepot?'04:58':'10:23',endText:fromDepot?'09:25':'12:47'}

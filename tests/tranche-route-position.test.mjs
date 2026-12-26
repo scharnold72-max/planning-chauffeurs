@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const file=fs.existsSync('workpos/tl-tranche-route-v1.js')?'workpos/tl-tranche-route-v1.js':'tl-tranche-route-v1.js';
 const src=fs.readFileSync(file,'utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach});','window.asTrancheRoute=Object.freeze({routePosition,timeAt,renderRun});'),context);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({routePosition,timeAt,renderRun});'),context);
 const {routePosition,timeAt,renderRun}=context.window.asTrancheRoute;
 const minute=60000,date='2026-12-26',base=timeAt(date,15*60+45), t=m=>base+m*minute;
 const time=(m,delay)=>({planned:m==null?NaN:t(m),estimated:m==null||delay==null?NaN:t(m+delay),actual:NaN});

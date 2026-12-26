@@ -453,6 +453,13 @@ html[data-theme="dark"] .service{background:#213149!important;border:1px solid #
 #liveTimers .shift-countdown-time{font-size:clamp(17px,3.3vw,23px);flex:none;margin-left:auto;line-height:1.15;letter-spacing:.15px;font-variant-numeric:tabular-nums}
 html[data-theme="light"] #liveTimers .shift-countdown{background:#e5f0ff;color:#153861;border-color:#b5d2fb}
 html[data-theme="light"] #liveTimers .break-countdown{background:#ddf3ff;color:#135174;border-color:#b0dbef}
+html[data-theme="light"] #liveTimers #breakCountdown .shift-countdown-time{color:#135174}
+#asWorkPosition{margin:8px 0 0;padding:9px 10px;border:1px solid #dc9b9e;border-radius:10px;background:#f9d9da;color:#802e31}
+#asWorkPosition[hidden]{display:none!important}
+#asWorkPosition strong,#asWorkPosition span{display:block;overflow-wrap:anywhere}
+#asWorkPosition strong{font-size:13px;line-height:1.3}
+#asWorkPosition span{font-size:12px;margin-top:3px}
+html[data-theme="dark"] #asWorkPosition,html[data-mode="dark"] #asWorkPosition{background:#60373f;color:#ffe1e1;border-color:#a86570}
 html[data-theme="light"] #liveTimers .shift-countdown-row{border-top-color:#163e6b22}
 html[data-theme="dark"] #liveTimers .shift-countdown{background:#1c345a;color:#eff6ff}
 html[data-theme="dark"] #liveTimers .break-countdown{background:#153957;color:#e8f6ff}
@@ -1121,7 +1128,7 @@ setTimeout(function(){if(!document.body.classList.contains('as-session-resuming'
 
 <div id="asMailFolderContent" role="status"></div><div id="asMailComposePanel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="asMailComposeTitle"><div class="as-compose-card"><div class="as-compose-heading"><h3 id="asMailComposeTitle">Nouveau message</h3><button type="button" id="asMailComposeClose" aria-label="Fermer">×</button></div><label>De<select id="asMailFrom"></select></label><label>À<input type="email" id="asMailTo" placeholder="adresse@exemple.com" multiple></label><div class="as-compose-copy"><label>Cc<input type="text" id="asMailCc"></label><label>Cci<input type="text" id="asMailBcc"></label></div><label>Objet<input id="asMailSubject" placeholder="Objet"></label><label>Message<textarea id="asMailBody" rows="8"></textarea></label><label>Pièces jointes<input id="asMailAttachments" type="file" multiple></label><p id="asMailSendStatus" role="status"></p><div class="as-compose-actions"><button type="button" id="asMailComposeCancel">Annuler</button><button type="button" id="asMailSend">Envoyer</button></div></div></div>
 </div></section></main>
-<main id="planningMain" class="hidden"><section id="personalReminder" class="personal-reminder hidden" aria-live="polite"></section><section id="choixBanner" class="choix-banner hidden"></section><div id="notice" class="notice hidden"></div><div id="swipeArea" class="panel"><section id="birthdayBanner" class="birthday-banner hidden" aria-live="polite"></section><div class="nav compact-nav calendar-nav"><button id="todayButton" class="today" type="button">Aujourd’hui</button><div class="month-navigation"><button id="prevButton" type="button" aria-label="Précédent">‹</button><button id="periodButton" type="button" aria-expanded="false"><span id="period" class="period"></span><span id="viewDateLabel" class="view-date-label"></span></button><button id="nextButton" type="button" aria-label="Suivant">›</button><div id="navDatePicker" class="nav-date-picker hidden"></div></div></div><div class="weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div><div id="calendar" class="calendar"></div><div id="liveTimers" class="no-active-timers" aria-label="Comptes à rebours actifs"><section id="shiftCountdown" class="shift-countdown hidden" aria-label="Départs de service à venir"><div id="shiftCountdownRows"></div></section><section id="breakCountdown" class="break-countdown hidden" aria-label="Temps avant reprise du service" aria-live="off"><div id="breakCountdownRows"></div></section></div></div><section id="agenda"></section></main>
+<main id="planningMain" class="hidden"><section id="personalReminder" class="personal-reminder hidden" aria-live="polite"></section><section id="choixBanner" class="choix-banner hidden"></section><div id="notice" class="notice hidden"></div><div id="swipeArea" class="panel"><section id="birthdayBanner" class="birthday-banner hidden" aria-live="polite"></section><div class="nav compact-nav calendar-nav"><button id="todayButton" class="today" type="button">Aujourd’hui</button><div class="month-navigation"><button id="prevButton" type="button" aria-label="Précédent">‹</button><button id="periodButton" type="button" aria-expanded="false"><span id="period" class="period"></span><span id="viewDateLabel" class="view-date-label"></span></button><button id="nextButton" type="button" aria-label="Suivant">›</button><div id="navDatePicker" class="nav-date-picker hidden"></div></div></div><div class="weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div><div id="calendar" class="calendar"></div><div id="liveTimers" class="no-active-timers" aria-label="Comptes à rebours actifs"><section id="shiftCountdown" class="shift-countdown hidden" aria-label="Départs de service à venir"><div id="shiftCountdownRows"></div></section><section id="breakCountdown" class="break-countdown hidden" aria-label="Temps avant reprise du service" aria-live="off"><div id="breakCountdownRows"></div></section></div><section id="asWorkPosition" hidden aria-live="polite"><strong data-work-title></strong><span data-work-detail></span></section></div><section id="agenda"></section></main>
 <div id="overlay" class="overlay hidden"><div id="asBackdropWall" aria-hidden="true"><span id="asBackdropDate"></span></div><div class="dialog"><div class="dialoghead"><strong id="dialogTitle"></strong><button id="closeButton">✕</button></div><div id="dialogBody" class="dialogbody"></div></div></div>
 <div id="birthdayPopup" class="birthday-popup hidden" role="dialog" aria-label="Feliz cumpleaños"><div class="birthday-popup-card"><div class="birthday-emoji">🎉🎂🎈</div><strong id="birthdayPopupText"></strong></div></div>
 <script>
@@ -2307,6 +2314,43 @@ function reminderLead(kind){
 }
 function shiftInstant(date, minutes){
  var time=fromKey(date);time.setHours(0,minutes,0,0);return time.getTime();
+}
+function asOwnTrancheContexts(){
+ var now=Date.now(),driver=personalDriver,dates=[key(new Date(now)),key(new Date(now-86400000))],out=[];
+ if(!driver)return out;
+ records.filter(function(r){return dates.indexOf(r.date)!==-1&&r.driver===driver&&!absenceCode(r)}).forEach(function(r){
+  var ss=serviceTranches(r),lastStart=null;
+  ss.forEach(function(t,i){
+   var start=trancheMinutes(t.start),end=trancheMinutes(t.end);
+   if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440}
+   if(start!==null)lastStart=start;
+   if(start!==null&&end!==null){while(end<start)end+=1440}
+   var v=String(t.vehicle||'').trim().match(/^([MN]?\d+)\s*[-–]\s*\d+$/i);
+   var line=v?v[1].toUpperCase():asTLServiceLine(t);
+   var from=asTLOfficialPlace(t.from),to=asTLOfficialPlace(t.to);
+   out.push({index:i+1,date:r.date,line:String(line||'').replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),
+    from:t.from||'—',to:t.to||'—',startText:t.start||'—',endText:t.end||'—',
+    startMinute:start,endMinute:end,fromLabel:asTLStopLabel(t.from,t),toLabel:asTLStopLabel(t.to,t),
+    fromOfficial:from&&from.stop||'',toOfficial:to&&to.stop||'',fromQuai:from&&from.quai||'',toQuai:to&&to.quai||''});
+  });
+ });
+ return out;
+}
+var asWorkView=null;
+function asPaintWorkPosition(){
+ var box=$('asWorkPosition');if(!box)return;
+ var pause=$('breakCountdown'),paused=pause&&!pause.classList.contains('hidden');
+ var view=asWorkView;
+ if(!view||paused&&!view.marked){box.hidden=true;return}
+ box.hidden=false;
+ var title=box.querySelector('[data-work-title]'),detail=box.querySelector('[data-work-detail]');
+ if(title&&title.textContent!==view.title)title.textContent=view.title;
+ if(detail){detail.textContent=view.detail||'';detail.hidden=!view.detail}
+}
+function updateWorkPosition(){
+ var api=window.asTrancheRoute;
+ if(!api||!api.watchWork||!sessionToken||!personalDriver){asWorkView=null;if(api&&api.watchWork)api.watchWork([],function(){});asPaintWorkPosition();return}
+ try{api.watchWork(asOwnTrancheContexts(),function(view){asWorkView=view;asPaintWorkPosition()})}catch(e){asWorkView=null;asPaintWorkPosition()}
 }
 function updateShiftCountdown(){
  var panel=$('shiftCountdown'),host=$('shiftCountdownRows');if(!panel||!host)return;
@@ -5191,7 +5235,7 @@ window.addEventListener('focus',resumeCalendar);
 window.addEventListener('pageshow',resumeCalendar);
 // Verification legere chaque minute; fonctionne aussi apres la veille du telephone.
 setInterval(function(){if(!document.hidden){checkCurrentDay();updateBirthdays();updatePersonalReminder()}},60000);
-setInterval(function(){if(!document.hidden){updateShiftCountdown();updateBreakCountdown();synchronizeTimerPanel();updatePersonalReminder();choixBannerUpdate()}},1000);
+setInterval(function(){if(!document.hidden){updateShiftCountdown();updateBreakCountdown();updateWorkPosition();synchronizeTimerPanel();updatePersonalReminder();choixBannerUpdate()}},1000);
 (async function(){
  try{
   var d=localStorage.getItem(SESSION_DRIVER),t=localStorage.getItem(SESSION_TOKEN);

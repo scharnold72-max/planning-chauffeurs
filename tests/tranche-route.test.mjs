@@ -8,7 +8,7 @@ const ctx=vm.createContext({
  navigator:{onLine:true},setInterval,clearInterval,
  DOMParser:class {parseFromString(xml){return docs.get(xml);}}
 });
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach});',
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});',
  'window.asTrancheRoute=Object.freeze({attach,parse,timeAt,day,stopMatches,sameVehicle,findEnd,renderRun,load,setActive:a=>active=a});'),ctx);
 const api=ctx.window.asTrancheRoute;
 const today=api.day(clock),future=api.day(clock+30*86400000);

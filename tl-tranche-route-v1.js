@@ -283,6 +283,7 @@ function renderRun(run,a,index,label,track=true){
  '<table><thead><tr><th>Arrêt</th><th>Arrivée</th><th>Départ</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
 function draw(a){
+ if(a.work){renderWork(a.owner);return}
  if(a.background){renderDayPosition(a.owner);return}
  const body=a.body, r=a.result;
  if(!r)return;
@@ -687,7 +688,10 @@ let daySummary=null;
 function summaryValid(s){return daySummary===s&&s.box.isConnected&&s.dialog.classList.contains('service-detail-dialog')&&
  !document.querySelector('#overlay')?.classList.contains('hidden')&&!!s.ctx?.isCurrent();}
 function stopSummary(){if(daySummary){clearInterval(daySummary.timer);daySummary=null}}
-function stateCurrent(a){return a.background?summaryValid(a.owner)&&a.entry.state===a&&!active:active===a&&a.dialog.isConnected;}
+function stateCurrent(a){
+ if(a.work)return workWatch&&workWatch.id===a.ownerId&&a.entry.state===a&&!active;
+ return a.background?summaryValid(a.owner)&&a.entry.state===a&&!active:active===a&&a.dialog.isConnected;
+}
 function summaryState(s,entry){
  return {background:true,owner:s,entry,c:entry.c,ctx:s.ctx,dialog:s.dialog,body:document.createElement('div'),
   refresh:{disabled:false},updated:{textContent:''},result:null,busy:false,stale:false,lastRequest:0};
@@ -847,5 +851,56 @@ html[data-mode="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-li
 #overlay .service-detail-dialog .ar-day-link:disabled{opacity:1;cursor:default}
 `;
 document.head.append(style);
-window.asTrancheRoute=Object.freeze({attach});
+let workWatch=null,workSeq=0;
+function workChoice(entries,now){
+ const valid=entries.filter(e=>Number.isFinite(e.c.start)&&Number.isFinite(e.c.end)&&e.c.end>e.c.start);
+ const ongoing=valid.filter(e=>now>=e.c.start&&now<e.c.end);
+ if(ongoing.length===1)return {entry:ongoing[0],before:false};
+ if(ongoing.length>1)return null;
+ const next=valid.filter(e=>e.c.start>now&&!e.c.reserve).sort((a,b)=>a.c.start-b.c.start)[0];
+ if(next&&day(now)===next.c.date)return {entry:next,before:true};
+ return null;
+}
+function workState(w,entry){
+ return {work:true,background:true,owner:w,ownerId:w.id,entry,c:entry.c,ctx:w.ctx,dialog:{isConnected:true},body:document.createElement('div'),
+  refresh:{disabled:false},updated:{textContent:''},result:null,busy:false,stale:false,lastRequest:0};
+}
+function renderWork(w){
+ if(workWatch!==w)return;
+ const choice=workChoice(w.entries,Date.now());
+ if(!choice){w.onChange(null);return}
+ const entry=choice.entry,a=entry.state,now=Date.now();
+ if(!a?.result){w.onChange(choice.before?null:{title:'Recherche de la position…',detail:'Tranche '+entry.c.index,marked:false});return}
+ const p=positionDetails(entry.c,a.result,!!a.stale||navigator.onLine===false,now);
+ if(!p.marked){w.onChange(choice.before?null:{title:p.name||'Position indisponible',detail:'Tranche '+entry.c.index,marked:false});return}
+ const compact=compactDayPosition(p);
+ w.onChange({title:compact.name,detail:(choice.before?'Avant la relève · ':'')+(compact.status||''),marked:true});
+}
+function workTick(w){
+ if(workWatch!==w)return;
+ const ctx=window.asDeplacementsAPI?.session?.();
+ if(!ctx||!ctx.isCurrent()){w.onChange(null);return}
+ w.ctx=ctx;
+ renderWork(w);
+ const choice=workChoice(w.entries,Date.now());
+ if(!choice||active||daySummary||document.hidden||navigator.onLine===false)return;
+ const entry=choice.entry,a=entry.state||(entry.state=workState(w,entry));
+ if(a.busy)return;
+ const now=Date.now();
+ if(now-a.lastRequest>=2*MIN){a.lastRequest=now;a.lastStopRequest=now;a.loadError=false;void load(a,!!a.result).finally(()=>{if(workWatch===w)renderWork(w)});}
+ else if(a.result&&now-(a.lastStopRequest||0)>=30000){a.lastStopRequest=now;void refreshCurrentStop(a).finally(()=>{if(workWatch===w)renderWork(w)});}
+}
+function stopWork(){if(workWatch){clearInterval(workWatch.timer);workWatch=null}}
+function watchWork(raw,onChange){
+ const entries=(raw||[]).map(c=>({c:prepareContext(c),state:null})).filter(e=>Number.isFinite(e.c.start)&&Number.isFinite(e.c.end));
+ const key=entries.map(e=>[e.c.date,e.c.index,e.c.start,e.c.end,e.c.line,e.c.vehicle,e.c.from,e.c.to].join('|')).join(';');
+ if(!entries.length){stopWork();onChange(null);return}
+ if(workWatch&&workWatch.key===key){workWatch.onChange=onChange;renderWork(workWatch);return}
+ stopWork();
+ const w={id:++workSeq,key,onChange,entries};
+ workWatch=w;
+ w.timer=setInterval(()=>workTick(w),5000);
+ workTick(w);
+}
+window.asTrancheRoute=Object.freeze({attach,watchWork});
 })();
