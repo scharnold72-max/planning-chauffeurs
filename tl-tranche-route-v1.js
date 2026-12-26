@@ -23,13 +23,14 @@ const timeAt=(date,minutes)=>{
  if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isInteger(minutes)||minutes<0||minutes>4320)return NaN;
  const wanted=Date.parse(date+'T00:00:00Z')+minutes*MIN;
  if(!Number.isFinite(wanted))return NaN;
+ // Convert the civil date/time in Zurich, including after midnight and DST.
  let t=wanted;
  for(let i=0;i<4;i++){
   const p=local(t), rendered=Date.parse(p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':00Z');
   if(rendered===wanted)return t;
   t+=wanted-rendered;
  }
- return NaN;
+ return NaN; // Nonexistent civil time (DST spring transition).
 };
 function serviceTime(n,k) {
  const t=node(n,k);
@@ -48,6 +49,7 @@ const matches=(c,t)=>sameMinute(c?.arrival.planned,t)||sameMinute(c?.departure.p
 function stopMatches(c,stop) {
  if(!c||!stop||!stop.root||root(c.ref)!==stop.root)return false;
  if(!stop.quai)return true;
+ // A known boarding area must not be confused with the opposite platform.
  if(c.ref===stop.ref&&/^ch:1:sloid:\d+:/.test(c.ref))return true;
  return !!c.quai&&norm(c.quai.replace(/^quai\s+/i,''))===norm(stop.quai);
 }
@@ -88,6 +90,7 @@ function findEnd(run,c){
 function resolve(c){
  const m=window.asRelayResolveStop?.(c.label,c.line);
  if(!m)return null;
+ // Full official place names must agree; don't substitute a station in another commune.
  if(c.official&&norm(m.name)!==norm(c.official)&&![m.name,c.official].every(v=>/^prilly malley gare( arena)?$/.test(norm(v))))return null;
  if(c.quai&&norm(m.quai)!==norm(c.quai))return null;
  return m;
@@ -103,7 +106,6 @@ function close(){
  clearInterval(a.timer);
  a.dialog.close();a.dialog.remove();
  if(a.trigger?.isConnected)a.trigger.focus({preventScroll:true});
- updateCalendarBanner();
 }
 function alive(a){return stateCurrent(a)&&a.ctx?.isCurrent();}
 function ensure(a){if(!alive(a))throw Error('Session modifiée.')}
@@ -132,6 +134,7 @@ function timeCell(t,today){
  return '<span>'+planned+'</span><small class="'+(diff>0?'ar-late':diff<0?'ar-early':'ar-ok')+'">'+hh(real)+' · '+
   (diff>0?'Retard +'+diff+' min':diff<0?'Avance −'+Math.abs(diff)+' min':'À l’heure')+(actual?' · relevé':' · estimé')+'</small>';
 }
+// The marker is an inference from stop times, not GPS or proof of assignment.
 function positionDay(c,now){
  return day(now)===c.date||(Number.isFinite(c.start)&&Number.isFinite(c.end)&&
   day(c.start)===c.date&&day(c.end)===day(now)&&now>=c.start&&now<=c.end+20*MIN);
@@ -174,6 +177,8 @@ function routePosition(c,r,stale,now=Date.now()){
   return {courseIndex,stopIndex:stop.i,text,label,source:source+' · voiture non confirmée',...extra};
  };
  const observed=[];
+ // Only a freshly supplied VehicleAtStop flag can establish current presence.
+ // A recorded arrival alone cannot prove that the vehicle is still there.
  for(let i=0;i<r.runs.length;i++){
   const run=r.runs[i];
   if(run.cancelled||!realtimeFresh(run,now,stale,45*1000))continue;
@@ -201,11 +206,8 @@ function routePosition(c,r,stale,now=Date.now()){
    }
    if(prev&&prev.departure.t<=now&&now<p.arrival.t){
     const dep=prev.departure,kind=dep.derived?'planned':dep.kind;
-    const depVerb=kind==='actual'?'Parti de ':kind==='estimated'?'Départ estimé de ':'Départ prévu de ';
-    const movement=depVerb+prev.p.name+' à '+hh(dep.t);
-    const arrTime=Number.isFinite(p.arrival?.t)?hh(p.arrival.t):'';
-    const text='Prochain arrêt - '+p.p.name+(arrTime?' · '+arrTime:'');
-    hits.push(marker(i,p,text,'Prochain arrêt',[dep,p.arrival],{phase:'travel',movement,previousName:prev.p.name,previousIndex:prev.i,departure:dep,arrival:p.arrival,eta:p.arrival?.t}));break;
+    const movement=(kind==='actual'?'Parti de ':kind==='estimated'?'Départ estimé de ':'Départ prévu de ')+prev.p.name+' à '+hh(dep.t);
+    hits.push(marker(i,p,movement+' · vers '+p.p.name,'Prochain arrêt',[dep,p.arrival],{phase:'travel',movement,previousName:prev.p.name,previousIndex:prev.i,departure:dep,arrival:p.arrival}));break;
    }
   }
  }
@@ -242,6 +244,7 @@ function updatePosition(a,force=false){
  }
  if(pos){
   const first=btn.querySelector('[data-position-text]');
+  // Keep the position strip compact; distinguish a timetable-only position.
   const label=row&&pos.source.startsWith('Position théorique')?'Horaire prévu · '+pos.text:pos.text;
   if(first.textContent!==label)first.textContent=label;
   btn.setAttribute('aria-label',label+(row?' · Recentrer':''));
@@ -258,6 +261,7 @@ function updatePosition(a,force=false){
  }
  a.positionKey=key;
 }
+
 function renderRun(run,a,index,label,track=true){
  const c=a.c,today=!a.stale&&positionDay(c,Date.now())&&run.source==='ojp'&&Date.now()-run.checkedAt<=5*MIN;
  const rows=run.calls.map((p,j)=>{
@@ -279,12 +283,12 @@ function renderRun(run,a,index,label,track=true){
  '<table><thead><tr><th>Arrêt</th><th>Arrivée</th><th>Départ</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
 function draw(a){
- if(a.background){renderDayPosition(a.owner);updateCalendarBanner();return}
+ if(a.background){renderDayPosition(a.owner);return}
  const body=a.body, r=a.result;
  if(!r)return;
  let html='<p class="ar-alert"><strong>Parcours non garanti</strong> · '+esc(r.message||'OJP ne confirme pas l’affectation de la voiture au service TL.')+'</p>';
  if(a.c.fromDepot)html+='<p class="ar-depot"><strong>Départ dépôt · '+esc(a.c.from)+' '+esc(a.c.startText)+'</strong><small>Heure de la tranche · trajet technique non publié.</small></p>';
- if(!r.runs.length){body.innerHTML=html;updatePosition(a);updateCalendarBanner();return}
+ if(!r.runs.length){body.innerHTML=html;updatePosition(a);return}
  html+=r.runs.map((run,i)=>{
   const previous=r.runs[i-1], gap=previous?Math.round((at(run.calls[0])-arr(previous.calls[previous.calls.length-1]))/MIN):null;
   const turn=previous&&gap>=0?(r.planned?'<p class="ar-turn">'+(sameVehicle(previous,run)?'Même véhicule référencé par OJP · ':'Battement prévu · ')+gap+' min</p>':r.linked?'<p class="ar-turn">Correspondance véhicule OJP · '+gap+' min entre les courses</p>':''):'';
@@ -300,7 +304,6 @@ function draw(a){
  body.innerHTML=html;
  if(Number.isFinite(scroll))a.dialog.scrollTop=scroll;
  updatePosition(a);
- updateCalendarBanner();
 }
 async function loadOjpOnly(a){
  if(a.busy)return;
@@ -331,6 +334,7 @@ async function loadOjpOnly(a){
     if(!current.complete||current.cancelled||!Number.isFinite(finish)||finish>=c.end){
      message+=' La fin de tranche ne peut pas être reliée à ce parcours.';break;
     }
+    // Query only the OJP-provided end stop, never an imagined next terminus.
     const station={name:terminal.name,ref:current.destRef,root:root(current.destRef)};
     let next;
     try{next=await pageRuns(a,station,finish,Math.min(c.end,finish+60*MIN));}
@@ -355,11 +359,14 @@ async function loadOjpOnly(a){
   if(!stateCurrent(a))return;
   if(!a.ctx?.isCurrent()) {a.result=null;a.body.textContent='Session indisponible. Fermez cette fiche.';}
   else if(a.result) {
+   // Never leave a previous estimate labelled as current after a failed refresh.
    a.stale=true;draw(a);a.body.insertAdjacentHTML('afterbegin','<p class="ar-alert">Actualisation impossible : '+esc(e.message)+' · horaires précédemment reçus, sans temps réel.</p>');
   }else {a.loadError=true;a.body.innerHTML='<p class="ar-alert">Parcours non garanti · '+esc(e.message)+'</p>';}
   a.updated.textContent='';
  }finally{a.busy=false;if(stateCurrent(a))a.refresh.disabled=false}
 }
+// Public GTFS timetable already distributed by AS Calendrier. It is used to
+// search feasible chains, never as proof of the internal TL vehicle assignment.
 let timetablePromise;
 function timetable(){
  if(!timetablePromise)timetablePromise=fetch('./tl-relay-schedule-v1.json',{cache:'force-cache'}).then(r=>{
@@ -382,6 +389,7 @@ function proposedPlan(data,c){
  if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return null;
  const [patterns,rows]=entry, masks=new Map(), journeys=new Map();
  const placeMatch=(s,v)=>!!s&&!!v&&root(s[2])===v.root&&(!v.quai||norm(s[1])===norm(v.quai));
+ // A service dated the previous day may have calls after midnight.
  for(const row of rows){
   const pattern=patterns[row[0]],base=row[1],ref=row[3];
   if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
@@ -406,6 +414,10 @@ function proposedPlan(data,c){
   }
  }
  const trips=[...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+ // Find a whole chain between both anchors. No vehicle is assumed to be the
+ // next departure merely because it is closest in time. Rank feasible
+ // continuations by the squared duration of idle time: uneven and long
+ // waits cost more. This is an estimate, not a published block identifier.
  function search(maxGap){
   const best=new Map(),ends=[],byTerminal=new Map();
   const sort=(a,b)=>a.cost-b.cost||a.path.length-b.path.length||a.signature.localeCompare(b.signature);
@@ -419,6 +431,8 @@ function proposedPlan(data,c){
     const delta=c.fromDepot?(t.departure-first)/60:0;
     choices.push({cost:delta*delta,path:[t],signature:t.key});
    }
+   // A course may only continue from its actual arrival station, at a
+   // non-overlapping scheduled time. Station, not platform, allows U-turns.
    for(const p of byTerminal.get(root(t.origin[2]))||[]){
     const gap=(t.departure-p.arrival)/60;
     if(gap<0||gap>maxGap)continue;
@@ -468,6 +482,7 @@ function proposedPlan(data,c){
  }
  const runs=solutions[0].path.map(materialize);
  if(runs.some(r=>!r))return null;
+ // Only expose the rival's times, not a second invented assignment.
  const alternative=solutions[1]?.path.map(t=>Math.floor(t.departure/60))||[];
  return {runs,alternative,wide:!choices.length};
 }
@@ -475,7 +490,10 @@ function compatibleOjp(candidate,run){
  const first=candidate.calls[0],last=candidate.calls[candidate.calls.length-1],a=run.calls[0],b=run.calls[run.calls.length-1];
  if(!run.complete||root(a.ref)!==root(first.ref)||root(b.ref)!==root(last.ref)||
     !sameMinute(at(a),at(first))||!sameMinute(arr(b),arr(last)))return false;
+ // Where OJP supplies the same journey identifier, it is the public course.
  if(candidate.journey&&run.journey===candidate.journey)return true;
+ // Otherwise require identical dated station/time sequences, not just a
+ // coincident departure, and accept only one matching OJP course.
  return candidate.calls.length===run.calls.length&&candidate.calls.every((p,i)=>
   root(p.ref)===root(run.calls[i].ref)&&sameMinute(at(p),at(run.calls[i])));
 }
@@ -491,6 +509,8 @@ function planStatus(a){
   (r.alternative.length?' D’autres enchaînements horaires sont possibles.':'')+
   (conflicts?' OJP signale des références de véhicules différentes sur des courses consécutives ; ce parcours ne peut pas être considéré comme une affectation.':'');
 }
+// Preserve previously reported actual stop times for the same dated journey;
+// do not preserve old VehicleAtStop flags, which are only current snapshots.
 function mergeOjpRun(previous,next){
  if(!previous?.journey||previous.journey!==next.journey||!previous.operatingDay||previous.operatingDay!==next.operatingDay||
   previous.calls.length!==next.calls.length||!previous.calls.every((p,i)=>root(p.ref)===root(next.calls[i].ref)&&sameMinute(at(p),at(next.calls[i]))))return next;
@@ -499,6 +519,8 @@ function mergeOjpRun(previous,next){
   return {...p,arrival:carry('arrival'),departure:carry('departure')};
  })};
 }
+// One extra request for the currently relevant stop only, while the view is open.
+// The normal two-minute refresh still verifies the chain of courses.
 async function refreshCurrentStop(a){
  if(a.busy||!alive(a)||navigator.onLine===false||document.hidden||!a.result)return;
  const now=Date.now(),c=a.c,r=a.result;
@@ -507,6 +529,8 @@ async function refreshCurrentStop(a){
  if(pos?.courseIndex==null)return;
  const run=r.runs[pos.courseIndex];
  if(!run?.complete||run.cancelled)return;
+ // Shortly after a departure, look for the actual departure at the previous
+ // stop; near the next stop, prefer its arrival/presence.
  let i=pos.stopIndex;
  if(pos.phase==='travel'&&pos.departure&&now-pos.departure.t<=45*1000&&pos.arrival?.t-now>25*1000&&pos.previousIndex!=null)i=pos.previousIndex;
  const p=run.calls[i],time=at(p);
@@ -524,9 +548,10 @@ async function refreshCurrentStop(a){
    if(r.planned)planStatus(a);
    draw(a);
   }
- }catch(e){}
+ }catch(e){/* A failed targeted lookup is not evidence that the vehicle left. */}
  finally{a.busy=false}
 }
+
 async function verifyPlan(a,liveOnly=false){
  const r=a.result,c=a.c;
  if(!r?.planned||!alive(a)||a.busy)return;
@@ -563,6 +588,7 @@ async function verifyPlan(a,liveOnly=false){
     planStatus(a);draw(a);
    }
   };
+  // Limit concurrency and total calls shared with the legacy OJP feature.
   await Promise.all([check(),check()]);
   ensure(a);
   for(let i=0;i<r.runs.length;i++)if(r.runs[i].verifyState==='À vérifier')r.runs[i]={...r.runs[i],verifyState:'OJP non consulté (limite de requêtes)'};
@@ -599,6 +625,9 @@ async function load(a,liveOnly=false){
  a.updated.textContent='Horaires publics · Contrôle OJP en cours…';
  await verifyPlan(a,!!a.background);
 }
+
+// A depot-to-same-depot tranche without a line is an unassigned reserve.
+// Do not turn its planned depot into a claim about the driver's real location.
 const depotNames={BO:'Dépôt de la Borde',DBOT:'Dépôt de la Borde',DD:'Dépôt de Denges',DP:'Dépôt de Perrelet',DPO:'Dépôt de Perrelet Ouest',DO:'Dépôt m1 d’Ecublens'};
 function depotCode(value){const k=String(value||'').trim().toUpperCase();return k==='DBOT'?'BO':Object.prototype.hasOwnProperty.call(depotNames,k)?k:''}
 function reserveTranche(c){
@@ -636,36 +665,23 @@ function positionDetails(c,result,stale,now){
  const fresh=realtimeFresh(run,now,stale)&&pos.source.startsWith('Estimation');
  const real=fresh?(Number.isFinite(t.actual)&&t.actual<=now?t.actual:t.estimated):NaN;
  const delta=Number.isFinite(real)&&Number.isFinite(t.planned)?Math.round((real-t.planned)/MIN):null;
- const delay=delta===null?'À l’heure':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
- const prevCall=pos.previousIndex!=null?run.calls[pos.previousIndex]:null;
- const prevDepPlanned=prevCall&&Number.isFinite(prevCall.departure?.planned)?prevCall.departure.planned:NaN;
- const prevDepReal=prevCall&&fresh?(Number.isFinite(prevCall.departure?.actual)&&prevCall.departure.actual<=now?prevCall.departure.actual:prevCall.departure?.estimated):NaN;
- const prevDepTime=Number.isFinite(prevDepReal)?prevDepReal:prevDepPlanned;
- const prevDepKind=prevCall&&fresh?(Number.isFinite(prevCall.departure?.actual)&&prevCall.departure.actual<=now?'réel':Number.isFinite(prevCall.departure?.estimated)?'estimé':'prévu'):'prévu';
+ const delay=delta===null?'':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
  return {name:stop.name,source:pos.source,time:hh(Number.isFinite(real)?real:t.planned),
-  status:pos.label+(delay?' · '+delay:''),label:pos.label,phase:pos.phase,delay,
-  movement:pos.movement||'',previousName:pos.previousName||'',
-  previousDepTime:Number.isFinite(prevDepTime)?hh(prevDepTime):'',previousDepKind,
-  live:Number.isFinite(real),marked:true};
+  status:pos.label+(delay?' · '+delay:''),label:pos.label,phase:pos.phase,delay,movement:pos.movement||'',previousName:pos.previousName||'',live:Number.isFinite(real),marked:true};
 }
+// Two independent lines: current/next stop and delay, then the departure.
 function compactDayPosition(p){
- const isNextStop=p.phase==='travel'||/^Prochain arrêt\b/i.test(String(p.label||''));
- const headLabel=isNextStop?'Prochain arrêt':String(p.label||'').split(' · ')[0];
- const arrivalClock=p.time&&p.time!=='—'?'Arrivée prévue '+p.time:'';
- const leftParts=[headLabel,p.name,p.delay].filter(Boolean).join(' - ');
- const topLine=arrivalClock?(leftParts+' · '+arrivalClock):leftParts;
- let bottomLine='';
- if(p.previousName){
-  const verb=p.previousDepKind==='réel'?'Départ réel de ':p.previousDepKind==='estimé'?'Départ estimé de ':'Départ prévu de ';
-  bottomLine=verb+p.previousName+(p.previousDepTime?' à '+p.previousDepTime:'');
- }else if(p.movement){
-  bottomLine=String(p.movement).split(' · ')[0];
-  bottomLine=bottomLine.charAt(0).toUpperCase()+bottomLine.slice(1);
- }else{
-  const rest=String(p.label||'').split(' · ').slice(1).join(' · ');
-  bottomLine=rest?rest.charAt(0).toUpperCase()+rest.slice(1):'';
+ const [label,...rest]=String(p.label||'').split(' · ');
+ let departure=p.movement||rest.join(' · ');
+ if(p.movement&&p.previousName){
+  const prev=p.previousName.indexOf(','),current=p.name.indexOf(',');
+  if(prev>0&&current>0&&norm(p.previousName.slice(0,prev))===norm(p.name.slice(0,current))){
+   departure=departure.replace(p.previousName,p.previousName.slice(prev+1).trim());
+  }
  }
- return {name:topLine,status:bottomLine};
+ if(departure)departure=departure.charAt(0).toUpperCase()+departure.slice(1);
+ const arrival=p.phase==='travel'&&p.time?'Arrivée à '+p.time:'';
+ return {name:[label,p.name,arrival,p.delay].filter(Boolean).join(' - '),status:departure};
 }
 let daySummary=null;
 function summaryValid(s){return daySummary===s&&s.box.isConnected&&s.dialog.classList.contains('service-detail-dialog')&&
@@ -680,7 +696,7 @@ function renderDayPosition(s){
  if(!summaryValid(s))return;
  const now=Date.now(),selection=daySelection(s.entries,now),entry=selection.entry,box=s.box;
  box.hidden=selection.hidden===true;
- if(box.hidden){s.current=null;s.button.disabled=true;updateCalendarBanner();return}
+ if(box.hidden){s.current=null;s.button.disabled=true;return}
  let name=selection.text||'',status='',source='',time='',highlight=false;
  if(entry){
   const c=entry.c,prefix='Tranche '+c.index+(selection.before?' · Avant la relève':'');
@@ -701,63 +717,9 @@ function renderDayPosition(s){
  for(const [sel,value] of Object.entries(fields)){const el=box.querySelector(sel);if(el.textContent!==value)el.textContent=value;el.hidden=!value}
  box.classList.toggle('ar-day-marked',highlight);
  s.button.disabled=!entry;s.current=entry||null;
- updateCalendarBanner();
-}
-function ensureCalendarBanner(){
- if(document.getElementById('asCalendarPassages'))return document.getElementById('asCalendarPassages');
- const anchor=document.querySelector('#calendar,.calendar,#as-calendar,[data-calendar]')||document.querySelector('main')||document.body;
- if(!anchor)return null;
- const sec=document.createElement('section');
- sec.id='asCalendarPassages';
- sec.className='ar-calendar-banner ar-cal-marked';
- sec.setAttribute('aria-live','polite');
- sec.innerHTML='<div class="ar-calendar-heading">Emplacement actuel</div><button type="button" class="ar-calendar-link" disabled><span class="ar-calendar-main"><span data-cal-name>Prochain arrêt</span><span data-cal-time></span></span><small data-cal-status></small></button>';
- if(anchor===document.body)document.body.append(sec);
- else anchor.after(sec);
- return sec;
-}
-function updateCalendarBanner(){
- const banner=ensureCalendarBanner();
- if(!banner)return;
- const nameEl=banner.querySelector('[data-cal-name]');
- const timeEl=banner.querySelector('[data-cal-time]');
- const statusEl=banner.querySelector('[data-cal-status]');
- const btn=banner.querySelector('button');
- banner.hidden=false;
- banner.classList.add('ar-cal-marked');
- const now=Date.now();
- if(active?.result){
-  const p=positionDetails(active.c,active.result,!!active.stale||navigator.onLine===false,now);
-  if(p.marked){
-   const compact=compactDayPosition(p);
-   if(nameEl)nameEl.textContent=compact.name;
-   if(timeEl){timeEl.textContent='';timeEl.hidden=true}
-   if(statusEl){statusEl.textContent=compact.status;statusEl.hidden=!compact.status}
-   if(btn)btn.disabled=false;
-   return;
-  }
- }
- if(daySummary&&summaryValid(daySummary)&&daySummary.current){
-  const entry=daySummary.current;
-  const a=active?.entry===entry?active:entry.state;
-  const stale=!!a?.stale||navigator.onLine===false;
-  if(a?.result){
-   const p=positionDetails(entry.c,a.result,stale,now);
-   const compact=compactDayPosition(p);
-   if(nameEl)nameEl.textContent=compact.name;
-   if(timeEl){timeEl.textContent='';timeEl.hidden=true}
-   if(statusEl){statusEl.textContent=compact.status;statusEl.hidden=!compact.status}
-   if(btn)btn.disabled=false;
-   return;
-  }
- }
- if(nameEl)nameEl.textContent='Prochain arrêt';
- if(timeEl){timeEl.textContent='';timeEl.hidden=true}
- if(statusEl){statusEl.textContent='';statusEl.hidden=true}
- if(btn)btn.disabled=true;
 }
 function summaryTick(s){
- if(!summaryValid(s)){if(daySummary===s)stopSummary();updateCalendarBanner();return}
+ if(!summaryValid(s)){if(daySummary===s)stopSummary();return}
  renderDayPosition(s);
  const entry=s.current;
  if(!entry||entry.c.reserve||active||document.hidden||navigator.onLine===false)return;
@@ -785,10 +747,12 @@ function attachDayPosition(card,c,button){
   daySummary=s;
   s.button.onclick=()=>{if(s.current&&summaryValid(s))open(s.current.c,s.button,s.current)};
   s.timer=setInterval(()=>summaryTick(s),5000);
+  // Wait until all tranches of the same detail have been attached.
   Promise.resolve().then(()=>summaryTick(s));
  }
  const entry={c,button,card,state:null};s.entries.push(entry);return entry;
 }
+
 function open(c,trigger,entry=null){
  close();
  const ctx=window.asDeplacementsAPI?.session?.();
@@ -808,7 +772,6 @@ function open(c,trigger,entry=null){
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
  d.addEventListener('close',()=>{if(active===a)close()});
  d.showModal();d.querySelector('[data-back]').focus();if(!c.reserve)updatePosition(a);
- updateCalendarBanner();
  if(c.reserve){
   a.refresh.hidden=true;
   a.body.innerHTML='<p class="ar-depot"><strong>Réserve · '+esc(c.depotName)+'</strong><small>Aucune ligne ni voiture attribuée. Le départ du dépôt et le lieu de présence ne sont pas confirmés. Aucun parcours OJP ne peut être établi.</small></p>';
@@ -817,6 +780,7 @@ function open(c,trigger,entry=null){
  }else if(a.result?.planned){draw(a);void verifyPlan(a,false)}
  else if(a.result&&!a.stale){draw(a);void load(a,true)}
  else void load(a);
+ // Check the session frequently even on future dates. Refresh today's estimates only while visible.
  let tick=0;
  a.timer=setInterval(()=>{
   if(a.ctx&&!a.ctx.isCurrent()){close();return}
@@ -847,13 +811,9 @@ function attach(card,c){
   open(c,b,entry);
  });
 }
-function positionAt(c,result,stale=false,now=Date.now()){
- const prep=prepareContext(c);
- return positionDetails(prep,result,stale,now);
-}
 const style=document.createElement('style');
 style.textContent=
-'.as-route-clickable{cursor:pointer}#overlay .service-detail-dialog .segment-card .as-route-footer{grid-row:6;grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;margin:6px 0 0;min-width:0;width:100%;box-sizing:border-box}#overlay .service-detail-dialog .segment-card .as-route-footer .as-route-open{font:inherit;font-size:12px!important;font-weight:750;min-height:40px;white-space:nowrap;padding:5px 10px!important;border-radius:8px!important;flex:none;cursor:pointer;background:var(--unified-day,#e6f0f9);color:var(--unified-ink,#18314a);border:1px solid var(--unified-line,#91aac0)}'+
+'.as-route-clickable{cursor:pointer}#overlay .service-detail-dialog .segment-card .as-route-footer{grid-row:6;grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;margin:6px 0 0;min-width:0;width:100%;box-sizing:border-box}#overlay .service-detail-dialog .as-route-footer .as-route-open{font:inherit;font-size:12px!important;font-weight:750;min-height:40px;white-space:nowrap;padding:5px 10px!important;border-radius:8px!important;flex:none;cursor:pointer;background:var(--unified-day,#e6f0f9);color:var(--unified-ink,#18314a);border:1px solid var(--unified-line,#91aac0)}'+
 '.as-route-dialog{box-sizing:border-box;width:min(720px,calc(100% - 20px));max-height:92dvh;height:auto;max-width:none;border:1px solid #8cabc880;border-radius:17px;padding:0;background:#f8fafc;color:#18314a;box-shadow:0 20px 80px #0008;overflow:auto;font:inherit;color-scheme:light}'+
 '.ar-depot{border:1px solid #91a6ba66;border-radius:10px;padding:11px;background:#8aacca20;margin:0 0 12px}.ar-depot small{display:block;margin-top:4px;opacity:.8;font-size:12px}.ar-source{margin:0;padding:7px 10px;background:#91a6ba19;font-size:12px;font-weight:650}.as-route-dialog::backdrop{background:#0b1429aa;backdrop-filter:blur(3px)}.as-route-dialog *{box-sizing:border-box}.as-route-dialog header{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#1c3d5c;color:#fff;padding:12px;z-index:2}.as-route-dialog header div{flex:1;min-width:0}.as-route-dialog header h2{font-size:18px;margin:0;line-height:1.28}.as-route-dialog header small{opacity:.9}.as-route-dialog button{font:inherit;cursor:pointer;min-height:40px;border-radius:9px;border:1px solid #8196ac70;padding:6px 12px}.as-route-dialog header button{min-width:42px;color:#fff;background:#ffffff16;font-size:25px;line-height:1}.ar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #91a6ba55}.ar-meta strong{flex:1;min-width:150px;font-size:14px}.ar-meta button{background:#dde9f6;color:#18314a}.ar-meta small{flex-basis:100%}.ar-body{padding:12px 14px 20px}.ar-alert{margin:0 0 14px;padding:10px 12px;color:#784800;background:#fff1cd;border:1px solid #d5aa55;border-radius:9px;line-height:1.4;font-size:14px}.ar-run{border:1px solid #8babc865;border-radius:12px;overflow:hidden;margin-bottom:12px}.ar-run-head{display:flex;align-items:center;gap:9px;background:#dfeaf6;padding:10px;font-size:13px}.ar-line{background:#1c3d5c;color:#fff;font-weight:800;border-radius:8px;padding:7px 10px;font-size:18px}.ar-run table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.ar-run th,.ar-run td{text-align:left;vertical-align:top;border-bottom:1px solid #9caec43d;padding:9px 6px;overflow-wrap:anywhere}.ar-run th:first-child,.ar-run td:first-child{width:46%;padding-left:10px}.ar-run td small{display:block;font-size:11px;margin-top:3px;line-height:1.3}.ar-relay{background:#d1e9ff;box-shadow:inset 4px 0 #1677bd}.ar-label{font-weight:800;color:#145b8e}.ar-outside{color:#50667b;background:#e6edf4}.ar-late{color:#ae291e;font-weight:800}.ar-early{color:#825600;font-weight:800}.ar-ok{color:#14734d;font-weight:700}.ar-turn{text-align:center;font-size:13px;font-weight:700}.ar-muted{font-size:13px;opacity:.8}.ar-options{margin-bottom:8px;border:1px solid #8babc865;border-radius:8px;padding:8px}.ar-options summary{cursor:pointer;font-weight:700;padding:4px}'+
 'html[data-theme="dark"] .as-route-dialog,html[data-mode="dark"] .as-route-dialog{background:#18263a;color:#eef4fb;color-scheme:dark}html[data-theme="dark"] .ar-run-head,html[data-mode="dark"] .ar-run-head{background:#263b54}html[data-theme="dark"] .ar-relay,html[data-mode="dark"] .ar-relay{background:#24486b}html[data-theme="dark"] .ar-label,html[data-mode="dark"] .ar-label{color:#92d4ff}html[data-theme="dark"] .ar-outside,html[data-mode="dark"] .ar-outside{background:#243247;color:#c4d3e2}html[data-theme="dark"] .ar-late,html[data-mode="dark"] .ar-late{color:#ff9c96}html[data-theme="dark"] .ar-early,html[data-mode="dark"] .ar-early{color:#ffe29a}html[data-theme="dark"] .ar-ok,html[data-mode="dark"] .ar-ok{color:#99ecc6}'+
@@ -876,37 +836,16 @@ html[data-theme="dark"] .as-route-dialog tr.ar-position [data-position-label],ht
 style.textContent+=`
 #overlay .service-detail-dialog .ar-day-position[hidden],#overlay .service-detail-dialog .pdf-panel,#overlay .service-detail-dialog #pdfChoose{display:none!important}
 #overlay .service-detail-dialog .ar-day-position{min-width:0;margin:9px 0 0;color:var(--unified-ink,#18314a)}
-.ar-day-heading,.ar-calendar-heading{font-size:12px;font-weight:700;margin:0 0 4px}
-#overlay .service-detail-dialog .ar-day-link,.ar-calendar-link{width:100%;display:block;text-align:left;padding:9px 10px!important;border:1px solid var(--unified-line,#b1c2d3);border-radius:10px;background:var(--unified-day,#e8eff7);color:var(--unified-ink,#18314a);white-space:normal;min-width:0;min-height:46px;box-shadow:none;line-height:1.3;font:inherit}
-.ar-day-main,.ar-calendar-main{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(11px,3.2vw,13px);font-weight:600;overflow-wrap:anywhere}
-.ar-day-main [data-day-time],.ar-calendar-main [data-cal-time]{white-space:nowrap}
-.ar-day-link small,.ar-calendar-link small{display:block;font-size:11px;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
-.ar-day-link [hidden],.ar-calendar-link [hidden]{display:none!important}
-#overlay .service-detail-dialog .ar-day-marked .ar-day-link,.ar-calendar-banner.ar-cal-marked .ar-calendar-link{background:#f9d9da!important;color:#802e31!important;border-color:#dc9b9e!important}
-html[data-mode="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link,html[data-theme="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link,
-html[data-mode="dark"] .ar-calendar-banner.ar-cal-marked .ar-calendar-link,html[data-theme="dark"] .ar-calendar-banner.ar-cal-marked .ar-calendar-link{background:#60373f!important;color:#ffe1e1!important;border-color:#a86570!important}
-#overlay .service-detail-dialog .ar-day-link:disabled,.ar-calendar-link:disabled{opacity:1;cursor:default}
-.ar-calendar-banner{margin:12px 0;min-width:0}
-.ar-calendar-link{cursor:pointer}
+.ar-day-heading{font-size:12px;font-weight:700;margin:0 0 4px}
+#overlay .service-detail-dialog .ar-day-link{width:100%;display:block;text-align:left;padding:9px 10px!important;border:1px solid var(--unified-line,#b1c2d3);border-radius:10px;background:var(--unified-day,#e8eff7);color:var(--unified-ink,#18314a);white-space:normal;min-width:0;min-height:46px;box-shadow:none;line-height:1.3;font:inherit}
+.ar-day-main{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(11px,3.2vw,13px);font-weight:600;overflow-wrap:anywhere}
+.ar-day-main [data-day-time]{white-space:nowrap}
+.ar-day-link small{display:block;font-size:11px;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
+.ar-day-link [hidden]{display:none!important}
+#overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#f9d9da!important;color:#802e31!important;border-color:#dc9b9e}
+html[data-mode="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link,html[data-theme="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#60373f!important;color:#ffe1e1!important;border-color:#a86570}
+#overlay .service-detail-dialog .ar-day-link:disabled{opacity:1;cursor:default}
 `;
 document.head.append(style);
-const bindBannerClick=()=>{
- const banner=ensureCalendarBanner();
- const btn=banner?.querySelector('button');
- if(btn&&!btn.dataset.bound){
-  btn.dataset.bound='1';
-  btn.addEventListener('click',()=>{
-   if(daySummary&&summaryValid(daySummary)&&daySummary.current){
-    open(daySummary.current.c,btn,daySummary.current);
-   }else if(active){
-    open(active.c,btn,active.entry);
-   }
-  });
- }
- updateCalendarBanner();
-};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindBannerClick,{once:true});
-else bindBannerClick();
-setInterval(updateCalendarBanner,5000);
-window.asTrancheRoute=Object.freeze({attach,positionAt});
+window.asTrancheRoute=Object.freeze({attach});
 })();

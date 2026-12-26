@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const src=fs.readFileSync(fs.existsSync('workstop/tl-tranche-route-v1.js')?'workstop/tl-tranche-route-v1.js':'tl-tranche-route-v1.js','utf8');
 const ctx=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach});','window.asTrancheRoute=Object.freeze({routePosition,positionDetails,timeAt,readCall,mergeOjpRun});'),ctx);
-const {routePosition,positionDetails,timeAt,readCall,mergeOjpRun}=ctx.window.asTrancheRoute;
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach});','window.asTrancheRoute=Object.freeze({routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun});'),ctx);
+const {routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun}=ctx.window.asTrancheRoute;
 const date='2026-12-26',base=timeAt(date,16*60+40),t=n=>base+n*60000;
 const timing=(p,e,a=NaN)=>({planned:t(p),estimated:t(e),actual:Number.isFinite(a)?t(a):NaN});
 const calls=[{name:'Lausanne, gare',ref:'1',arrival:timing(0,2,2),departure:timing(0,2,NaN),vehicleAtStop:true},
@@ -17,6 +17,7 @@ assert.equal(pos.stopIndex,1);assert.match(pos.text,/Départ estimé de Lausanne
 const departed={...run,checkedAt:t(2.5),calls:[{...calls[0],departure:timing(0,2.5,2.5)},calls[1]]};
 pos=routePosition(c,{runs:[departed]},false,t(2.6));assert.equal(pos.stopIndex,1);assert.match(pos.text,/Parti de Lausanne, gare à 16:42/);assert.match(pos.movement,/Parti de/);
 let details=positionDetails(c,{runs:[departed]},false,t(2.6));assert.match(details.status,/Prochain arrêt · Retard \+2 min/);assert.equal(details.time,'16:44');assert.match(details.movement,/Parti de Lausanne, gare/);
+assert.match(compactDayPosition(details).name,/Prochain arrêt - Lausanne, Georgette - Arrivée à 16:44 - Retard \+2 min/);
 pos=routePosition(c,{runs:[{...departed,checkedAt:t(4.1)}]},false,t(4.25));assert.match(pos.label,/À l’arrêt \(estimé\) · départ à 16:44/);
 pos=routePosition(c,{runs:[run]},true,t(2.2));assert.equal(pos.confirmedPresence,undefined);assert.match(pos.source,/théorique|^$/);
 const newer={...departed,calls:[{...calls[0],vehicleAtStop:false,departure:timing(0,2.5)},calls[1]]};
