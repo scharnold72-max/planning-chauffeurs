@@ -41,7 +41,7 @@ function readCall(n,role) {
  const ref=val(n,'StopPointRef'),name=named(n,'StopPointName');
  if(!ref||!name)return null;
  return {role,ref,name,order:Number(val(n,'Order'))||null,arrival:serviceTime(n,'ServiceArrival'),departure:serviceTime(n,'ServiceDeparture'),
-  quai:named(n,'PlannedQuay'),estimatedQuai:named(n,'EstimatedQuay'),skipped:yes(n,'NotServicedStop')};
+  quai:named(n,'PlannedQuay'),estimatedQuai:named(n,'EstimatedQuay'),vehicleAtStop:yes(n,'VehicleAtStop'),skipped:yes(n,'NotServicedStop')};
 }
 const at=c=>Number.isFinite(c?.departure.planned)?c.departure.planned:c?.arrival.planned;
 const arr=c=>Number.isFinite(c?.arrival.planned)?c.arrival.planned:c?.departure.planned;
@@ -117,7 +117,7 @@ async function pageRuns(a,stop,begin,end,maxPages=MAX_PAGES) {
   ensure(a);
   const p=parse(payload,a.c.line);
   for(const r of p.runs)if(at(r.anchor)>=begin-2*MIN&&at(r.anchor)<=end+2*MIN) {
-   const prev=map.get(r.id);if(!prev||r.calls.length>prev.calls.length)map.set(r.id,r);
+   const prev=map.get(r.id);if(!prev||r.calls.length>prev.calls.length||(r.calls.length===prev.calls.length&&r.anchor.vehicleAtStop&&!prev.anchor.vehicleAtStop))map.set(r.id,r);
   }
   if(p.latest>=end||p.count<25){covered=true;break}
   if(!Number.isFinite(p.latest)||p.latest<cursor)break;
@@ -139,20 +139,23 @@ function positionDay(c,now){
  return day(now)===c.date||(Number.isFinite(c.start)&&Number.isFinite(c.end)&&
   day(c.start)===c.date&&day(c.end)===day(now)&&now>=c.start&&now<=c.end+20*MIN);
 }
+function realtimeFresh(run,now,stale,maxAge=5*MIN){
+ return !stale&&run.source==='ojp'&&Number.isFinite(run.checkedAt)&&now>=run.checkedAt-1000&&now-run.checkedAt<=maxAge;
+}
 function positionTimeline(run,now,stale){
- const fresh=!stale&&run.source==='ojp'&&Number.isFinite(run.checkedAt)&&now>=run.checkedAt-1000&&now-run.checkedAt<=5*MIN;
+ const fresh=realtimeFresh(run,now,stale);
  const build=live=>{
   const result=[];
   const pick=t=>{
-   if(live&&Number.isFinite(t?.actual)&&t.actual<=now)return {t:t.actual,live:true};
-   if(live&&Number.isFinite(t?.estimated))return {t:t.estimated,live:true};
-   return {t:t?.planned,live:false};
+   if(live&&Number.isFinite(t?.actual)&&t.actual<=now)return {t:t.actual,live:true,kind:'actual'};
+   if(live&&Number.isFinite(t?.estimated))return {t:t.estimated,live:true,kind:'estimated'};
+   return {t:t?.planned,live:false,kind:'planned'};
   };
   for(let i=0;i<run.calls.length;i++){
    const p=run.calls[i];if(p.skipped)continue;
    let arrival=pick(p.arrival),departure=pick(p.departure);
-   if(!Number.isFinite(arrival.t))arrival=departure;
-   if(!Number.isFinite(departure.t))departure=arrival;
+   if(!Number.isFinite(arrival.t))arrival={...departure,derived:true};
+   if(!Number.isFinite(departure.t))departure={...arrival,derived:true};
    if(!Number.isFinite(arrival.t)||arrival.t>departure.t||(result.length&&arrival.t<result.at(-1).departure.t))return null;
    result.push({i,p,arrival,departure});
   }
@@ -168,21 +171,43 @@ function routePosition(c,r,stale,now=Date.now()){
  if(!r.runs?.length)return none('Position indisponible');
  if(r.ambiguous||r.conflict)return none('Position non déterminée · courses ou véhicules non confirmés');
  const timelines=r.runs.map(run=>run.cancelled?[]:positionTimeline(run,now,stale));
- const hits=[];
- const marker=(courseIndex,stop,text,label,bounds)=>{
+ const marker=(courseIndex,stop,text,label,bounds,extra={})=>{
   const count=bounds.filter(b=>b.live).length;
   const source=count===bounds.length?'Estimation OJP':count?'Estimation partielle OJP':'Position théorique · horaire prévu';
-  return {courseIndex,stopIndex:stop.i,text,label,source:source+' · voiture non confirmée'};
+  return {courseIndex,stopIndex:stop.i,text,label,source:source+' · voiture non confirmée',...extra};
  };
+ const observed=[];
+ // Only a freshly supplied VehicleAtStop flag can establish current presence.
+ // A recorded arrival alone cannot prove that the vehicle is still there.
+ for(let i=0;i<r.runs.length;i++){
+  const run=r.runs[i];
+  if(run.cancelled||!realtimeFresh(run,now,stale,45*1000))continue;
+  for(let j=0;j<run.calls.length;j++){
+   const p=run.calls[j];
+   if(p.skipped||!p.vehicleAtStop||Number.isFinite(p.departure.actual)&&p.departure.actual<=now)continue;
+   const a=p.arrival,d=p.departure,low=Math.min(...[a.planned,a.estimated,d.planned,d.estimated].filter(Number.isFinite)),high=Math.max(...[a.planned,a.estimated,d.planned,d.estimated].filter(Number.isFinite));
+   if(now<low-5*MIN||now>high+5*MIN||run.calls.slice(j+1).some(x=>[x.arrival.actual,x.departure.actual].some(v=>Number.isFinite(v)&&v<=now)))continue;
+   const departure=Number.isFinite(d.estimated)&&d.estimated>=now?{t:d.estimated,live:true,kind:'estimated'}:Number.isFinite(d.planned)&&d.planned>=now?{t:d.planned,live:false,kind:'planned'}:null;
+   const label='À l’arrêt'+(departure?' · départ '+(departure.live?'estimé':'prévu')+' à '+hh(departure.t):' · départ en attente');
+   observed.push(marker(i,{i:j,p},'À l’arrêt : '+p.name+(departure?' · départ '+hh(departure.t):' · départ en attente'),label,[{live:true},...(departure?[departure]:[])],{phase:'atStop',departure,confirmedPresence:true}));
+  }
+ }
+ if(observed.length===1)return observed[0];
+ if(observed.length>1)return none('Position non déterminée · plusieurs arrêts signalés');
+ const hits=[];
  for(let i=0;i<timelines.length;i++){
   const stops=timelines[i];
   for(let j=0;j<stops.length;j++){
    const p=stops[j],prev=stops[j-1];
    if(p.arrival.t<=now&&now<p.departure.t){
-    hits.push(marker(i,p,'À proximité de '+p.p.name,'Arrêt en cours · position estimée',[p.arrival,p.departure]));break;
+    const hasLive=p.arrival.live||p.departure.live;
+    const label=(hasLive?'À l’arrêt (estimé)':'Arrêt prévu')+' · départ à '+hh(p.departure.t);
+    hits.push(marker(i,p,label+' : '+p.p.name,label,[p.arrival,p.departure],{phase:'atStop',departure:p.departure}));break;
    }
    if(prev&&prev.departure.t<=now&&now<p.arrival.t){
-    hits.push(marker(i,p,'Entre '+prev.p.name+' et '+p.p.name,'Prochain arrêt',[prev.departure,p.arrival]));break;
+    const dep=prev.departure,kind=dep.derived?'planned':dep.kind;
+    const movement=(kind==='actual'?'Parti de ':kind==='estimated'?'Départ estimé de ':'Départ prévu de ')+prev.p.name+' à '+hh(dep.t);
+    hits.push(marker(i,p,movement+' · vers '+p.p.name,'Prochain arrêt',[dep,p.arrival],{phase:'travel',movement,previousIndex:prev.i,departure:dep,arrival:p.arrival}));break;
    }
   }
  }
@@ -192,7 +217,7 @@ function routePosition(c,r,stale,now=Date.now()){
   if(!r.planned&&!r.linked)break;
   const p=timelines[i].at(-1),q=timelines[i+1][0];
   if(p&&q&&r.runs[i].complete&&root(p.p.ref)===root(q.p.ref)&&p.departure.t<=now&&now<q.departure.t)
-   return marker(i,p,'Battement à '+p.p.name+' · départ '+hh(q.departure.t),'Battement prévu',[p.departure,q.departure]);
+   return marker(i,p,'Battement à '+p.p.name+' · départ '+hh(q.departure.t),'Battement prévu · départ '+hh(q.departure.t),[p.departure,q.departure],{phase:'layover'});
  }
  const available=timelines.filter(t=>t.length);
  if(!available.length)return none('Position indisponible');
@@ -484,6 +509,49 @@ function planStatus(a){
   (r.alternative.length?' D’autres enchaînements horaires sont possibles.':'')+
   (conflicts?' OJP signale des références de véhicules différentes sur des courses consécutives ; ce parcours ne peut pas être considéré comme une affectation.':'');
 }
+// Preserve previously reported actual stop times for the same dated journey;
+// do not preserve old VehicleAtStop flags, which are only current snapshots.
+function mergeOjpRun(previous,next){
+ if(!previous?.journey||previous.journey!==next.journey||!previous.operatingDay||previous.operatingDay!==next.operatingDay||
+  previous.calls.length!==next.calls.length||!previous.calls.every((p,i)=>root(p.ref)===root(next.calls[i].ref)&&sameMinute(at(p),at(next.calls[i]))))return next;
+ return {...next,calls:next.calls.map((p,i)=>{
+  const old=previous.calls[i],carry=(kind)=>Number.isFinite(p[kind].actual)||!Number.isFinite(old[kind].actual)?p[kind]:{...p[kind],actual:old[kind].actual};
+  return {...p,arrival:carry('arrival'),departure:carry('departure')};
+ })};
+}
+// One extra request for the currently relevant stop only, while the view is open.
+// The normal two-minute refresh still verifies the chain of courses.
+async function refreshCurrentStop(a){
+ if(a.busy||!alive(a)||navigator.onLine===false||document.hidden||!a.result)return;
+ const now=Date.now(),c=a.c,r=a.result;
+ if(!positionDay(c,now)||now<c.start-30*MIN||now>c.end+20*MIN)return;
+ const pos=routePosition(c,r,a.stale,now);
+ if(pos?.courseIndex==null)return;
+ const run=r.runs[pos.courseIndex];
+ if(!run?.complete||run.cancelled)return;
+ // Shortly after a departure, look for the actual departure at the previous
+ // stop; near the next stop, prefer its arrival/presence.
+ let i=pos.stopIndex;
+ if(pos.phase==='travel'&&pos.departure&&now-pos.departure.t<=45*1000&&pos.arrival?.t-now>25*1000&&pos.previousIndex!=null)i=pos.previousIndex;
+ const p=run.calls[i],time=at(p);
+ if(!Number.isFinite(time)||!p?.ref)return;
+ a.busy=true;a.remaining=1;
+ try{
+  const result=await pageRuns(a,{ref:p.ref,name:p.name,root:root(p.ref)},time-2*MIN,time+2*MIN,1);
+  ensure(a);
+  const matching=result.runs.filter(x=>compatibleOjp(run,x)&&root(x.anchor.ref)===root(p.ref)&&matches(x.anchor,time)&&
+   (run.source!=='ojp'||!run.journey||!run.operatingDay||(x.journey===run.journey&&x.operatingDay===run.operatingDay))&&
+   (r.planned||!r.linked||!run.vehicle||!x.vehicle||sameVehicle(run,x)));
+  if(matching.length===1){
+   r.runs[pos.courseIndex]=mergeOjpRun(run,{...matching[0],source:'ojp',checkedAt:Date.now(),verifyState:'Horaire OJP'});
+   a.stale=false;
+   if(r.planned)planStatus(a);
+   draw(a);
+  }
+ }catch(e){/* A failed targeted lookup is not evidence that the vehicle left. */}
+ finally{a.busy=false}
+}
+
 async function verifyPlan(a,liveOnly=false){
  const r=a.result,c=a.c;
  if(!r?.planned||!alive(a)||a.busy)return;
@@ -510,7 +578,7 @@ async function verifyPlan(a,liveOnly=false){
      const exact=matches.filter(x=>x.journey&&x.journey===candidate.journey);
      const pool=exact.length?exact:matches;
      if(pool.length===1){
-      r.runs[i]={...pool[0],source:'ojp',checkedAt:Date.now(),verifyState:'Horaire OJP'};
+      r.runs[i]=mergeOjpRun(r.runs[i],{...pool[0],source:'ojp',checkedAt:Date.now(),verifyState:'Horaire OJP'});
      }else{
       r.runs[i]={...candidate,verifyState:'Non confirmé par OJP'};
      }
@@ -592,14 +660,14 @@ function positionDetails(c,result,stale,now){
  const pos=routePosition(c,result,stale,now);
  if(pos?.courseIndex==null)return {name:pos?.text||'Position indisponible',source:'',time:'',live:false};
  const run=result.runs[pos.courseIndex],stop=run.calls[pos.stopIndex];
- const t=pos.label==='Prochain arrêt'?(Number.isFinite(stop.arrival.planned)?stop.arrival:stop.departure):
+ const t=pos.phase==='travel'||(pos.confirmedPresence&&!pos.departure)?(Number.isFinite(stop.arrival.planned)?stop.arrival:stop.departure):
   (Number.isFinite(stop.departure.planned)?stop.departure:stop.arrival);
- const fresh=!stale&&run.source==='ojp'&&now>=run.checkedAt-1000&&now-run.checkedAt<=5*MIN&&pos.source.startsWith('Estimation');
+ const fresh=realtimeFresh(run,now,stale)&&pos.source.startsWith('Estimation');
  const real=fresh?(Number.isFinite(t.actual)&&t.actual<=now?t.actual:t.estimated):NaN;
  const delta=Number.isFinite(real)&&Number.isFinite(t.planned)?Math.round((real-t.planned)/MIN):null;
  const delay=delta===null?'':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
  return {name:stop.name,source:pos.source,time:hh(Number.isFinite(real)?real:t.planned),
-  status:pos.label+(delay?' · '+delay:''),live:Number.isFinite(real),marked:true};
+  status:pos.label+(delay?' · '+delay:''),movement:pos.movement||'',live:Number.isFinite(real),marked:true};
 }
 let daySummary=null;
 function summaryValid(s){return daySummary===s&&s.box.isConnected&&s.dialog.classList.contains('service-detail-dialog')&&
@@ -624,7 +692,8 @@ function renderDayPosition(s){
    const stale=!!a?.stale||navigator.onLine===false;
    const p=a?.result?positionDetails(c,a.result,stale,now):{name:navigator.onLine===false?'Connexion indisponible':a?.loadError?'Position indisponible':'Recherche de la position…'};
    name=p.name;status=p.status||'';time=p.time||'';highlight=!!p.marked;
-   if(p.source?.startsWith('Position théorique'))status+=(status?' · ':'')+'Horaire prévu';
+   if(p.movement)status+=(status?' · ':'')+p.movement;
+   else if(p.source?.startsWith('Position théorique')&&!status.includes('prévu'))status+=(status?' · ':'')+'Horaire prévu';
   }
   status=prefix+(status?' · '+status:'');
  }
@@ -639,9 +708,10 @@ function summaryTick(s){
  const entry=s.current;
  if(!entry||entry.c.reserve||active||document.hidden||navigator.onLine===false)return;
  const a=entry.state||(entry.state=summaryState(s,entry));
- if(a.busy||Date.now()-a.lastRequest<2*MIN)return;
- a.lastRequest=Date.now();a.loadError=false;
- void load(a,!!a.result).finally(()=>{if(summaryValid(s))renderDayPosition(s)});
+ if(a.busy)return;
+ const now=Date.now();
+ if(now-a.lastRequest>=2*MIN){a.lastRequest=now;a.lastStopRequest=now;a.loadError=false;void load(a,!!a.result).finally(()=>{if(summaryValid(s))renderDayPosition(s)});}
+ else if(a.result&&now-(a.lastStopRequest||0)>=30000){a.lastStopRequest=now;void refreshCurrentStop(a).finally(()=>{if(summaryValid(s))renderDayPosition(s)});}
 }
 function attachDayPosition(card,c,button){
  const dialog=card.closest('.service-detail-dialog');
@@ -701,7 +771,9 @@ function open(c,trigger,entry=null){
   if(!trigger.isConnected||document.querySelector('#overlay')?.classList.contains('hidden')){close();return}
   if(c.reserve)return;
   updatePosition(a);
-  if(++tick%24===0&&positionDay(c,Date.now())&&Date.now()>=c.start-30*MIN&&Date.now()<=c.end+20*MIN&&!document.hidden&&a.result)void load(a,true);
+  if(++tick%6===0&&positionDay(c,Date.now())&&Date.now()>=c.start-30*MIN&&Date.now()<=c.end+20*MIN&&!document.hidden&&a.result){
+   if(tick%24===0)void load(a,true);else void refreshCurrentStop(a);
+  }
  },5000);
 }
 function attach(card,c){
