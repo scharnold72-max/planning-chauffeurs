@@ -297,7 +297,10 @@ function shortStop(name){
 function runSummary(run,c){
  const first=run.calls[0],last=run.calls[run.calls.length-1];
  const vehicle=c.vehicle||run.line||c.line||'';
- return (vehicle?vehicle+' - ':'')+esc(run.origin)+' '+hh(at(first))+' → '+esc(shortStop(run.destination))+' '+hh(arr(last));
+ const relief=c.endStop&&!c.toDepot&&run.calls.some(p=>stopMatches(p,c.endStop)&&matches(p,c.end));
+ const dest=relief?(c.to||shortStop(run.destination)):shortStop(run.destination);
+ const destTime=relief?(c.endText||hh(c.end)):hh(arr(last));
+ return (vehicle?vehicle+' - ':'')+esc(run.origin)+' '+hh(at(first))+' → '+esc(dest)+' '+esc(destTime);
 }
 function renderRun(run,a,index,label,track=true){
  const c=a.c,today=!a.stale&&positionDay(c,Date.now())&&run.source==='ojp'&&Date.now()-run.checkedAt<=5*MIN;
