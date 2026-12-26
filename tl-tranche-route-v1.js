@@ -248,7 +248,7 @@ function routePosition(c,r,stale,now=Date.now()){
  const available=timelines.filter(t=>t.length);
  if(!available.length)return none('Position indisponible');
  if(now<Math.min(...available.map(t=>t[0].arrival.t)))return none('Première course prévue à '+hh(Math.min(...available.map(t=>t[0].departure.t))));
- if(now>=Math.max(...available.map(t=>t.at(-1).departure.t)))return none('Dernière course affichée terminée');
+ if(now>=Math.max(...available.map(t=>t.at(-1).departure.t)))return null;
  return none('Position indisponible entre les courses');
 }
 function centerPosition(a,row){
@@ -1013,7 +1013,8 @@ function daySelection(entries,now){
 }
 function positionDetails(c,result,stale,now){
  const pos=routePosition(c,result,stale,now);
- if(pos?.courseIndex==null)return {name:pos?.text||'Position indisponible',source:'',time:'',live:false};
+ if(!pos)return {name:'',source:'',time:'',live:false};
+ if(pos.courseIndex==null)return {name:pos.text||'',source:'',time:'',live:false};
  const run=result.runs[pos.courseIndex],stop=run.calls[pos.stopIndex];
  const t=pos.phase==='travel'||(pos.confirmedPresence&&!pos.departure)?(Number.isFinite(stop.arrival.planned)?stop.arrival:stop.departure):
   (Number.isFinite(stop.departure.planned)?stop.departure:stop.arrival);

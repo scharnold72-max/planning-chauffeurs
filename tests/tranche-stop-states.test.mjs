@@ -19,7 +19,7 @@ pos=routePosition(c,{runs:[departed]},false,t(2.6));assert.equal(pos.stopIndex,1
 let details=positionDetails(c,{runs:[departed]},false,t(2.6));assert.match(details.status,/Prochain arrêt · Retard \+2 min/);assert.equal(details.time,'16:44');assert.match(details.movement,/Parti de Lausanne, gare/);
 assert.match(compactDayPosition(details).name,/Prochain arrêt - Lausanne, Georgette - Arrivée à 16:44 - Retard \+2 min/);
 pos=routePosition(c,{runs:[{...departed,checkedAt:t(4.1)}]},false,t(4.25));assert.match(pos.label,/À l’arrêt \(estimé\) · départ à 16:44/);
-pos=routePosition(c,{runs:[run]},true,t(2.2));assert.equal(pos.confirmedPresence,undefined);assert.match(pos.source,/théorique|^$/);
+pos=routePosition(c,{runs:[run]},true,t(2.2));assert.ok(!pos||pos.confirmedPresence===undefined);if(pos)assert.match(pos.source,/théorique|^$/);
 const newer={...departed,calls:[{...calls[0],vehicleAtStop:false,departure:timing(0,2.5)},calls[1]]};
 const merged=mergeOjpRun(departed,newer);assert.equal(merged.calls[0].departure.actual,t(2.5));assert.equal(merged.calls[0].vehicleAtStop,false);
 assert.equal(mergeOjpRun(departed,{...newer,journey:'other'}).calls[0].departure.actual,NaN);

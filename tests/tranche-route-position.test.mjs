@@ -22,7 +22,7 @@ p=routePosition(c,r,false,t(11)); assert.equal(p.stopIndex,3); assert.match(p.te
 p=routePosition(c,r,true,t(3)); assert.equal(p.stopIndex,2); assert.match(p.source,/théorique/);
 p=routePosition(c,r,false,t(9)); assert.match(p.source,/théorique/);
 assert.equal(routePosition(c,r,false,t(-3)).courseIndex,null);
-assert.equal(routePosition(c,r,false,t(30)).courseIndex,null);
+assert.equal(routePosition(c,r,false,t(30)),null);
 assert.equal(routePosition({...c,date:'2026-12-27'},r,false,t(3)),null);
 assert.equal(routePosition(c,{...r,ambiguous:true},false,t(3)).courseIndex,null);
 assert.equal(routePosition(c,{...r,conflict:true},false,t(3)).courseIndex,null);
