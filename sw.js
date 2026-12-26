@@ -1,5 +1,5 @@
 // AS Calendrier: fresh HTML when online, offline fallback; cached static assets.
-const CACHE='planning-grillos-v104-duty-band';
+const CACHE='planning-grillos-v105-compact-reprise';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png','./tl-lines-v71.js','./tl-relay-v67.js','./tl-relay-schedule-v1.json','./tl-deplacements-v63.js','./tl-tranche-route-v1.js'];
 const SCOPE=self.registration.scope;
 const urls=FILES.map(p=>new URL(p,SCOPE));

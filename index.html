@@ -540,16 +540,14 @@ html #planningHeader .header-toolbar{display:flex!important;flex-wrap:nowrap!imp
 @keyframes tl-countdown-pulse{0%,100%{background-color:#8d1934}50%{background-color:#9c2440}}
 @keyframes tl-countdown-time-pulse{0%,100%{background-color:#5e1125}50%{background-color:#6e1830}}
 @media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise,#swipeArea #liveTimers :is(#shiftCountdown,#breakCountdown,.break-reprise) .shift-countdown-time{animation:none}}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row,#swipeArea #liveTimers #breakCountdown .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;gap:1px 8px!important;align-items:center!important;height:auto!important;max-height:none!important}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row .timer-symbol,#swipeArea #liveTimers #breakCountdown .as-duty-row .timer-symbol{grid-column:1!important;grid-row:1/3!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row,#swipeArea #liveTimers #breakCountdown .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto!important;gap:1px 8px!important;align-items:center!important;height:auto!important;max-height:none!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .timer-symbol,#swipeArea #liveTimers #breakCountdown .as-duty-row .timer-symbol{grid-column:1!important;grid-row:1!important}
 #swipeArea #liveTimers #shiftCountdown .as-duty-row .as-duty-place,#swipeArea #liveTimers #breakCountdown .as-duty-row .as-duty-place{grid-column:2!important;grid-row:1!important}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row .shift-countdown-driver,#swipeArea #liveTimers #breakCountdown .as-duty-row .shift-countdown-driver{grid-column:2!important;grid-row:2!important;white-space:normal!important}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row .shift-countdown-time,#swipeArea #liveTimers #breakCountdown .as-duty-row .shift-countdown-time{grid-column:3!important;grid-row:1/3!important}
-#swipeArea #liveTimers .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;gap:1px 8px!important;align-items:center}
-#swipeArea #liveTimers .as-duty-row .timer-symbol{grid-column:1;grid-row:1/3}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .shift-countdown-time,#swipeArea #liveTimers #breakCountdown .as-duty-row .shift-countdown-time{grid-column:3!important;grid-row:1!important}
+#swipeArea #liveTimers .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto!important;gap:1px 8px!important;align-items:center}
+#swipeArea #liveTimers .as-duty-row .timer-symbol{grid-column:1;grid-row:1}
 #swipeArea #liveTimers .as-duty-place{grid-column:2;grid-row:1;font-size:15px;font-weight:800;line-height:1.2}
-#swipeArea #liveTimers .as-duty-row .shift-countdown-driver{grid-column:2;grid-row:2;font-size:12px;font-weight:650}
-#swipeArea #liveTimers .as-duty-row .shift-countdown-time{grid-column:3;grid-row:1/3}
+#swipeArea #liveTimers .as-duty-row .shift-countdown-time{grid-column:3;grid-row:1}
 #swipeArea #liveTimers .as-relay-below{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 8px;padding:7px 4px 2px;border-top:1px solid #ffffff55;color:#fff}
 #swipeArea #liveTimers .as-relay-below strong{font-size:14px}
 #swipeArea #liveTimers .as-relay-below span{grid-column:1;font-size:12px}
@@ -2378,10 +2376,10 @@ function updateShiftCountdown(){
  if(!upcoming.length){panel.classList.add('hidden');host.innerHTML='';return}
  host.innerHTML=upcoming.map(function(x){
   var first=serviceTranches(x.r)[0]||{},depart=trancheMinutes(first.start),prep=first&&asDepotCode(first.from)&&asDepotVehicle(first)?13:0;
-  var target=shiftInstant(x.r.date,trancheMinutes(x.start)),label='Temps avant le service',clock=x.start;
-  if(prep&&depart!==null){var departAt=shiftInstant(x.r.date,depart);if(now>=departAt-prep*60000&&now<departAt){label='Bus en préparation';clock=asDepotClock(depart);target=departAt}}
+  var target=shiftInstant(x.r.date,trancheMinutes(x.start)),prefix='',clock=x.start;
+  if(prep&&depart!==null){var departAt=shiftInstant(x.r.date,depart);if(now>=departAt-prep*60000&&now<departAt){prefix='préparation ';clock=asDepotClock(depart);target=departAt}}
   var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
-  return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><strong class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</strong><span class="shift-countdown-driver">'+label+'</span><strong class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</strong></div>';
+  return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><strong class="as-duty-place">'+esc(prefix+place)+' - '+esc(clock)+'</strong><strong class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</strong></div>';
  }).join('');
  panel.classList.remove('hidden');
 }
@@ -2492,8 +2490,8 @@ function asDutyClock(target,now){
  var sec=Math.max(0,Math.ceil((target-now)/1000)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),v=sec%60;
  return [h,m,v].map(function(n){return String(n).padStart(2,'0')}).join(':');
 }
-function asDutyRow(place,clock,label,target,now,icon){
- return '<div class="shift-countdown-row as-duty-row break-reprise"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><strong class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</strong><span class="shift-countdown-driver">'+esc(label)+'</span><strong class="shift-countdown-time" aria-label="'+esc(label)+'">'+asDutyClock(target,now)+'</strong></div>';
+function asDutyRow(title,target,now,icon){
+ return '<div class="shift-countdown-row as-duty-row break-reprise"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><strong class="as-duty-place">'+esc(title)+'</strong><strong class="shift-countdown-time" aria-label="'+esc(title)+'">'+asDutyClock(target,now)+'</strong></div>';
 }
 function asDutyBounds(r){
  var ss=serviceTranches(r),start=trancheMinutes(r.start),end=trancheMinutes(r.end);
@@ -2560,9 +2558,9 @@ function updateBreakCountdown(){
    asDutyPhase=phase.kind==='wait'?'before':phase.kind;
    var place=asAndroidServicePlace(phase.segment.from,phase.segment).short||phase.segment.from||'—';
    if(phase.kind==='tranche')place=asAndroidServicePlace(phase.segment.to,phase.segment).short||phase.segment.to||place;
-   var label=phase.kind==='prep'?'Bus en préparation':phase.kind==='pause'?'Temps avant reprise':phase.kind==='wait'?'Temps avant le service':'Tranche en cours';
+   var prefix=phase.kind==='prep'?'préparation ':phase.kind==='pause'?'reprise ':'';
    var icon=phase.kind==='pause'?'☕':'🚌';
-   markup=asDutyRow(place,phase.clock,label,phase.target,now,icon);
+   markup=asDutyRow(prefix+place+' - '+phase.clock,phase.target,now,icon);
    if(phase.kind==='pause'&&phase.pause.info&&(phase.pause.info.position||phase.pause.info.arrived)){
     var d=phase.pause.info,c=phase.pause.relay,vers=asRelayVers(c,phase.segment);
     var delay=d.delay===null?'':d.delay>0?'+'+d.delay+' min':d.delay<0?d.delay+' min':'À l’heure';
