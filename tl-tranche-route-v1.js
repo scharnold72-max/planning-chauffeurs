@@ -105,9 +105,9 @@ function close(){
 }
 function alive(a){return active===a&&a.dialog.isConnected&&a.ctx?.isCurrent();}
 function ensure(a){if(!alive(a))throw Error('Session modifiée.')}
-async function pageRuns(a,stop,begin,end) {
+async function pageRuns(a,stop,begin,end,maxPages=MAX_PAGES) {
  const map=new Map();let cursor=begin,covered=false;
- for(let n=0;n<MAX_PAGES&&a.remaining>0;n++){
+ for(let n=0;n<maxPages&&a.remaining>0;n++){
   ensure(a);a.remaining--;
   const payload=await a.ctx.request('ojpDepartures',{route:true,ref:stop.ref,name:stop.name,time:new Date(cursor).toISOString()});
   ensure(a);
@@ -131,7 +131,7 @@ function timeCell(t,today){
   (diff>0?'Retard +'+diff+' min':diff<0?'Avance −'+Math.abs(diff)+' min':'À l’heure')+(actual?' · relevé':' · estimé')+'</small>';
 }
 function renderRun(run,a,index,label){
- const c=a.c,today=!a.stale&&day(Date.now())===c.date;
+ const c=a.c,today=!a.stale&&day(Date.now())===c.date&&(!a.result?.planned||(run.source==='ojp'&&Date.now()-run.checkedAt<=5*MIN));
  const rows=run.calls.map(p=>{
   const pickup=stopMatches(p,c.startStop)&&matches(p,c.start);
   const end=stopMatches(p,c.endStop)&&matches(p,c.end);
@@ -145,6 +145,7 @@ function renderRun(run,a,index,label){
    (p.skipped?'<small class="ar-late">Arrêt non desservi</small>':'')+'</td><td>'+timeCell(p.arrival,today)+'</td><td>'+timeCell(p.departure,today)+'</td></tr>';
  }).join('');
  return '<section class="ar-run"><div class="ar-run-head"><span class="ar-line">'+esc(c.line)+'</span><div><strong>'+esc(label||('Course '+(index+1)))+'</strong><div>'+esc(run.origin)+' → '+esc(run.destination)+'</div></div></div>'+
+ (a.result?.planned?'<p class="ar-source">'+esc(run.source==='ojp'?'Horaire vérifié OJP 2.0 · affectation non confirmée':'GTFS · horaire public prévu · '+(run.verifyState||'Non confirmé par OJP'))+'</p>':'')+
  (run.cancelled?'<p class="ar-alert">Course annoncée supprimée.</p>':'')+
  (!run.complete?'<p class="ar-alert">Parcours non garanti : liste des arrêts incomplète ou terminus non confirmés par OJP.</p>':'')+
  '<table><thead><tr><th>Arrêt</th><th>Arrivée</th><th>Départ</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
@@ -153,19 +154,22 @@ function draw(a){
  const body=a.body, r=a.result;
  if(!r)return;
  let html='<p class="ar-alert"><strong>Parcours non garanti</strong> · '+esc(r.message||'OJP ne confirme pas l’affectation de la voiture au service TL.')+'</p>';
+ if(a.c.fromDepot)html+='<p class="ar-depot"><strong>Départ dépôt · '+esc(a.c.from)+' '+esc(a.c.startText)+'</strong><small>Heure de la tranche · trajet technique non publié.</small></p>';
  if(!r.runs.length){body.innerHTML=html;return}
  html+=r.runs.map((run,i)=>{
   const previous=r.runs[i-1], gap=previous?Math.round((at(run.calls[0])-arr(previous.calls[previous.calls.length-1]))/MIN):null;
-  const turn=r.linked&&previous&&gap>=0?'<p class="ar-turn">Correspondance véhicule OJP · '+gap+' min entre les courses</p>':'';
-  return turn+renderRun(run,a,i,r.ambiguous?'Course possible '+(i+1):'');
+  const turn=previous&&gap>=0?(r.planned?'<p class="ar-turn">'+(sameVehicle(previous,run)?'Même véhicule référencé par OJP · ':'Battement prévu · ')+gap+' min</p>':r.linked?'<p class="ar-turn">Correspondance véhicule OJP · '+gap+' min entre les courses</p>':''):'';
+  return turn+renderRun(run,a,i,r.planned?'Course '+(i+1)+' · proposée':r.ambiguous?'Course possible '+(i+1):'');
  }).join('');
+ if(a.c.toDepot)html+='<p class="ar-depot"><strong>Retour dépôt · '+esc(a.c.to)+' '+esc(a.c.endText)+'</strong><small>Heure de la tranche · trajet technique non publié.</small></p>';
+ if(r.planned&&r.alternative.length)html+='<details class="ar-options"><summary>Autre enchaînement possible</summary><p class="ar-muted">Départs théoriques (sans attribution) : '+r.alternative.map(m=>String(Math.floor((m%1440+1440)%1440/60)).padStart(2,'0')+':'+String((m%60+60)%60).padStart(2,'0')).join(' · ')+'</p></details>';
  if(r.options?.length){
   html+='<h3>Autres départs du terminus</h3><p class="ar-muted">Courses de la ligne, sans lien confirmé avec votre voiture. Elles ne sont pas ajoutées à votre service.</p>'+
    r.options.map((run,i)=>'<details class="ar-options"><summary>'+hh(at(run.anchor))+' · '+esc(run.destination)+'</summary>'+renderRun(run,a,i,'Course non attribuée')+'</details>').join('');
  }
  body.innerHTML=html;
 }
-async function load(a){
+async function loadOjpOnly(a){
  if(a.busy)return;
  a.busy=true;a.remaining=MAX_REQUESTS;a.refresh.disabled=true;
  const c=a.c;
@@ -225,10 +229,228 @@ async function load(a){
   a.updated.textContent='';
  }finally{a.busy=false;if(active===a)a.refresh.disabled=false}
 }
+// Public GTFS timetable already distributed by AS Calendrier. It is used to
+// search feasible chains, never as proof of the internal TL vehicle assignment.
+let timetablePromise;
+function timetable(){
+ if(!timetablePromise)timetablePromise=fetch('./tl-relay-schedule-v1.json',{cache:'force-cache'}).then(r=>{
+  if(!r.ok)throw Error('Horaires publics indisponibles');return r.json();
+ }).then(async data=>{
+  if(!data.gzip)return data;
+  if(typeof DecompressionStream!=='function')throw Error('Horaires publics compressés non pris en charge');
+  const bytes=Uint8Array.from(atob(data.gzip),v=>v.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ }).catch(()=>{timetablePromise=null;return null;});
+ return timetablePromise;
+}
+const SEC_DAY=86400;
+const civilDay=(date,offset)=>new Date(Date.parse(date+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+function proposedPlan(data,c){
+ if(!data||!c.date||(!c.startStop&&!c.fromDepot)||(!c.endStop&&!c.toDepot))return null;
+ const entry=data.lines?.[lineCode(c.line)],first=c.startMinute*60,last=c.endMinute*60;
+ if(!entry||!Number.isFinite(first)||!Number.isFinite(last)||last<first||last-first>20*3600)return null;
+ const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
+ if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return null;
+ const [patterns,rows]=entry, masks=new Map(), journeys=new Map();
+ const placeMatch=(s,v)=>!!s&&!!v&&root(s[2])===v.root&&(!v.quai||norm(s[1])===norm(v.quai));
+ // A service dated the previous day may have calls after midnight.
+ for(const row of rows){
+  const pattern=patterns[row[0]],base=row[1],ref=row[3];
+  if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
+  if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
+  const mask=masks.get(row[2]);
+  for(let shift=-1;shift<=Math.floor(last/SEC_DAY);shift++){
+   const di=baseDay+shift;
+   if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
+   const departure=base+shift*SEC_DAY+pattern[2],arrival=base+shift*SEC_DAY+pattern[pattern.length-2];
+   if(!Number.isFinite(departure)||!Number.isFinite(arrival)||arrival<=departure||arrival<first||departure>last)continue;
+   const origin=data.stops[pattern[0]],destination=data.stops[pattern[pattern.length-3]];
+   if(!origin||!destination)continue;
+   const key=[civilDay(c.date,shift),ref,departure,arrival,origin[3],destination[3]].join('|');
+   if(journeys.has(key))continue;
+   let startMatch=false,endMatch=false;
+   for(let i=0;i<pattern.length;i+=3){
+    const s=data.stops[pattern[i]],a=base+shift*SEC_DAY+pattern[i+1],b=base+shift*SEC_DAY+pattern[i+2];
+    if(placeMatch(s,c.startStop)&&[a,b].some(v=>Math.floor(v/60)===c.startMinute))startMatch=true;
+    if(placeMatch(s,c.endStop)&&[a,b].some(v=>Math.floor(v/60)===c.endMinute))endMatch=true;
+   }
+   journeys.set(key,{key,ref,shift,base:base+shift*SEC_DAY,pattern,departure,arrival,origin,destination,startMatch,endMatch});
+  }
+ }
+ const trips=[...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+ // Find a whole chain between both anchors. No vehicle is assumed to be the
+ // next departure merely because it is closest in time. Rank feasible
+ // continuations by the squared duration of idle time: uneven and long
+ // waits cost more. This is an estimate, not a published block identifier.
+ function search(maxGap){
+  const best=new Map(),ends=[],byTerminal=new Map();
+  const sort=(a,b)=>a.cost-b.cost||a.path.length-b.path.length||a.signature.localeCompare(b.signature);
+  const keep=(choices,n=2)=>{
+   const unique=new Map();for(const x of choices){if(!unique.has(x.signature)||unique.get(x.signature).cost>x.cost)unique.set(x.signature,x);}
+   return [...unique.values()].sort(sort).slice(0,n);
+  };
+  for(const t of trips){
+   const choices=[];
+   if(t.startMatch||(c.fromDepot&&t.departure>=first&&t.departure-first<=maxGap*60)){
+    const delta=c.fromDepot?(t.departure-first)/60:0;
+    choices.push({cost:delta*delta,path:[t],signature:t.key});
+   }
+   // A course may only continue from its actual arrival station, at a
+   // non-overlapping scheduled time. Station, not platform, allows U-turns.
+   for(const p of byTerminal.get(root(t.origin[2]))||[]){
+    const gap=(t.departure-p.arrival)/60;
+    if(gap<0||gap>maxGap)continue;
+    for(const before of best.get(p.key)||[]){
+     if(before.path.length>=60)continue;
+     choices.push({cost:before.cost+gap*gap,path:[...before.path,t],signature:before.signature+'>'+t.key});
+    }
+   }
+   const selected=keep(choices);
+   if(selected.length){
+    best.set(t.key,selected);
+    const term=root(t.destination[2]);
+    if(!byTerminal.has(term))byTerminal.set(term,[]);
+    byTerminal.get(term).push(t);
+    if(t.endMatch||(c.toDepot&&t.arrival<=last&&last-t.arrival<=maxGap*60)){
+     const delta=c.toDepot?(last-t.arrival)/60:0;
+     for(const x of selected)ends.push({...x,cost:x.cost+delta*delta});
+    }
+   }
+  }
+  return keep(ends);
+ }
+ const choices=search(30);
+ const solutions=choices.length?choices:search(60);
+ if(!solutions.length)return null;
+ const times=new Map(),asTime=seconds=>{
+  if(!Number.isFinite(seconds))return NaN;
+  const minute=Math.floor(seconds/60),offset=Math.floor(minute/1440);
+  if(!times.has(minute))times.set(minute,timeAt(civilDay(c.date,offset),minute-offset*1440));
+  return times.get(minute)+(seconds-minute*60)*1000;
+ };
+ function materialize(t){
+  const calls=[];
+  for(let i=0;i<t.pattern.length;i+=3){
+   const s=data.stops[t.pattern[i]];
+   if(!s)return null;
+   const a=asTime(t.base+t.pattern[i+1]),b=asTime(t.base+t.pattern[i+2]);
+   if(!Number.isFinite(a)||!Number.isFinite(b))return null;
+   calls.push({name:s[0],ref:s[3]||s[2],quai:s[1]||'',estimatedQuai:'',order:i/3+1,
+    arrival:{planned:i===0?NaN:a,estimated:NaN,actual:NaN},
+    departure:{planned:i===t.pattern.length-3?NaN:b,estimated:NaN,actual:NaN}});
+  }
+  const origin=calls[0],dest=calls[calls.length-1];
+  return {id:t.key,journey:t.ref,operatingDay:civilDay(c.date,t.shift),source:'gtfs',verifyState:'À vérifier',
+    operator:'',vehicle:'',origin:origin.name,destination:dest.name,originRef:origin.ref,destRef:dest.ref,
+    calls,anchor:origin,complete:true,cancelled:false};
+ }
+ const runs=solutions[0].path.map(materialize);
+ if(runs.some(r=>!r))return null;
+ // Only expose the rival's times, not a second invented assignment.
+ const alternative=solutions[1]?.path.map(t=>Math.floor(t.departure/60))||[];
+ return {runs,alternative,wide:!choices.length};
+}
+function compatibleOjp(candidate,run){
+ const first=candidate.calls[0],last=candidate.calls[candidate.calls.length-1],a=run.calls[0],b=run.calls[run.calls.length-1];
+ if(!run.complete||root(a.ref)!==root(first.ref)||root(b.ref)!==root(last.ref)||
+    !sameMinute(at(a),at(first))||!sameMinute(arr(b),arr(last)))return false;
+ // Where OJP supplies the same journey identifier, it is the public course.
+ if(candidate.journey&&run.journey===candidate.journey)return true;
+ // Otherwise require identical dated station/time sequences, not just a
+ // coincident departure, and accept only one matching OJP course.
+ return candidate.calls.length===run.calls.length&&candidate.calls.every((p,i)=>
+  root(p.ref)===root(run.calls[i].ref)&&sameMinute(at(p),at(run.calls[i])));
+}
+function planStatus(a){
+ const r=a.result,checked=r.runs.filter(x=>x.source==='ojp').length;
+ const conflicts=r.runs.some((x,i)=>i>0&&r.runs[i-1].vehicle&&x.vehicle&&
+   r.runs[i-1].operator&&x.operator&&!sameVehicle(r.runs[i-1],x));
+ r.conflict=conflicts;
+ r.message='Enchaînement estimé à partir des horaires publics et des heures de la tranche. Affectation de la voiture '+(a.c.vehicle||a.c.line)+' non garantie. '+
+  checked+'/'+r.runs.length+' courses vérifiées auprès d’OJP.'+
+  (r.wide?' Des battements prolongés ont été nécessaires.':'')+
+  (a.c.fromDepot&&a.c.toDepot?' Les deux bornes sont des dépôts ; aucune relève publique ne confirme cette proposition.':'')+
+  (r.alternative.length?' D’autres enchaînements horaires sont possibles.':'')+
+  (conflicts?' OJP signale des références de véhicules différentes sur des courses consécutives ; ce parcours ne peut pas être considéré comme une affectation.':'');
+}
+async function verifyPlan(a,liveOnly=false){
+ const r=a.result,c=a.c;
+ if(!r?.planned||!alive(a)||a.busy)return;
+ a.busy=true;a.remaining=MAX_REQUESTS;a.refresh.disabled=true;
+ try{
+  const now=Date.now(),today=day(now)===c.date;
+  if(navigator.onLine===false){planStatus(a);draw(a);return}
+  let indices=r.plannedRuns.map((_,i)=>i);
+  if(today)indices.sort((i,j)=>Math.abs(at(r.plannedRuns[i].calls[0])-now)-Math.abs(at(r.plannedRuns[j].calls[0])-now));
+  if(liveOnly)indices=indices.filter(i=>{
+   const trip=r.plannedRuns[i],start=at(trip.calls[0]),end=arr(trip.calls[trip.calls.length-1]);
+   return now>=start-25*MIN&&now<=end+15*MIN;
+  }).slice(0,3);
+  let cursor=0;
+  const check=async()=>{
+   while(cursor<indices.length&&a.remaining>0){
+    ensure(a);
+    const i=indices[cursor++],candidate=r.plannedRuns[i],origin=candidate.calls[0],time=at(origin);
+    try{
+     const stop={ref:origin.ref,name:origin.name,root:root(origin.ref)};
+     const response=await pageRuns(a,stop,time-2*MIN,time+2*MIN,2);
+     ensure(a);
+     const matches=response.runs.filter(x=>compatibleOjp(candidate,x));
+     const exact=matches.filter(x=>x.journey&&x.journey===candidate.journey);
+     const pool=exact.length?exact:matches;
+     if(pool.length===1){
+      r.runs[i]={...pool[0],source:'ojp',checkedAt:Date.now(),verifyState:'Horaire OJP'};
+     }else{
+      r.runs[i]={...candidate,verifyState:'Non confirmé par OJP'};
+     }
+    }catch(e){
+     ensure(a);r.runs[i]={...candidate,verifyState:'OJP indisponible'};
+    }
+    planStatus(a);draw(a);
+   }
+  };
+  // Limit concurrency and total calls shared with the legacy OJP feature.
+  await Promise.all([check(),check()]);
+  ensure(a);
+  for(let i=0;i<r.runs.length;i++)if(r.runs[i].verifyState==='À vérifier')r.runs[i]={...r.runs[i],verifyState:'OJP non consulté (limite de requêtes)'};
+  planStatus(a);draw(a);
+  a.updated.textContent='Horaires publics · Contrôle OJP à '+hh(Date.now())+(today?' · temps réel seulement si fourni':' · horaires prévus');
+ }catch(e){
+  if(alive(a)){planStatus(a);draw(a);a.updated.textContent='Contrôle OJP interrompu.';}
+ }finally{a.busy=false;if(active===a)a.refresh.disabled=false}
+}
+async function load(a,liveOnly=false){
+ if(a.busy)return;
+ if(liveOnly&&a.result?.planned){await verifyPlan(a,true);return;}
+ const c=a.c;
+ if(!a.ctx||!Number.isFinite(c.start)||!Number.isFinite(c.end)||c.end<c.start||c.end-c.start>20*3600000)
+  return loadOjpOnly(a);
+ a.busy=true;a.refresh.disabled=true;
+ let plan=null;
+ try{
+  a.body.innerHTML='<p role="status">Recherche des courses entre le début et la fin de la tranche…</p>';
+  const data=await timetable();ensure(a);
+  plan=proposedPlan(data,c);
+ }catch(e){if(!alive(a))return;}
+ finally{a.busy=false;if(active===a)a.refresh.disabled=false;}
+ if(!alive(a))return;
+ if(!plan){
+  if(c.fromDepot||c.toDepot){
+   a.stale=false;a.result={runs:[],message:'Aucun enchaînement public compatible trouvé entre le dépôt et la relève. Les trajets techniques ne sont pas publiés dans OJP.'};draw(a);return;
+  }
+  return loadOjpOnly(a);
+ }
+ a.stale=false;
+ a.result={...plan,planned:true,plannedRuns:plan.runs,runs:[...plan.runs]};
+ planStatus(a);draw(a);
+ a.updated.textContent='Horaires publics · Contrôle OJP en cours…';
+ await verifyPlan(a,false);
+}
+
 function open(c,trigger){
  close();
  const ctx=window.asDeplacementsAPI?.session?.();
- c={...c,start:timeAt(c.date,c.startMinute),end:timeAt(c.date,c.endMinute),
+ c={...c,fromDepot:c.fromDepot===true||/^d[eé]p[oô]t\b/i.test(c.fromOfficial||''),toDepot:c.toDepot===true||/^d[eé]p[oô]t\b/i.test(c.toOfficial||''),start:timeAt(c.date,c.startMinute),end:timeAt(c.date,c.endMinute),
   startStop:resolve({label:c.fromLabel,official:c.fromOfficial,quai:c.fromQuai,line:c.line}),
   endStop:resolve({label:c.toLabel,official:c.toOfficial,quai:c.toQuai,line:c.line})};
  const d=document.createElement('dialog');d.className='as-route-dialog';d.setAttribute('aria-labelledby','asRouteTitle');
@@ -248,7 +470,7 @@ function open(c,trigger){
  a.timer=setInterval(()=>{
   if(a.ctx&&!a.ctx.isCurrent()){close();return}
   if(!trigger.isConnected||document.querySelector('#overlay')?.classList.contains('hidden')){close();return}
-  if(++tick%24===0&&day(Date.now())===c.date&&Date.now()>=c.start-30*MIN&&Date.now()<=c.end+20*MIN&&!document.hidden&&a.result)void load(a);
+  if(++tick%24===0&&day(Date.now())===c.date&&Date.now()>=c.start-30*MIN&&Date.now()<=c.end+20*MIN&&!document.hidden&&a.result)void load(a,true);
  },5000);
 }
 function attach(card,c){
@@ -267,7 +489,7 @@ const style=document.createElement('style');
 style.textContent=
 '.as-route-clickable{cursor:pointer}#overlay .service-detail-dialog .segment-card .as-route-footer{grid-row:6;grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;margin:6px 0 0;min-width:0;width:100%;box-sizing:border-box}#overlay .service-detail-dialog .as-route-footer .as-route-open{font:inherit;font-size:12px!important;font-weight:750;min-height:40px;white-space:nowrap;padding:5px 10px!important;border-radius:8px!important;flex:none;cursor:pointer;background:var(--unified-day,#e6f0f9);color:var(--unified-ink,#18314a);border:1px solid var(--unified-line,#91aac0)}'+
 '.as-route-dialog{box-sizing:border-box;width:min(720px,calc(100% - 20px));max-height:92dvh;height:auto;max-width:none;border:1px solid #8cabc880;border-radius:17px;padding:0;background:#f8fafc;color:#18314a;box-shadow:0 20px 80px #0008;overflow:auto;font:inherit;color-scheme:light}'+
-'.as-route-dialog::backdrop{background:#0b1429aa;backdrop-filter:blur(3px)}.as-route-dialog *{box-sizing:border-box}.as-route-dialog header{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#1c3d5c;color:#fff;padding:12px;z-index:2}.as-route-dialog header div{flex:1;min-width:0}.as-route-dialog header h2{font-size:18px;margin:0;line-height:1.28}.as-route-dialog header small{opacity:.9}.as-route-dialog button{font:inherit;cursor:pointer;min-height:40px;border-radius:9px;border:1px solid #8196ac70;padding:6px 12px}.as-route-dialog header button{min-width:42px;color:#fff;background:#ffffff16;font-size:25px;line-height:1}.ar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #91a6ba55}.ar-meta strong{flex:1;min-width:150px;font-size:14px}.ar-meta button{background:#dde9f6;color:#18314a}.ar-meta small{flex-basis:100%}.ar-body{padding:12px 14px 20px}.ar-alert{margin:0 0 14px;padding:10px 12px;color:#784800;background:#fff1cd;border:1px solid #d5aa55;border-radius:9px;line-height:1.4;font-size:14px}.ar-run{border:1px solid #8babc865;border-radius:12px;overflow:hidden;margin-bottom:12px}.ar-run-head{display:flex;align-items:center;gap:9px;background:#dfeaf6;padding:10px;font-size:13px}.ar-line{background:#1c3d5c;color:#fff;font-weight:800;border-radius:8px;padding:7px 10px;font-size:18px}.ar-run table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.ar-run th,.ar-run td{text-align:left;vertical-align:top;border-bottom:1px solid #9caec43d;padding:9px 6px;overflow-wrap:anywhere}.ar-run th:first-child,.ar-run td:first-child{width:46%;padding-left:10px}.ar-run td small{display:block;font-size:11px;margin-top:3px;line-height:1.3}.ar-relay{background:#d1e9ff;box-shadow:inset 4px 0 #1677bd}.ar-label{font-weight:800;color:#145b8e}.ar-outside{color:#50667b;background:#e6edf4}.ar-late{color:#ae291e;font-weight:800}.ar-early{color:#825600;font-weight:800}.ar-ok{color:#14734d;font-weight:700}.ar-turn{text-align:center;font-size:13px;font-weight:700}.ar-muted{font-size:13px;opacity:.8}.ar-options{margin-bottom:8px;border:1px solid #8babc865;border-radius:8px;padding:8px}.ar-options summary{cursor:pointer;font-weight:700;padding:4px}'+
+'.ar-depot{border:1px solid #91a6ba66;border-radius:10px;padding:11px;background:#8aacca20;margin:0 0 12px}.ar-depot small{display:block;margin-top:4px;opacity:.8;font-size:12px}.ar-source{margin:0;padding:7px 10px;background:#91a6ba19;font-size:12px;font-weight:650}.as-route-dialog::backdrop{background:#0b1429aa;backdrop-filter:blur(3px)}.as-route-dialog *{box-sizing:border-box}.as-route-dialog header{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#1c3d5c;color:#fff;padding:12px;z-index:2}.as-route-dialog header div{flex:1;min-width:0}.as-route-dialog header h2{font-size:18px;margin:0;line-height:1.28}.as-route-dialog header small{opacity:.9}.as-route-dialog button{font:inherit;cursor:pointer;min-height:40px;border-radius:9px;border:1px solid #8196ac70;padding:6px 12px}.as-route-dialog header button{min-width:42px;color:#fff;background:#ffffff16;font-size:25px;line-height:1}.ar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #91a6ba55}.ar-meta strong{flex:1;min-width:150px;font-size:14px}.ar-meta button{background:#dde9f6;color:#18314a}.ar-meta small{flex-basis:100%}.ar-body{padding:12px 14px 20px}.ar-alert{margin:0 0 14px;padding:10px 12px;color:#784800;background:#fff1cd;border:1px solid #d5aa55;border-radius:9px;line-height:1.4;font-size:14px}.ar-run{border:1px solid #8babc865;border-radius:12px;overflow:hidden;margin-bottom:12px}.ar-run-head{display:flex;align-items:center;gap:9px;background:#dfeaf6;padding:10px;font-size:13px}.ar-line{background:#1c3d5c;color:#fff;font-weight:800;border-radius:8px;padding:7px 10px;font-size:18px}.ar-run table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.ar-run th,.ar-run td{text-align:left;vertical-align:top;border-bottom:1px solid #9caec43d;padding:9px 6px;overflow-wrap:anywhere}.ar-run th:first-child,.ar-run td:first-child{width:46%;padding-left:10px}.ar-run td small{display:block;font-size:11px;margin-top:3px;line-height:1.3}.ar-relay{background:#d1e9ff;box-shadow:inset 4px 0 #1677bd}.ar-label{font-weight:800;color:#145b8e}.ar-outside{color:#50667b;background:#e6edf4}.ar-late{color:#ae291e;font-weight:800}.ar-early{color:#825600;font-weight:800}.ar-ok{color:#14734d;font-weight:700}.ar-turn{text-align:center;font-size:13px;font-weight:700}.ar-muted{font-size:13px;opacity:.8}.ar-options{margin-bottom:8px;border:1px solid #8babc865;border-radius:8px;padding:8px}.ar-options summary{cursor:pointer;font-weight:700;padding:4px}'+
 'html[data-theme="dark"] .as-route-dialog,html[data-mode="dark"] .as-route-dialog{background:#18263a;color:#eef4fb;color-scheme:dark}html[data-theme="dark"] .ar-run-head,html[data-mode="dark"] .ar-run-head{background:#263b54}html[data-theme="dark"] .ar-relay,html[data-mode="dark"] .ar-relay{background:#24486b}html[data-theme="dark"] .ar-label,html[data-mode="dark"] .ar-label{color:#92d4ff}html[data-theme="dark"] .ar-outside,html[data-mode="dark"] .ar-outside{background:#243247;color:#c4d3e2}html[data-theme="dark"] .ar-late,html[data-mode="dark"] .ar-late{color:#ff9c96}html[data-theme="dark"] .ar-early,html[data-mode="dark"] .ar-early{color:#ffe29a}html[data-theme="dark"] .ar-ok,html[data-mode="dark"] .ar-ok{color:#99ecc6}'+
 '@media(max-width:430px){.as-route-dialog{width:calc(100% - 12px);max-height:94dvh}.as-route-dialog header h2{font-size:16px}.ar-body{padding:9px 8px 15px}.ar-run th,.ar-run td{padding:8px 4px;font-size:12px}.ar-run td small{font-size:10px}.ar-run th:first-child,.ar-run td:first-child{width:44%;padding-left:6px} .as-route-open{font-size:12px!important;min-height:40px;padding:5px 9px!important}}';
 document.head.append(style);
