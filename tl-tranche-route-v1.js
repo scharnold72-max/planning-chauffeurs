@@ -61,6 +61,7 @@ function parse(payload,line){
  const delivery=nodes(doc,'OJPStopEventDelivery')[0];
  if(!delivery||val(delivery,'Status')==='false'||val(delivery,'DeliveryStatus')==='false')throw Error('Horaires indisponibles pour cette date.');
  const results=nodes(delivery,'StopEventResult'),runs=[];
+ const wanted=new Set((Array.isArray(line)?line:[line]).map(lineCode).filter(Boolean));
  let latest=-Infinity;
  for(const result of results){
   const event=node(result,'StopEvent'),service=node(event,'Service');
@@ -68,7 +69,7 @@ function parse(payload,line){
   if(!anchor||!service)continue;
   const anchorTime=at(anchor);
   if(Number.isFinite(anchorTime))latest=Math.max(latest,anchorTime);
-  if(!['PublishedLineName','PublishedServiceName','PublicCode'].some(k=>lineCode(named(service,k))===lineCode(line)))continue;
+  if(!['PublishedLineName','PublishedServiceName','PublicCode'].some(k=>wanted.has(lineCode(named(service,k)))))continue;
   const calls=[...children(event,'PreviousCall').map(n=>readCall(node(n,'CallAtStop'),'before')),anchor,
    ...children(event,'OnwardCall').map(n=>readCall(node(n,'CallAtStop'),'after'))].filter(Boolean);
   const journey=val(service,'JourneyRef'),operatingDay=val(service,'OperatingDayRef'),operator=val(service,'OperatorRef'),vehicle=val(service,'VehicleRef');
@@ -138,7 +139,9 @@ async function pageRuns(a,stop,begin,end,maxPages=MAX_PAGES) {
   ensure(a);a.remaining--;
   const payload=await a.ctx.request('ojpDepartures',{route:true,ref:stop.ref,name:stop.name,time:new Date(cursor).toISOString()});
   ensure(a);
-  const p=parse(payload,a.c.line);
+  const planned=a.result?.plannedRuns||[];
+  const lines=planned.some(r=>r.line&&lineCode(r.line)!==lineCode(a.c.line))?[...new Set(planned.map(r=>r.line).filter(Boolean))]:a.c.line;
+  const p=parse(payload,lines);
   for(const r of p.runs)if(at(r.anchor)>=begin-2*MIN&&at(r.anchor)<=end+2*MIN) {
    const prev=map.get(r.id);if(!prev||r.calls.length>prev.calls.length||(r.calls.length===prev.calls.length&&r.anchor.vehicleAtStop&&!prev.anchor.vehicleAtStop))map.set(r.id,r);
   }
@@ -299,7 +302,7 @@ function renderRun(run,a,index,label,track=true){
    (before?'<small>Avant la relève</small>':'')+(after?'<small>Après la relève</small>':'')+
    (p.skipped?'<small class="ar-late">Arrêt non desservi</small>':'')+'</td><td>'+timeCell(p.arrival,today)+'</td><td>'+timeCell(p.departure,today)+'</td></tr>';
  }).join('');
- return '<section class="ar-run"><div class="ar-run-head"><span class="ar-line">'+esc(c.line)+'</span><div><strong>'+esc(label||('Course '+(index+1)))+'</strong><div>'+esc(run.origin)+' → '+esc(run.destination)+'</div></div></div>'+
+ return '<section class="ar-run"><div class="ar-run-head"><span class="ar-line">'+esc(run.line||c.line)+'</span><div><strong>'+esc(label||('Course '+(index+1)))+'</strong><div>'+esc(run.origin)+' → '+esc(run.destination)+'</div></div></div>'+
  (a.result?.planned?'<p class="ar-source">'+esc(run.source==='ojp'?'Horaire vérifié OJP 2.0 · affectation non confirmée':'GTFS · horaire public prévu · '+(run.verifyState||'Non confirmé par OJP'))+'</p>':'')+
  (run.cancelled?'<p class="ar-alert">Course annoncée supprimée.</p>':'')+
  (!run.complete?'<p class="ar-alert">Parcours non garanti : liste des arrêts incomplète ou terminus non confirmés par OJP.</p>':'')+
@@ -518,39 +521,97 @@ function resolveDutyLine(data,c){
  const prefHits=[...new Set(hits.filter(line=>preferred.includes(line)))];
  return prefHits.length===1?prefHits[0]:current;
 }
+function partnerLine(line){
+ const n=lineCode(line);
+ return n==='45'?'46':n==='46'?'45':'';
+}
+function civilLineTrips(data,date,line){
+ const entry=data?.lines?.[lineCode(line)];
+ if(!entry||!date)return [];
+ const baseDay=Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
+ if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return [];
+ const [patterns,rows]=entry,masks=new Map(),out=[];
+ for(const row of rows){
+  const pattern=patterns[row[0]],base=row[1];
+  if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
+  if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
+  const mask=masks.get(row[2]);
+  if(!(mask.charCodeAt(baseDay>>3)&(1<<(baseDay&7))))continue;
+  const origin=data.stops[pattern[0]],destination=data.stops[pattern[pattern.length-3]];
+  if(!origin||!destination)continue;
+  out.push({line:lineCode(line),dep:base+pattern[2],arr:base+pattern[pattern.length-2],origin:origin[0],dest:destination[0]});
+ }
+ return out;
+}
+function interlinedDay(data,date,line){
+ const partner=partnerLine(line);
+ if(!partner||!data?.lines?.[lineCode(line)]||!data.lines[partner])return false;
+ const bois='Epalinges, Bois-Murat';
+ const all=[...civilLineTrips(data,date,line),...civilLineTrips(data,date,partner)];
+ let same=0,other=0;
+ for(const t of all){
+  if(t.dest!==bois||t.arr<6*3600||t.arr>20*3600)continue;
+  const next=all.filter(n=>n.origin===bois&&n.dep>=t.arr&&n.dep-t.arr<=8*60).sort((a,b)=>a.dep-b.dep||a.line.localeCompare(b.line))[0];
+  if(!next)continue;
+  if(next.line===t.line)same++;else other++;
+ }
+ return other>=8&&other>same;
+}
+function dutyLines(data,c){
+ const line=lineCode(c?.line);
+ return line&&interlinedDay(data,c.date,line)?[line,partnerLine(line)]:[line].filter(Boolean);
+}
+function boisMuratRoot(data){
+ const hit=(data?.stops||[]).find(s=>s&&s[0]==='Epalinges, Bois-Murat');
+ return hit?root(hit[2]):'';
+}
+function collectDutyTrips(data,c,first,last,endRequired){
+ const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
+ if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return [];
+ const masks=new Map(),journeys=new Map(),duty=lineCode(c.line);
+ const placeMatch=(s,v)=>!!s&&!!v&&root(s[2])===v.root&&(!v.quai||norm(s[1])===norm(v.quai));
+ for(const line of dutyLines(data,c)){
+  const entry=data.lines?.[line];
+  if(!entry)continue;
+  const [patterns,rows]=entry;
+  // A service dated the previous day may have calls after midnight.
+  for(const row of rows){
+   const pattern=patterns[row[0]],base=row[1],ref=row[3];
+   if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
+   if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
+   const mask=masks.get(row[2]);
+   for(let shift=-1;shift<=Math.floor(last/SEC_DAY);shift++){
+    const di=baseDay+shift;
+    if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
+    const departure=base+shift*SEC_DAY+pattern[2],arrival=base+shift*SEC_DAY+pattern[pattern.length-2];
+    if(!Number.isFinite(departure)||!Number.isFinite(arrival)||arrival<=departure||arrival<first||departure>last)continue;
+    const origin=data.stops[pattern[0]],destination=data.stops[pattern[pattern.length-3]];
+    if(!origin||!destination)continue;
+    const key=[line,civilDay(c.date,shift),ref,departure,arrival,origin[3],destination[3]].join('|');
+    if(journeys.has(key))continue;
+    let startMatch=false,endMatch=false;
+    for(let i=0;i<pattern.length;i+=3){
+     const s=data.stops[pattern[i]],a=base+shift*SEC_DAY+pattern[i+1],b=base+shift*SEC_DAY+pattern[i+2];
+     if(line===duty&&placeMatch(s,c.startStop)&&[a,b].some(v=>Math.floor(v/60)===c.startMinute))startMatch=true;
+     if((endRequired||c.endStop)&&placeMatch(s,c.endStop)&&[a,b].some(v=>Math.floor(v/60)===c.endMinute))endMatch=true;
+    }
+    journeys.set(key,{key,ref,line,shift,base:base+shift*SEC_DAY,pattern,departure,arrival,origin,destination,startMatch,endMatch});
+   }
+  }
+ }
+ return [...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+}
+function canFollow(prev,next,boisRoot){
+ if(!prev||!next)return false;
+ if(prev.line===next.line)return true;
+ return !!boisRoot&&root(prev.destination[2])===boisRoot&&root(next.origin[2])===boisRoot;
+}
 function proposedPlan(data,c){
  if(!data||!c.date||(!c.startStop&&!c.fromDepot)||(!c.endStop&&!c.toDepot))return null;
  const entry=data.lines?.[lineCode(c.line)],first=c.startMinute*60,last=c.endMinute*60;
  if(!entry||!Number.isFinite(first)||!Number.isFinite(last)||last<first||last-first>20*3600)return null;
- const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
- if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return null;
- const [patterns,rows]=entry, masks=new Map(), journeys=new Map();
- const placeMatch=(s,v)=>!!s&&!!v&&root(s[2])===v.root&&(!v.quai||norm(s[1])===norm(v.quai));
- // A service dated the previous day may have calls after midnight.
- for(const row of rows){
-  const pattern=patterns[row[0]],base=row[1],ref=row[3];
-  if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
-  if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
-  const mask=masks.get(row[2]);
-  for(let shift=-1;shift<=Math.floor(last/SEC_DAY);shift++){
-   const di=baseDay+shift;
-   if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
-   const departure=base+shift*SEC_DAY+pattern[2],arrival=base+shift*SEC_DAY+pattern[pattern.length-2];
-   if(!Number.isFinite(departure)||!Number.isFinite(arrival)||arrival<=departure||arrival<first||departure>last)continue;
-   const origin=data.stops[pattern[0]],destination=data.stops[pattern[pattern.length-3]];
-   if(!origin||!destination)continue;
-   const key=[civilDay(c.date,shift),ref,departure,arrival,origin[3],destination[3]].join('|');
-   if(journeys.has(key))continue;
-   let startMatch=false,endMatch=false;
-   for(let i=0;i<pattern.length;i+=3){
-    const s=data.stops[pattern[i]],a=base+shift*SEC_DAY+pattern[i+1],b=base+shift*SEC_DAY+pattern[i+2];
-    if(placeMatch(s,c.startStop)&&[a,b].some(v=>Math.floor(v/60)===c.startMinute))startMatch=true;
-    if(placeMatch(s,c.endStop)&&[a,b].some(v=>Math.floor(v/60)===c.endMinute))endMatch=true;
-   }
-   journeys.set(key,{key,ref,shift,base:base+shift*SEC_DAY,pattern,departure,arrival,origin,destination,startMatch,endMatch});
-  }
- }
- const trips=[...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+ const trips=collectDutyTrips(data,c,first,last,true),boisRoot=boisMuratRoot(data);
+ if(!trips.length)return null;
  // Find a whole chain between both anchors. No vehicle is assumed to be the
  // next departure merely because it is closest in time. Rank feasible
  // continuations by the squared duration of idle time: uneven and long
@@ -573,7 +634,7 @@ function proposedPlan(data,c){
    // non-overlapping scheduled time. Station, not platform, allows U-turns.
    for(const p of byTerminal.get(root(t.origin[2]))||[]){
     const gap=(t.departure-p.arrival)/60;
-    if(gap<0||gap>maxGap)continue;
+    if(gap<0||gap>maxGap||!canFollow(p,t,boisRoot))continue;
     for(const before of best.get(p.key)||[]){
      if(before.path.length>=60)continue;
      choices.push({cost:before.cost+gap*gap,path:[...before.path,t],signature:before.signature+'>'+t.key});
@@ -615,7 +676,7 @@ function proposedPlan(data,c){
     departure:{planned:i===t.pattern.length-3?NaN:b,estimated:NaN,actual:NaN}});
   }
   const origin=calls[0],dest=calls[calls.length-1];
-  return {id:t.key,journey:t.ref,operatingDay:civilDay(c.date,t.shift),source:'gtfs',verifyState:'À vérifier',
+  return {id:t.key,journey:t.ref,line:t.line,operatingDay:civilDay(c.date,t.shift),source:'gtfs',verifyState:'À vérifier',
     operator:'',vehicle:'',origin:origin.name,destination:dest.name,originRef:origin.ref,destRef:dest.ref,
     calls,anchor:origin,complete:true,cancelled:false};
  }
@@ -632,34 +693,7 @@ function startOnlyPlan(data,c){
  if(full)return full;
  const entry=data.lines?.[lineCode(c.line)],first=c.startMinute*60,last=c.endMinute*60;
  if(!entry||!Number.isFinite(first)||!Number.isFinite(last)||last<first||last-first>20*3600)return null;
- const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
- if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return null;
- const [patterns,rows]=entry,masks=new Map(),journeys=new Map();
- const placeMatch=(s,v)=>!!s&&!!v&&root(s[2])===v.root&&(!v.quai||norm(s[1])===norm(v.quai));
- for(const row of rows){
-  const pattern=patterns[row[0]],base=row[1],ref=row[3];
-  if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
-  if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
-  const mask=masks.get(row[2]);
-  for(let shift=-1;shift<=Math.floor(last/SEC_DAY);shift++){
-   const di=baseDay+shift;
-   if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
-   const departure=base+shift*SEC_DAY+pattern[2],arrival=base+shift*SEC_DAY+pattern[pattern.length-2];
-   if(!Number.isFinite(departure)||!Number.isFinite(arrival)||arrival<=departure||arrival<first||departure>last)continue;
-   const origin=data.stops[pattern[0]],destination=data.stops[pattern[pattern.length-3]];
-   if(!origin||!destination)continue;
-   const key=[civilDay(c.date,shift),ref,departure,arrival,origin[3],destination[3]].join('|');
-   if(journeys.has(key))continue;
-   let startMatch=false,endMatch=false;
-   for(let i=0;i<pattern.length;i+=3){
-    const s=data.stops[pattern[i]],a=base+shift*SEC_DAY+pattern[i+1],b=base+shift*SEC_DAY+pattern[i+2];
-    if(placeMatch(s,c.startStop)&&[a,b].some(v=>Math.floor(v/60)===c.startMinute))startMatch=true;
-    if(c.endStop&&placeMatch(s,c.endStop)&&[a,b].some(v=>Math.floor(v/60)===c.endMinute))endMatch=true;
-   }
-   journeys.set(key,{key,ref,shift,base:base+shift*SEC_DAY,pattern,departure,arrival,origin,destination,startMatch,endMatch});
-  }
- }
- const trips=[...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+ const trips=collectDutyTrips(data,c,first,last,false),boisRoot=boisMuratRoot(data);
  if(trips.some(t=>t.endMatch)||!trips.some(t=>t.startMatch))return null;
  function search(maxGap){
   const best=new Map(),ends=[],byTerminal=new Map();
@@ -673,7 +707,7 @@ function startOnlyPlan(data,c){
    if(t.startMatch)choices.push({cost:0,path:[t],signature:t.key,arrival:t.arrival});
    for(const p of byTerminal.get(root(t.origin[2]))||[]){
     const gap=(t.departure-p.arrival)/60;
-    if(gap<0||gap>maxGap)continue;
+    if(gap<0||gap>maxGap||!canFollow(p,t,boisRoot))continue;
     for(const before of best.get(p.key)||[]){
      if(before.path.length>=60)continue;
      choices.push({cost:before.cost+gap*gap,path:[...before.path,t],signature:before.signature+'>'+t.key,arrival:t.arrival});
@@ -713,7 +747,7 @@ function startOnlyPlan(data,c){
     departure:{planned:i===t.pattern.length-3?NaN:b,estimated:NaN,actual:NaN}});
   }
   const origin=calls[0],dest=calls[calls.length-1];
-  return {id:t.key,journey:t.ref,operatingDay:civilDay(c.date,t.shift),source:'gtfs',verifyState:'À vérifier',
+  return {id:t.key,journey:t.ref,line:t.line,operatingDay:civilDay(c.date,t.shift),source:'gtfs',verifyState:'À vérifier',
     operator:'',vehicle:'',origin:origin.name,destination:dest.name,originRef:origin.ref,destRef:dest.ref,
     calls,anchor:origin,complete:true,cancelled:false};
  }
@@ -749,9 +783,10 @@ function planStatus(a){
 // Preserve previously reported actual stop times for the same dated journey;
 // do not preserve old VehicleAtStop flags, which are only current snapshots.
 function mergeOjpRun(previous,next){
+ const line=previous?.line||next?.line;
  if(!previous?.journey||previous.journey!==next.journey||!previous.operatingDay||previous.operatingDay!==next.operatingDay||
-  previous.calls.length!==next.calls.length||!previous.calls.every((p,i)=>root(p.ref)===root(next.calls[i].ref)&&sameMinute(at(p),at(next.calls[i]))))return next;
- return {...next,calls:next.calls.map((p,i)=>{
+  previous.calls.length!==next.calls.length||!previous.calls.every((p,i)=>root(p.ref)===root(next.calls[i].ref)&&sameMinute(at(p),at(next.calls[i]))))return {...next,line};
+ return {...next,line,calls:next.calls.map((p,i)=>{
   const old=previous.calls[i],carry=(kind)=>Number.isFinite(p[kind].actual)||!Number.isFinite(old[kind].actual)?p[kind]:{...p[kind],actual:old[kind].actual};
   return {...p,arrival:carry('arrival'),departure:carry('departure')};
  })};
