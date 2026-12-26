@@ -101,4 +101,18 @@ const reliefCard={c:relief9,body:{innerHTML:''},result:{...reliefPlan,planned:tr
 api.draw(reliefCard);
 assert.match(reliefCard.body.innerHTML,/9-02 - Crissier, Place Centrale 08:16 → SFP 08:38/);
 assert.doesNotMatch(reliefCard.body.innerHTML,/08:16 → Corniche 08:56/);
+assert.doesNotMatch(reliefCard.body.innerHTML,/Quai /);
 console.log('OK last course summary shows the SFP relief even when the bus continues to Corniche');
+const flor={root:'92211',name:'Renens VD, Florissant'};
+const line18={date:'2026-12-27',line:'18',vehicle:'18-09',from:'FLORIE',to:'FLORIO',fromDepot:false,toDepot:false,startMinute:777,endMinute:1012,startStop:flor,endStop:flor,startText:'12:57',endText:'16:52'};
+line18.start=api.timeAt(line18.date,line18.startMinute);line18.end=api.timeAt(line18.date,line18.endMinute);
+const plan18=api.proposedPlan(data,line18);
+assert.ok(plan18&&plan18.runs.length);
+assert.equal(plan18.runs[0].origin,'Crissier, Timonet');
+const card18={c:line18,body:{innerHTML:''},result:{...plan18,planned:true,plannedRuns:plan18.runs,runs:[...plan18.runs]}};
+api.draw(card18);
+assert.match(card18.body.innerHTML,/18-09 - FLORIE 12:57 → /);
+assert.doesNotMatch(card18.body.innerHTML,/18-09 - Crissier, Timonet 12:45/);
+assert.match(card18.body.innerHTML,/→ FLORIO 16:52/);
+assert.doesNotMatch(card18.body.innerHTML,/Quai /);
+console.log('OK first course summary starts at the FLORIE relief, not at the terminus');

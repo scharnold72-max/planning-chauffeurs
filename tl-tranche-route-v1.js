@@ -297,10 +297,13 @@ function shortStop(name){
 function runSummary(run,c){
  const first=run.calls[0],last=run.calls[run.calls.length-1];
  const vehicle=c.vehicle||run.line||c.line||'';
+ const pickup=c.startStop&&!c.fromDepot&&run.calls.some(p=>stopMatches(p,c.startStop)&&matches(p,c.start));
  const relief=c.endStop&&!c.toDepot&&run.calls.some(p=>stopMatches(p,c.endStop)&&matches(p,c.end));
+ const origin=pickup?(c.from||run.origin):run.origin;
+ const originTime=pickup?(c.startText||hh(c.start)):hh(at(first));
  const dest=relief?(c.to||shortStop(run.destination)):shortStop(run.destination);
  const destTime=relief?(c.endText||hh(c.end)):hh(arr(last));
- return (vehicle?vehicle+' - ':'')+esc(run.origin)+' '+hh(at(first))+' → '+esc(dest)+' '+esc(destTime);
+ return (vehicle?vehicle+' - ':'')+esc(origin)+' '+esc(originTime)+' → '+esc(dest)+' '+esc(destTime);
 }
 function renderRun(run,a,index,label,track=true){
  const c=a.c,today=!a.stale&&positionDay(c,Date.now())&&run.source==='ojp'&&Date.now()-run.checkedAt<=5*MIN;
@@ -310,8 +313,6 @@ function renderRun(run,a,index,label,track=true){
   const before=at(p)<c.start&&!pickup,after=arr(p)>c.end&&!end;
   return '<tr class="'+(pickup||end?'ar-relay':before||after?'ar-outside':'')+'"'+(track?' data-course="'+index+'" data-stop="'+j+'"':'')+'><td><span>'+esc(p.name)+'</span>'+(track?'<small data-position-label hidden></small>':'')+
    (Number.isFinite(at(p))&&day(at(p))!==c.date?'<small>'+esc(day(at(p)).split('-').reverse().join('.'))+'</small>':'')+
-   (p.quai?'<small>Quai '+esc(p.quai)+'</small>':'')+
-   (p.estimatedQuai&&today&&p.estimatedQuai!==p.quai?'<small>Quai annoncé : '+esc(p.estimatedQuai)+'</small>':'')+
    (pickup?'<small class="ar-label">Prise de service</small>':'')+(end?'<small class="ar-label">Fin de tranche</small>':'')+
    (before?'<small>Avant la relève</small>':'')+(after?'<small>Après la relève</small>':'')+
    (p.skipped?'<small class="ar-late">Arrêt non desservi</small>':'')+'</td><td>'+timeCell(p.arrival,today)+'</td><td>'+timeCell(p.departure,today)+'</td></tr>';
