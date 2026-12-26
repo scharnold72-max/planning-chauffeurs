@@ -14,10 +14,10 @@ const run={calls:stops,complete:true,source:'ojp',checkedAt:t(3),origin:'Maladi�
 const ret={calls:[stop('Gare','4',null,12,2),stop('Maladière','1',19,null,2)],complete:true,source:'ojp',checkedAt:t(10)};
 const c={date,start:t(0),end:t(20),line:'1'}, r={runs:[run,ret],planned:true};
 let p=routePosition(c,r,false,t(3));
-assert.equal(p.stopIndex,1); assert.match(p.text,/Entre Maladière et Montoie/); assert.match(p.source,/Estimation OJP/);
-p=routePosition(c,r,false,t(4.25)); assert.equal(p.stopIndex,1); assert.match(p.text,/proximité/);
+assert.equal(p.stopIndex,1); assert.match(p.text,/Départ estimé de Maladière.*vers Montoie/); assert.match(p.source,/Estimation OJP/);
+p=routePosition(c,r,false,t(4.25)); assert.equal(p.stopIndex,1); assert.match(p.text,/À l’arrêt/);
 p=routePosition(c,r,false,t(5)); assert.equal(p.stopIndex,2); assert.equal(p.label,'Prochain arrêt');
-p=routePosition(c,r,false,t(6.5)); assert.equal(p.stopIndex,2); assert.match(p.text,/proximité/);
+p=routePosition(c,r,false,t(6.5)); assert.equal(p.stopIndex,2); assert.match(p.text,/À l’arrêt/);
 p=routePosition(c,r,false,t(11)); assert.equal(p.stopIndex,3); assert.match(p.text,/Battement/);
 p=routePosition(c,r,true,t(3)); assert.equal(p.stopIndex,2); assert.match(p.source,/théorique/);
 p=routePosition(c,r,false,t(9)); assert.match(p.source,/théorique/);
