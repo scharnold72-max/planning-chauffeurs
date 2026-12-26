@@ -534,11 +534,12 @@ html #planningHeader .header-toolbar{display:flex!important;flex-wrap:nowrap!imp
 }
 @media(max-width:365px){#planningMain .calendar-nav #todayButton{font-size:9px!important;padding-inline:3px!important}#planningHeader .header-toolbar{gap:1px!important}}
 
-#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers .break-reprise{background:#8d1934;color:#fff;border-color:#d55270;animation:tl-countdown-pulse 1.8s ease-in-out infinite}
+#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers .break-reprise{background:#8d1934;color:#fff;border-color:#d55270;animation:tl-countdown-pulse 1.15s ease-in-out infinite;transform-origin:center}
 #swipeArea #liveTimers .break-reprise{padding-inline:5px;border-radius:7px}
-#swipeArea #liveTimers :is(#shiftCountdown,.break-reprise) .shift-countdown-time{color:#fff;background:#5e1125}
-@keyframes tl-countdown-pulse{0%,100%{background-color:#8d1934}50%{background-color:#b52647}}
-@media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers .break-reprise{animation:none}}
+#swipeArea #liveTimers :is(#shiftCountdown,.break-reprise) .shift-countdown-time{color:#fff;background:#5e1125;border-radius:6px;padding:1px 6px;animation:tl-countdown-time-pulse 1.15s ease-in-out infinite}
+@keyframes tl-countdown-pulse{0%,36%,100%{background-color:#8d1934;box-shadow:0 2px 8px rgba(0,0,0,.15);transform:scale(1)}8%{background-color:#c42d50;box-shadow:0 0 0 3px rgba(196,45,80,.28);transform:scale(1.012)}16%{background-color:#8d1934;box-shadow:0 2px 8px rgba(0,0,0,.15);transform:scale(1)}24%{background-color:#e23d60;box-shadow:0 0 14px 3px rgba(226,61,96,.42);transform:scale(1.02)}}
+@keyframes tl-countdown-time-pulse{0%,36%,100%{background-color:#5e1125}8%{background-color:#8a1c38}16%{background-color:#5e1125}24%{background-color:#a32242}}
+@media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers .break-reprise,#swipeArea #liveTimers :is(#shiftCountdown,.break-reprise) .shift-countdown-time{animation:none;transform:none}}
 
 /* Repères explicites pour les vues de planning. */
 html #planningHeader .header-toolbar>#profileButton{margin-right:auto}
