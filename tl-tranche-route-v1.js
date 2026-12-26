@@ -636,7 +636,7 @@ function positionDetails(c,result,stale,now){
  const fresh=realtimeFresh(run,now,stale)&&pos.source.startsWith('Estimation');
  const real=fresh?(Number.isFinite(t.actual)&&t.actual<=now?t.actual:t.estimated):NaN;
  const delta=Number.isFinite(real)&&Number.isFinite(t.planned)?Math.round((real-t.planned)/MIN):null;
- const delay=delta===null?'':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
+ const delay=delta===null?'À l’heure':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
  const prevCall=pos.previousIndex!=null?run.calls[pos.previousIndex]:null;
  const prevDepPlanned=prevCall&&Number.isFinite(prevCall.departure?.planned)?prevCall.departure.planned:NaN;
  const prevDepReal=prevCall&&fresh?(Number.isFinite(prevCall.departure?.actual)&&prevCall.departure.actual<=now?prevCall.departure.actual:prevCall.departure?.estimated):NaN;
@@ -649,16 +649,18 @@ function positionDetails(c,result,stale,now){
   live:Number.isFinite(real),marked:true};
 }
 function compactDayPosition(p){
- const isNextStop=p.phase==='travel'||/^Prochain arrêt\b/i.test(String(p.label||''));
+ const isNextStop=p.phase==='travel'||/^Prochain arrêt/i.test(String(p.label||''));
  const headLabel=isNextStop?'Prochain arrêt':String(p.label||'').split(' · ')[0];
  const arrivalClock=p.time&&p.time!=='—'?p.time:'';
- const topLine=[headLabel,p.name,p.delay,arrivalClock].filter(Boolean).join(' - ');
+ const leftParts=[headLabel,p.name,p.delay].filter(Boolean).join(' - ');
+ const topLine=arrivalClock?(leftParts+' · '+arrivalClock):leftParts;
  let bottomLine='';
  if(p.previousName){
   const verb=p.previousDepKind==='réel'?'Départ réel de ':p.previousDepKind==='estimé'?'Départ estimé de ':'Départ prévu de ';
   bottomLine=verb+p.previousName+(p.previousDepTime?' à '+p.previousDepTime:'');
  }else if(p.movement){
-  bottomLine=p.movement.charAt(0).toUpperCase()+p.movement.slice(1);
+  bottomLine=String(p.movement).split(' · ')[0];
+  bottomLine=bottomLine.charAt(0).toUpperCase()+bottomLine.slice(1);
  }else{
   const rest=String(p.label||'').split(' · ').slice(1).join(' · ');
   bottomLine=rest?rest.charAt(0).toUpperCase()+rest.slice(1):'';
