@@ -623,7 +623,8 @@ function renderDayPosition(s){
    const a=active?.entry===entry?active:entry.state;
    const stale=!!a?.stale||navigator.onLine===false;
    const p=a?.result?positionDetails(c,a.result,stale,now):{name:navigator.onLine===false?'Connexion indisponible':a?.loadError?'Position indisponible':'Recherche de la position…'};
-   name=p.name;status=p.status||'';source=p.source||'';time=p.time||'';highlight=!!p.marked;
+   name=p.name;status=p.status||'';time=p.time||'';highlight=!!p.marked;
+   if(p.source?.startsWith('Position théorique'))status+=(status?' · ':'')+'Horaire prévu';
   }
   status=prefix+(status?' · '+status:'');
  }
