@@ -2360,17 +2360,24 @@ var asWorkView=null;
 var asDutyPhase='';
 function asPaintWorkPosition(){
  var box=$('asWorkPosition');if(!box)return;
- var view=asWorkView;
- if(!view||!view.marked||asDutyPhase!=='tranche'){box.hidden=true;return}
- box.hidden=false;
- var title=box.querySelector('[data-work-title]'),detail=box.querySelector('[data-work-detail]');
- if(title&&title.textContent!==view.title)title.textContent=view.title;
- if(detail){detail.textContent=view.detail||'';detail.hidden=!view.detail}
+ box.hidden=true;
+}
+function asWorkClock(value){
+ var m=String(value||'').match(/([01]?\d|2[0-3]):([0-5]\d)/);
+ return m?String(m[1]).padStart(2,'0')+':'+m[2]:'';
+}
+function asAutoRealEnd(r,index,timing){
+ if(!r||!timing||!timing.arrived||!(timing.endDelay>6)||!timing.endClock)return;
+ var apiGet=window.asRealHoursGet,apiPut=window.asRealHoursPut;
+ if(typeof apiGet!=='function'||typeof apiPut!=='function')return;
+ if(apiGet(r,index))return;
+ var clock=asWorkClock(timing.endClock);
+ if(clock)apiPut(r,index,clock);
 }
 function updateWorkPosition(){
  var api=window.asTrancheRoute;
  if(!api||!api.watchWork||!sessionToken||!personalDriver){asWorkView=null;if(api&&api.watchWork)api.watchWork([],function(){});asPaintWorkPosition();return}
- try{api.watchWork(asOwnTrancheContexts(),function(view){asWorkView=view;asPaintWorkPosition()})}catch(e){asWorkView=null;asPaintWorkPosition()}
+ try{api.watchWork(asOwnTrancheContexts(),function(view){asWorkView=view;updateBreakCountdown()})}catch(e){asWorkView=null;asPaintWorkPosition()}
 }
 function updateShiftCountdown(){
  var panel=$('shiftCountdown'),host=$('shiftCountdownRows');if(!panel||!host)return;
@@ -2559,10 +2566,12 @@ function updateBreakCountdown(){
    while(end<start)end+=1440;
    var prep=asPrepMinutes(ss,i),startAt=shiftInstant(duty.r.date,start),endAt=shiftInstant(duty.r.date,end),prepAt=startAt-prep*60000;
    if(prep&&now>=prepAt&&now<startAt)phase={kind:'prep',segment:segment,target:startAt,clock:asDepotClock(start)};
-   else if(now>=startAt&&now<endAt)phase={kind:'tranche',segment:segment,target:endAt,clock:asDepotClock(end)};
+   else if(now>=startAt&&now<endAt)phase={kind:'tranche',segment:segment,target:endAt,clock:asDepotClock(end),index:i};
+   else if(now>=endAt&&now<endAt+120*60000&&asWorkView&&asWorkView.date===duty.r.date&&asWorkView.index===i+1&&asWorkView.late&&!(asWorkView.timing&&asWorkView.timing.arrived))phase={kind:'tranche',segment:segment,target:endAt,clock:asDepotClock(end),index:i};
   });
   var pause=active.filter(function(x){return x.r===duty.r}).sort(function(a,b){return a.b.end-b.b.end})[0];
-  if(pause&&(!phase||phase.kind!=='prep'))phase={kind:'pause',pause:pause,segment:pause.b.segment,target:pause.b.end,clock:asDepotClock(trancheMinutes(pause.b.segment.start))};
+  var holdLate=phase&&phase.kind==='tranche'&&asWorkView&&asWorkView.late&&!(asWorkView.timing&&asWorkView.timing.arrived);
+  if(pause&&(!phase||phase.kind!=='prep')&&!holdLate)phase={kind:'pause',pause:pause,segment:pause.b.segment,target:pause.b.end,clock:asDepotClock(trancheMinutes(pause.b.segment.start))};
   if(!phase){
    var next=ss.map(function(segment,i){var start=trancheMinutes(segment.start);if(start===null)return null;if(i&&trancheMinutes(ss[i-1].start)!==null){while(start<trancheMinutes(ss[i-1].start))start+=1440}return {segment:segment,start:start,at:shiftInstant(duty.r.date,start)}}).filter(function(x){return x&&x.at>now}).sort(function(a,b){return a.at-b.at})[0];
    if(next)phase={kind:'wait',segment:next.segment,target:next.at,clock:asDepotClock(next.start)};
@@ -2578,6 +2587,19 @@ function updateBreakCountdown(){
     label='Réserve';
     place=(asAndroidServicePlace(phase.segment.from,phase.segment).short||phase.segment.from||'—')+' '+asDepotClock(trancheMinutes(phase.segment.start))+' - '+asDepotClock(trancheMinutes(phase.segment.end))+' '+(asAndroidServicePlace(phase.segment.to,phase.segment).short||phase.segment.to||'—');
     markup=asDutyRow(label,place,'',null,now,icon,true);
+   }else if(phase.kind==='tranche'){
+    var line=asDetailVehicle(phase.segment)||asTLServiceLine(phase.segment)||'Ligne';
+    var planned=asDepotClock(trancheMinutes(phase.segment.start))+' - '+asDepotClock(trancheMinutes(phase.segment.end));
+    var timing=asWorkView&&asWorkView.date===duty.r.date&&asWorkView.index===phase.index+1?asWorkView.timing:null;
+    markup=asDutyRow(line,planned,'',null,now,icon,true);
+    if(timing&&(timing.startClock||timing.endClock)){
+     var real='réel '+(asWorkClock(timing.startClock)||'—')+' - '+(asWorkClock(timing.endClock)||'—')+(timing.arrived?'':' est.');
+     markup=markup.replace('</div>','<span class="as-duty-real">'+esc(real)+'</span></div>');
+    }
+    if(asWorkView&&asWorkView.title){
+     markup='<div class="as-relay-banner break-reprise as-duty-work">'+markup+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(asWorkView.title)+'</span>'+(asWorkView.detail?'<span>'+esc(asWorkView.detail)+'</span>':'')+'</div></div>';
+    }else markup='<div class="as-duty-work break-reprise">'+markup+'</div>';
+    if(timing)asAutoRealEnd(duty.r,phase.index,timing);
    }else markup=asDutyRow(label,place,phase.clock,phase.target,now,icon);
    if(phase.kind==='pause'&&phase.pause.info&&(phase.pause.info.position||phase.pause.info.arrived)){
     var d=phase.pause.info,c=phase.pause.relay,vers=asRelayVers(c,phase.segment);
@@ -3196,16 +3218,17 @@ function evaluate(r,ss,i,real){
  while(actual<scheduledEnd-720)actual+=1440;
  var delta=actual-scheduledEnd;
  if(Math.abs(delta)>720)return null;
+ var paid=delta>6?delta:delta>0?0:delta;
  var pause=null,remaining=null,credited=0;
  if(i+1<ss.length){
   var next=minutes(ss[i+1].start);
   if(next!==null){
    while(next<=scheduledEnd)next+=1440;
    var timing=asTLTiming(r,ss),gap=timing.gaps.find(function(g){return g.index===i+1});
-   if(gap&&gap.known){pause=gap.pause;remaining=pause-delta;if(delta>0&&pause>=30&&remaining>=0&&remaining<30)credited=pause;}
+   if(gap&&gap.known){pause=gap.pause;remaining=pause-paid;if(paid>0&&pause>=30&&remaining>=0&&remaining<30)credited=pause;}
   }
  }
- return {delta:delta,pause:pause,remaining:remaining,credited:credited,total:credited||delta};
+ return {delta:delta,paid:paid,pause:pause,remaining:remaining,credited:credited,total:credited||paid};
 }
 function items(){
  var out=[];
@@ -3294,6 +3317,7 @@ function report(from,to,driver,preview){
  w.document.open();w.document.write(html);w.document.close();
 }
 window.asRealHoursReport=report;window.asRealHoursPreview=reportData;
+window.asRealHoursGet=get;window.asRealHoursPut=put;
 window.asLedgerActualDelta=function(r){return items().filter(x=>x.r===r).reduce((n,x)=>n+x.c.total,0)};
 var oldDetail=detail;
 detail=function(id){oldDetail(id);var r=records.find(x=>x.id===id);if(r)attach(r)};
@@ -7432,4 +7456,10 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .service-actio
 <style id="as-reserve-duty-span">
 #swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row.as-duty-span,#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row.as-duty-span{grid-template-columns:auto auto minmax(0,1fr)!important}
 #swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row.as-duty-span .as-duty-place,#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row.as-duty-span .as-duty-place{grid-column:3!important;justify-self:center!important;text-align:center!important}
+</style>
+<style id="as-work-duty-band">
+#swipeArea #liveTimers #breakCountdown .as-duty-work .shift-countdown-row.as-duty-row.as-duty-span{grid-template-columns:auto auto minmax(0,1fr)!important}
+#swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-real{grid-column:1/-1!important;justify-self:center;text-align:center;font-size:13px;line-height:1.25;padding:0 0 2px}
+#swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below{grid-template-columns:minmax(0,1fr)!important}
+#swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below span{grid-column:1!important}
 </style></body></html>

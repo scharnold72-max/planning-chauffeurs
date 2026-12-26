@@ -87,6 +87,29 @@ const sameVehicle=(a,b)=>!!a.vehicle&&!!a.operator&&a.vehicle===b.vehicle&&a.ope
 function findEnd(run,c){
  return run.calls.findIndex(p=>stopMatches(p,c.endStop)&&matches(p,c.end));
 }
+function findStart(run,c){
+ return run.calls.findIndex(p=>stopMatches(p,c.startStop)&&matches(p,c.start));
+}
+function liveSlot(slot,now){
+ if(!slot)return null;
+ if(Number.isFinite(slot.actual)&&slot.actual<=now+5000)return {t:slot.actual,actual:true};
+ if(Number.isFinite(slot.estimated))return {t:slot.estimated,actual:false};
+ return null;
+}
+function trancheTiming(c,result,now=Date.now()){
+ if(!c||!result?.runs?.length||result.ambiguous||result.conflict)return null;
+ const runs=result.runs.filter(run=>!run.cancelled);
+ if(!runs.length)return null;
+ const first=runs[0],last=runs[runs.length-1],si=findStart(first,c),ei=findEnd(last,c);
+ if(si<0||ei<0)return null;
+ const startCall=first.calls[si],endCall=last.calls[ei];
+ const start=liveSlot(startCall.departure,now)||liveSlot(startCall.arrival,now);
+ const end=liveSlot(endCall.arrival,now)||liveSlot(endCall.departure,now);
+ const arrived=!!(endCall.vehicleAtStop||(Number.isFinite(endCall.arrival.actual)&&endCall.arrival.actual<=now+5000)||(Number.isFinite(endCall.departure.actual)&&endCall.departure.actual<=now));
+ const plannedEnd=Number.isFinite(endCall.arrival.planned)?endCall.arrival.planned:c.end;
+ const delay=end&&Number.isFinite(plannedEnd)?Math.round((end.t-plannedEnd)/MIN):null;
+ return {startClock:start?hh(start.t):'',startActual:!!start?.actual,endClock:end?hh(end.t):'',endActual:!!end?.actual,arrived,endDelay:delay,late:now>=c.end&&!arrived};
+}
 function resolve(c){
  const m=window.asRelayResolveStop?.(c.label,c.line);
  if(!m)return null;
@@ -857,7 +880,9 @@ function workChoice(entries,now){
  const ongoing=valid.filter(e=>now>=e.c.start&&now<e.c.end);
  if(ongoing.length===1)return {entry:ongoing[0],before:false};
  if(ongoing.length>1)return null;
+ const recent=valid.filter(e=>!e.c.reserve&&now>=e.c.end&&now<e.c.end+120*MIN).sort((a,b)=>b.c.end-a.c.end);
  const next=valid.filter(e=>e.c.start>now&&!e.c.reserve).sort((a,b)=>a.c.start-b.c.start)[0];
+ if(recent.length===1&&(!next||next.c.start>now)&&(day(now)===recent[0].c.date||day(now)===day(recent[0].c.end)))return {entry:recent[0],before:false,late:true};
  if(next&&day(now)===next.c.date)return {entry:next,before:true};
  return null;
 }
@@ -870,11 +895,12 @@ function renderWork(w){
  const choice=workChoice(w.entries,Date.now());
  if(!choice){w.onChange(null);return}
  const entry=choice.entry,a=entry.state,now=Date.now();
- if(!a?.result){w.onChange(choice.before?null:{title:'Recherche de la position…',detail:'Tranche '+entry.c.index,marked:false});return}
+ const base={date:entry.c.date,index:entry.c.index,line:entry.c.line,vehicle:entry.c.vehicle,startText:entry.c.startText,endText:entry.c.endText,late:!!choice.late,timing:a?.result?trancheTiming(entry.c,a.result,now):null};
+ if(!a?.result){w.onChange(choice.before?null:{...base,title:'Recherche de la position…',detail:'Tranche '+entry.c.index,marked:false});return}
  const p=positionDetails(entry.c,a.result,!!a.stale||navigator.onLine===false,now);
- if(!p.marked){w.onChange(choice.before?null:{title:p.name||'Position indisponible',detail:'Tranche '+entry.c.index,marked:false});return}
+ if(!p.marked){w.onChange(choice.before?null:{...base,title:p.name||'Position indisponible',detail:'Tranche '+entry.c.index,marked:false});return}
  const compact=compactDayPosition(p);
- w.onChange({title:compact.name,detail:(choice.before?'Avant la relève · ':'')+(compact.status||''),marked:true});
+ w.onChange({...base,title:compact.name,detail:(choice.before?'Avant la relève · ':'')+(compact.status||''),marked:true});
 }
 function workTick(w){
  if(workWatch!==w)return;
