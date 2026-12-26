@@ -115,7 +115,7 @@ function resolve(c){
  if(!m)return null;
  // Full official place names must agree; don't substitute a station in another commune.
  if(c.official&&norm(m.name)!==norm(c.official)&&![m.name,c.official].every(v=>/^prilly malley gare( arena)?$/.test(norm(v))))return null;
- if(c.quai&&norm(m.quai)!==norm(c.quai))return null;
+ if(c.quai&&m.quai&&norm(m.quai)!==norm(c.quai))return null;
  return m;
 }
 let active=null;

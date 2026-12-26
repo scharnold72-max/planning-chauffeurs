@@ -35,10 +35,12 @@
     );
     const refs = new Set(candidates.map(s => root(s[4])));
     if (refs.size !== 1) return null;
-    const stops = quai ? candidates.filter(s => String(s[3]).toUpperCase() === quai.toUpperCase()) : candidates;
+    const exact = quai ? candidates.filter(s => String(s[3]).toUpperCase() === quai.toUpperCase()) : candidates;
+    const platforms = new Set(candidates.map(s => String(s[3] || '').toUpperCase()));
+    const stops = exact.length ? exact : (quai && platforms.size === 1 ? candidates : []);
     if (!stops.length) return null;
     const s = stops[0];
-    return { name: s[0], ref: refsMap[s[4]] || s[4], quai: quai.toUpperCase(), root: root(s[4]) };
+    return { name: s[0], ref: refsMap[s[4]] || s[4], quai: String(s[3] || quai).toUpperCase(), root: root(s[4]) };
   }
 
   function parse(payload, c, now, expected) {
