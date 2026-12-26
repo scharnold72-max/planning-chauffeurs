@@ -539,14 +539,16 @@ html #planningHeader .header-toolbar{display:flex!important;flex-wrap:nowrap!imp
 #swipeArea #liveTimers :is(#shiftCountdown,#breakCountdown,.break-reprise) .shift-countdown-time{color:#fff;background:transparent;border-radius:0;padding:0;box-shadow:none;text-shadow:none;animation:none}
 @keyframes tl-countdown-pulse{0%,100%{background-color:#7a142c}50%{background-color:#d64562}}
 @media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise{animation:none;background:#8d1934}}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row,#swipeArea #liveTimers #breakCountdown .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto!important;gap:1px 8px!important;align-items:center!important;height:auto!important;max-height:none!important}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row .as-duty-label,#swipeArea #liveTimers #breakCountdown .as-duty-row .as-duty-label{grid-column:1!important;grid-row:1!important;justify-self:start;font-weight:400!important;white-space:nowrap}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row .as-duty-place,#swipeArea #liveTimers #breakCountdown .as-duty-row .as-duty-place{grid-column:2!important;grid-row:1!important;justify-self:center;text-align:center;font-weight:400!important}
-#swipeArea #liveTimers #shiftCountdown .as-duty-row .shift-countdown-time,#swipeArea #liveTimers #breakCountdown .as-duty-row .shift-countdown-time{grid-column:3!important;grid-row:1!important;justify-self:end;font-weight:400!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important}
-#swipeArea #liveTimers .as-duty-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto!important;gap:1px 8px!important;align-items:center}
-#swipeArea #liveTimers .as-duty-label{grid-column:1;grid-row:1;justify-self:start;font-size:14px;font-weight:400;white-space:nowrap}
-#swipeArea #liveTimers .as-duty-place{grid-column:2;grid-row:1;font-size:15px;font-weight:400;line-height:1.2;text-align:center}
-#swipeArea #liveTimers .as-duty-row .shift-countdown-time{grid-column:3;grid-row:1;justify-self:end;font-weight:400;background:transparent;box-shadow:none;text-shadow:none}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row,#swipeArea #liveTimers #breakCountdown .as-duty-row{display:grid!important;grid-template-columns:auto auto minmax(0,1fr) auto!important;grid-template-rows:auto!important;gap:1px 6px!important;align-items:center!important;height:auto!important;max-height:none!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .timer-symbol,#swipeArea #liveTimers #breakCountdown .as-duty-row .timer-symbol{grid-column:1!important;grid-row:1!important;justify-self:start}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .as-duty-label,#swipeArea #liveTimers #breakCountdown .as-duty-row .as-duty-label{grid-column:2!important;grid-row:1!important;justify-self:start;font-weight:400!important;white-space:nowrap}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .as-duty-place,#swipeArea #liveTimers #breakCountdown .as-duty-row .as-duty-place{grid-column:3!important;grid-row:1!important;justify-self:center;text-align:center;font-weight:400!important}
+#swipeArea #liveTimers #shiftCountdown .as-duty-row .shift-countdown-time,#swipeArea #liveTimers #breakCountdown .as-duty-row .shift-countdown-time{grid-column:4!important;grid-row:1!important;justify-self:end;font-weight:400!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important}
+#swipeArea #liveTimers .as-duty-row{display:grid!important;grid-template-columns:auto auto minmax(0,1fr) auto!important;grid-template-rows:auto!important;gap:1px 6px!important;align-items:center}
+#swipeArea #liveTimers .as-duty-row .timer-symbol{grid-column:1;grid-row:1;justify-self:start}
+#swipeArea #liveTimers .as-duty-label{grid-column:2;grid-row:1;justify-self:start;font-size:14px;font-weight:400;white-space:nowrap}
+#swipeArea #liveTimers .as-duty-place{grid-column:3;grid-row:1;font-size:15px;font-weight:400;line-height:1.2;text-align:center}
+#swipeArea #liveTimers .as-duty-row .shift-countdown-time{grid-column:4;grid-row:1;justify-self:end;font-weight:400;background:transparent;box-shadow:none;text-shadow:none}
 #swipeArea #liveTimers .as-relay-below{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 8px;padding:7px 4px 2px;border-top:1px solid #ffffff55;color:#fff}
 #swipeArea #liveTimers #breakCountdown .as-relay-below .as-relay-vehicle,#swipeArea #liveTimers #breakCountdown .as-relay-below .as-relay-delay{font-weight:400!important}
 #swipeArea #liveTimers .as-relay-below span{grid-column:1;font-size:12px}
@@ -1082,10 +1084,11 @@ html[data-mode][data-mode] #overlay .service-detail-dialog .as-detail-segment-bo
 #swipeArea #liveTimers #breakCountdown .shift-countdown-driver{grid-column:2;grid-row:1;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 #swipeArea #liveTimers #breakCountdown .shift-countdown-meta{grid-column:2;grid-row:2;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
 #swipeArea #liveTimers #breakCountdown .shift-countdown-time{grid-column:3;grid-row:1/3;white-space:nowrap!important;align-self:center}
-#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto!important}
-#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row .as-duty-label,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row .as-duty-label{grid-column:1!important;grid-row:1!important;justify-self:start!important;font-weight:400!important}
-#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row .as-duty-place,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row .as-duty-place{grid-column:2!important;grid-row:1!important;justify-self:center!important;text-align:center!important;font-weight:400!important}
-#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row .shift-countdown-time,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row .shift-countdown-time{grid-column:3!important;grid-row:1!important;justify-self:end!important;font-weight:400!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important}
+#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row{grid-template-columns:auto auto minmax(0,1fr) auto!important;grid-template-rows:auto!important}
+#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row .timer-symbol,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row .timer-symbol{grid-column:1!important;grid-row:1!important;justify-self:start!important}
+#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row .as-duty-label,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row .as-duty-label{grid-column:2!important;grid-row:1!important;justify-self:start!important;font-weight:400!important}
+#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row .as-duty-place,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row .as-duty-place{grid-column:3!important;grid-row:1!important;justify-self:center!important;text-align:center!important;font-weight:400!important}
+#swipeArea #liveTimers #shiftCountdown .shift-countdown-row.as-duty-row .shift-countdown-time,#swipeArea #liveTimers #breakCountdown .shift-countdown-row.as-duty-row .shift-countdown-time{grid-column:4!important;grid-row:1!important;justify-self:end!important;font-weight:400!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important}
 #swipeArea #liveTimers .as-relay-detail{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;gap:4px 8px}
 #swipeArea #liveTimers .as-relay-vehicle{grid-column:1;white-space:normal!important}
 #swipeArea #liveTimers .as-relay-text{grid-column:1;grid-row:2}
@@ -2382,7 +2385,7 @@ function updateShiftCountdown(){
   var target=shiftInstant(x.r.date,trancheMinutes(x.start)),label='Service',clock=x.start;
   if(prep&&depart!==null){var departAt=shiftInstant(x.r.date,depart);if(now>=departAt-prep*60000&&now<departAt){label='Préparation';clock=asDepotClock(depart);target=departAt}}
   var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
-  return '<div class="shift-countdown-row as-duty-row"><span class="as-duty-label">'+label+'</span><span class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</span></div>';
+  return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><span class="as-duty-label">'+label+'</span><span class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</span></div>';
  }).join('');
  panel.classList.remove('hidden');
 }
@@ -2493,8 +2496,8 @@ function asDutyClock(target,now){
  var sec=Math.max(0,Math.ceil((target-now)/1000)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),v=sec%60;
  return [h,m,v].map(function(n){return String(n).padStart(2,'0')}).join(':');
 }
-function asDutyRow(label,place,clock,target,now){
- return '<div class="shift-countdown-row as-duty-row break-reprise"><span class="as-duty-label">'+esc(label)+'</span><span class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="'+esc(label)+'">'+asDutyClock(target,now)+'</span></div>';
+function asDutyRow(label,place,clock,target,now,icon){
+ return '<div class="shift-countdown-row as-duty-row break-reprise"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><span class="as-duty-label">'+esc(label)+'</span><span class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="'+esc(label)+'">'+asDutyClock(target,now)+'</span></div>';
 }
 function asDutyBounds(r){
  var ss=serviceTranches(r),start=trancheMinutes(r.start),end=trancheMinutes(r.end);
@@ -2562,7 +2565,8 @@ function updateBreakCountdown(){
    var place=asAndroidServicePlace(phase.segment.from,phase.segment).short||phase.segment.from||'—';
    if(phase.kind==='tranche')place=asAndroidServicePlace(phase.segment.to,phase.segment).short||phase.segment.to||place;
    var label=phase.kind==='prep'?'Préparation':phase.kind==='pause'?'Reprise':phase.kind==='wait'?'Service':'Tranche';
-   markup=asDutyRow(label,place,phase.clock,phase.target,now);
+   var icon=phase.kind==='pause'?'☕':'🚌';
+   markup=asDutyRow(label,place,phase.clock,phase.target,now,icon);
    if(phase.kind==='pause'&&phase.pause.info&&(phase.pause.info.position||phase.pause.info.arrived)){
     var d=phase.pause.info,c=phase.pause.relay,vers=asRelayVers(c,phase.segment);
     var delay=d.delay===null?'':d.delay>0?'+'+d.delay+' min':d.delay<0?d.delay+' min':'À l’heure';
