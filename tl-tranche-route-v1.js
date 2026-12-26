@@ -99,11 +99,15 @@ let active=null;
 function close(){
  const a=active;if(!a)return;
  active=null;
+ if(a.entry&&daySummary&&summaryValid(daySummary)&&daySummary.entries.includes(a.entry)){
+  const saved=a.entry.state||(a.entry.state=summaryState(daySummary,a.entry));
+  saved.result=a.result;saved.stale=a.stale;saved.lastRequest=Date.now();renderDayPosition(daySummary);
+ }
  clearInterval(a.timer);
  a.dialog.close();a.dialog.remove();
  if(a.trigger?.isConnected)a.trigger.focus({preventScroll:true});
 }
-function alive(a){return active===a&&a.dialog.isConnected&&a.ctx?.isCurrent();}
+function alive(a){return stateCurrent(a)&&a.ctx?.isCurrent();}
 function ensure(a){if(!alive(a))throw Error('Session modifiée.')}
 async function pageRuns(a,stop,begin,end,maxPages=MAX_PAGES) {
  const map=new Map();let cursor=begin,covered=false;
@@ -253,6 +257,7 @@ function renderRun(run,a,index,label,track=true){
  '<table><thead><tr><th>Arrêt</th><th>Arrivée</th><th>Départ</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
 function draw(a){
+ if(a.background){renderDayPosition(a.owner);return}
  const body=a.body, r=a.result;
  if(!r)return;
  let html='<p class="ar-alert"><strong>Parcours non garanti</strong> · '+esc(r.message||'OJP ne confirme pas l’affectation de la voiture au service TL.')+'</p>';
@@ -276,7 +281,7 @@ function draw(a){
 }
 async function loadOjpOnly(a){
  if(a.busy)return;
- a.busy=true;a.remaining=MAX_REQUESTS;a.refresh.disabled=true;
+ a.busy=true;a.remaining=a.background?6:MAX_REQUESTS;a.refresh.disabled=true;
  const c=a.c;
  try{
   if(!a.ctx)throw Error('Connectez-vous pour consulter les horaires.');
@@ -325,14 +330,14 @@ async function loadOjpOnly(a){
   draw(a);
   a.updated.textContent='OJP 2.0 · Actualisé à '+hh(Date.now())+(day(Date.now())===c.date?' · données temps réel si disponibles':' · horaires prévus');
  } catch(e){
-  if(active!==a)return;
+  if(!stateCurrent(a))return;
   if(!a.ctx?.isCurrent()) {a.result=null;a.body.textContent='Session indisponible. Fermez cette fiche.';}
   else if(a.result) {
    // Never leave a previous estimate labelled as current after a failed refresh.
    a.stale=true;draw(a);a.body.insertAdjacentHTML('afterbegin','<p class="ar-alert">Actualisation impossible : '+esc(e.message)+' · horaires précédemment reçus, sans temps réel.</p>');
-  }else a.body.innerHTML='<p class="ar-alert">Parcours non garanti · '+esc(e.message)+'</p>';
+  }else {a.loadError=true;a.body.innerHTML='<p class="ar-alert">Parcours non garanti · '+esc(e.message)+'</p>';}
   a.updated.textContent='';
- }finally{a.busy=false;if(active===a)a.refresh.disabled=false}
+ }finally{a.busy=false;if(stateCurrent(a))a.refresh.disabled=false}
 }
 // Public GTFS timetable already distributed by AS Calendrier. It is used to
 // search feasible chains, never as proof of the internal TL vehicle assignment.
@@ -481,7 +486,7 @@ function planStatus(a){
 async function verifyPlan(a,liveOnly=false){
  const r=a.result,c=a.c;
  if(!r?.planned||!alive(a)||a.busy)return;
- a.busy=true;a.remaining=MAX_REQUESTS;a.refresh.disabled=true;
+ a.busy=true;a.remaining=a.background?6:MAX_REQUESTS;a.refresh.disabled=true;
  try{
   const now=Date.now(),today=day(now)===c.date;
   if(navigator.onLine===false){a.stale=true;planStatus(a);draw(a);return} a.stale=false;
@@ -522,7 +527,7 @@ async function verifyPlan(a,liveOnly=false){
   a.updated.textContent='Horaires publics · Contrôle OJP à '+hh(Date.now())+(today?' · temps réel seulement si fourni':' · horaires prévus');
  }catch(e){
   if(alive(a)){planStatus(a);draw(a);a.updated.textContent='Contrôle OJP interrompu.';}
- }finally{a.busy=false;if(active===a)a.refresh.disabled=false}
+ }finally{a.busy=false;if(stateCurrent(a))a.refresh.disabled=false}
 }
 async function load(a,liveOnly=false){
  if(a.busy)return;
@@ -537,7 +542,7 @@ async function load(a,liveOnly=false){
   const data=await timetable();ensure(a);
   plan=proposedPlan(data,c);
  }catch(e){if(!alive(a))return;}
- finally{a.busy=false;if(active===a)a.refresh.disabled=false;}
+ finally{a.busy=false;if(stateCurrent(a))a.refresh.disabled=false;}
  if(!alive(a))return;
  if(!plan){
   if(c.fromDepot||c.toDepot){
@@ -549,20 +554,125 @@ async function load(a,liveOnly=false){
  a.result={...plan,planned:true,plannedRuns:plan.runs,runs:[...plan.runs]};
  planStatus(a);draw(a);
  a.updated.textContent='Horaires publics · Contrôle OJP en cours…';
- await verifyPlan(a,false);
+ await verifyPlan(a,!!a.background);
 }
 
-function open(c,trigger){
- close();
- const ctx=window.asDeplacementsAPI?.session?.();
- c={...c,fromDepot:c.fromDepot===true||/^d[eé]p[oô]t\b/i.test(c.fromOfficial||''),toDepot:c.toDepot===true||/^d[eé]p[oô]t\b/i.test(c.toOfficial||''),start:timeAt(c.date,c.startMinute),end:timeAt(c.date,c.endMinute),
+// A depot-to-same-depot tranche without a line is an unassigned reserve.
+// Do not turn its planned depot into a claim about the driver's real location.
+const depotNames={BO:'Dépôt de la Borde',DBOT:'Dépôt de la Borde',DD:'Dépôt de Denges',DP:'Dépôt de Perrelet',DPO:'Dépôt de Perrelet Ouest',DO:'Dépôt m1 d’Ecublens'};
+function depotCode(value){const k=String(value||'').trim().toUpperCase();return k==='DBOT'?'BO':Object.prototype.hasOwnProperty.call(depotNames,k)?k:''}
+function reserveTranche(c){
+ const from=depotCode(c.from),to=depotCode(c.to);
+ const assigned=/^[MN]?\d+(?:\s*[-–]\s*\d+)?$/i;
+ return !!from&&from===to&&!assigned.test(String(c.line||'').trim())&&!assigned.test(String(c.vehicle||'').trim())&&
+  [c.line,c.vehicle].every(v=>!v||/^(?:[-–—]+|r[eé]serve|res|rsv|r)$/i.test(String(v).trim()));
+}
+function prepareContext(c){
+ return {...c,reserve:reserveTranche(c),depotName:depotNames[depotCode(c.from)]||c.fromOfficial||c.from,
+  fromDepot:c.fromDepot===true||!!depotCode(c.from)||/^d[eé]p[oô]t\b/i.test(c.fromOfficial||''),
+  toDepot:c.toDepot===true||!!depotCode(c.to)||/^d[eé]p[oô]t\b/i.test(c.toOfficial||''),
+  start:timeAt(c.date,c.startMinute),end:timeAt(c.date,c.endMinute),
   startStop:resolve({label:c.fromLabel,official:c.fromOfficial,quai:c.fromQuai,line:c.line}),
   endStop:resolve({label:c.toLabel,official:c.toOfficial,quai:c.toQuai,line:c.line})};
+}
+function daySelection(entries,now){
+ const valid=entries.filter(e=>Number.isFinite(e.c.start)&&Number.isFinite(e.c.end)&&e.c.end>e.c.start);
+ const ongoing=valid.filter(e=>now>=e.c.start&&now<e.c.end);
+ if(ongoing.length===1)return {entry:ongoing[0],before:false};
+ if(ongoing.length>1)return {entry:null,text:'Tranches simultanées · position non déterminée'};
+ if(!valid.length)return {entry:null,text:'Horaires de service indisponibles'};
+ if(day(now)!==valid[0].c.date&&!valid.some(e=>day(e.c.end)===day(now)&&now>=e.c.start&&now<=e.c.end))return {entry:null,text:'Temps réel non disponible pour cette date'};
+ const next=valid.filter(e=>e.c.start>now).sort((a,b)=>a.c.start-b.c.start)[0];
+ if(next&&now>=next.c.start-30*MIN&&!next.c.reserve)return {entry:next,before:true};
+ if(next)return {entry:null,text:valid.some(e=>e.c.end<=now)?'Pause · prochaine tranche à '+hh(next.c.start):'Service prévu à '+hh(next.c.start)};
+ return {entry:null,text:'Service terminé'};
+}
+function positionDetails(c,result,stale,now){
+ const pos=routePosition(c,result,stale,now);
+ if(pos?.courseIndex==null)return {name:pos?.text||'Position indisponible',source:'',time:'',live:false};
+ const run=result.runs[pos.courseIndex],stop=run.calls[pos.stopIndex];
+ const t=pos.label==='Prochain arrêt'?(Number.isFinite(stop.arrival.planned)?stop.arrival:stop.departure):
+  (Number.isFinite(stop.departure.planned)?stop.departure:stop.arrival);
+ const fresh=!stale&&run.source==='ojp'&&now>=run.checkedAt-1000&&now-run.checkedAt<=5*MIN&&pos.source.startsWith('Estimation');
+ const real=fresh?(Number.isFinite(t.actual)&&t.actual<=now?t.actual:t.estimated):NaN;
+ const delta=Number.isFinite(real)&&Number.isFinite(t.planned)?Math.round((real-t.planned)/MIN):null;
+ const delay=delta===null?'':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
+ return {name:stop.name,source:pos.source,time:hh(Number.isFinite(real)?real:t.planned),
+  status:pos.label+(delay?' · '+delay:''),live:Number.isFinite(real),marked:true};
+}
+let daySummary=null;
+function summaryValid(s){return daySummary===s&&s.box.isConnected&&s.dialog.classList.contains('service-detail-dialog')&&
+ !document.querySelector('#overlay')?.classList.contains('hidden')&&!!s.ctx?.isCurrent();}
+function stopSummary(){if(daySummary){clearInterval(daySummary.timer);daySummary=null}}
+function stateCurrent(a){return a.background?summaryValid(a.owner)&&a.entry.state===a&&!active:active===a&&a.dialog.isConnected;}
+function summaryState(s,entry){
+ return {background:true,owner:s,entry,c:entry.c,ctx:s.ctx,dialog:s.dialog,body:document.createElement('div'),
+  refresh:{disabled:false},updated:{textContent:''},result:null,busy:false,stale:false,lastRequest:0};
+}
+function renderDayPosition(s){
+ if(!summaryValid(s))return;
+ const now=Date.now(),selection=daySelection(s.entries,now),entry=selection.entry,box=s.box;
+ let name=selection.text||'',status='',source='',time='',highlight=false;
+ if(entry){
+  const c=entry.c,prefix='Tranche '+c.index+(selection.before?' · Avant la relève':'');
+  if(c.reserve){name='Réserve · '+c.depotName;status='Aucune ligne attribuée';source='Lieu de présence non confirmé';}
+  else {
+   const a=active?.entry===entry?active:entry.state;
+   const stale=!!a?.stale||navigator.onLine===false;
+   const p=a?.result?positionDetails(c,a.result,stale,now):{name:navigator.onLine===false?'Connexion indisponible':a?.loadError?'Position indisponible':'Recherche de la position…'};
+   name=p.name;status=p.status||'';source=p.source||'';time=p.time||'';highlight=!!p.marked;
+  }
+  status=prefix+(status?' · '+status:'');
+ }
+ const fields={'[data-day-name]':name,'[data-day-status]':status,'[data-day-source]':source,'[data-day-time]':time};
+ for(const [sel,value] of Object.entries(fields)){const el=box.querySelector(sel);if(el.textContent!==value)el.textContent=value;el.hidden=!value}
+ box.classList.toggle('ar-day-marked',highlight);
+ s.button.disabled=!entry;s.current=entry||null;
+}
+function summaryTick(s){
+ if(!summaryValid(s)){if(daySummary===s)stopSummary();return}
+ renderDayPosition(s);
+ const entry=s.current;
+ if(!entry||entry.c.reserve||active||document.hidden||navigator.onLine===false)return;
+ const a=entry.state||(entry.state=summaryState(s,entry));
+ if(a.busy||Date.now()-a.lastRequest<2*MIN)return;
+ a.lastRequest=Date.now();a.loadError=false;
+ void load(a,!!a.result).finally(()=>{if(summaryValid(s))renderDayPosition(s)});
+}
+function attachDayPosition(card,c,button){
+ const dialog=card.closest('.service-detail-dialog');
+ if(!dialog||dialog.querySelector('.as-sick-planned'))return null;
+ const ctx=window.asDeplacementsAPI?.session?.();
+ if(!ctx||!ctx.isCurrent())return null;
+ let s=daySummary;
+ if(!s||s.dialog!==dialog||!s.box.isConnected||!s.ctx.isCurrent()){
+  stopSummary();
+  const box=document.createElement('section');
+  box.className='ar-day-position';
+  box.innerHTML='<div class="ar-day-heading">Emplacement actuel</div><button type="button" class="ar-day-link" aria-label="Ouvrir la carte de route de la tranche suivie" disabled><span class="ar-day-main"><span data-day-name></span><span data-day-time></span></span><small data-day-status></small><small data-day-source></small></button>';
+  const pdf=dialog.querySelector('.pdf-panel');
+  if(pdf){
+   const wrap=document.createElement('div');wrap.className='ar-day-docs';pdf.before(wrap);wrap.append(pdf,box);
+  }else{const list=card.closest('.segment-list');if(!list)return null;list.after(box)}
+  s={dialog,ctx,box,button:box.querySelector('button'),entries:[],current:null};
+  daySummary=s;
+  s.button.onclick=()=>{if(s.current&&summaryValid(s))open(s.current.c,s.button,s.current)};
+  s.timer=setInterval(()=>summaryTick(s),5000);
+  // Wait until all tranches of the same detail have been attached.
+  Promise.resolve().then(()=>summaryTick(s));
+ }
+ const entry={c,button,card,state:null};s.entries.push(entry);return entry;
+}
+
+function open(c,trigger,entry=null){
+ close();
+ const ctx=window.asDeplacementsAPI?.session?.();
+ c=prepareContext(c);
  const d=document.createElement('dialog');d.className='as-route-dialog';d.setAttribute('aria-labelledby','asRouteTitle');
- d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' · '+esc(c.vehicle||c.line||'Ligne inconnue')+'</small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span><small data-position-source></small></button></header>'+
+ d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' · '+esc(c.reserve?'Réserve':c.vehicle||c.line||'Ligne inconnue')+'</small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span><small data-position-source></small></button></header>'+
  '<div class="ar-meta"><strong>'+esc(c.from)+' '+esc(c.startText)+' → '+esc(c.to)+' '+esc(c.endText)+'</strong><button type="button" data-refresh>Actualiser</button><small data-updated aria-live="polite"></small></div><div class="ar-body" data-body aria-live="polite"></div>';
  document.body.append(d);
- const a={dialog:d,trigger,c,ctx,body:d.querySelector('[data-body]'),refresh:d.querySelector('[data-refresh]'),updated:d.querySelector('[data-updated]'),busy:false,result:null,positionButton:d.querySelector('[data-position]'),follow:true};
+ const a={dialog:d,trigger,c,ctx,body:d.querySelector('[data-body]'),refresh:d.querySelector('[data-refresh]'),updated:d.querySelector('[data-updated]'),busy:false,result:entry?.state?.result||null,stale:!!entry?.state?.stale,entry,positionButton:d.querySelector('[data-position]'),follow:true};
  active=a;
  d.querySelector('[data-back]').onclick=close;d.querySelector('[data-close]').onclick=close;a.refresh.onclick=()=>load(a);
  a.positionButton.onclick=()=>{a.follow=true;updatePosition(a,true)};
@@ -572,27 +682,42 @@ function open(c,trigger){
  d.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();close()});
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
  d.addEventListener('close',()=>{if(active===a)close()});
- d.showModal();d.querySelector('[data-back]').focus();updatePosition(a);
- void load(a);
+ d.showModal();d.querySelector('[data-back]').focus();if(!c.reserve)updatePosition(a);
+ if(c.reserve){
+  a.refresh.hidden=true;
+  a.body.innerHTML='<p class="ar-depot"><strong>Réserve · '+esc(c.depotName)+'</strong><small>Aucune ligne ni voiture attribuée. Le départ du dépôt et le lieu de présence ne sont pas confirmés. Aucun parcours OJP ne peut être établi.</small></p>';
+  a.updated.textContent='Horaires de réserve : '+c.startText+' → '+c.endText;
+  a.positionButton.hidden=true;
+ }else if(a.result?.planned){draw(a);void verifyPlan(a,false)}
+ else if(a.result&&!a.stale){draw(a);void load(a,true)}
+ else void load(a);
  // Check the session frequently even on future dates. Refresh today's estimates only while visible.
  let tick=0;
  a.timer=setInterval(()=>{
   if(a.ctx&&!a.ctx.isCurrent()){close();return}
   if(!trigger.isConnected||document.querySelector('#overlay')?.classList.contains('hidden')){close();return}
+  if(c.reserve)return;
   updatePosition(a);
   if(++tick%24===0&&positionDay(c,Date.now())&&Date.now()>=c.start-30*MIN&&Date.now()<=c.end+20*MIN&&!document.hidden&&a.result)void load(a,true);
  },5000);
 }
 function attach(card,c){
  if(!card||card.querySelector('.as-route-open'))return;
+ c=prepareContext(c);
+ if(c.reserve){
+  const number=card.querySelector('.as-detail-vehicle-number'),dir=card.querySelector('.as-tranche-direction');
+  if(number){number.textContent='Réserve';number.parentElement.style.removeProperty('display')}
+  if(dir){dir.textContent=c.depotName+' · sans ligne attribuée';dir.title=dir.textContent;dir.hidden=false;dir.style.fontSize=''}
+ }
  const b=document.createElement('button');b.type='button';b.className='as-route-open';b.setAttribute('aria-label','Ouvrir la carte de route de la tranche '+c.index);b.textContent='Carte de route';
  const footer=document.createElement('div');footer.className='as-route-footer';
  footer.append(b);card.append(footer);
- b.addEventListener('click',e=>{e.stopPropagation();open(c,b)});
+ const entry=attachDayPosition(card,c,b);
+ b.addEventListener('click',e=>{e.stopPropagation();open(c,b,entry)});
  card.classList.add('as-route-clickable');
  card.addEventListener('click',e=>{
   if(e.defaultPrevented||e.target.closest('button,input,textarea,select,a,label,[role="button"],[contenteditable]')||String(window.getSelection()).trim())return;
-  open(c,b);
+  open(c,b,entry);
  });
 }
 const style=document.createElement('style');
@@ -617,6 +742,23 @@ style.textContent+=`
 html[data-theme="dark"] .as-route-dialog tr.ar-position,html[data-mode="dark"] .as-route-dialog tr.ar-position{--ar-pulse-a:#5b303b;--ar-pulse-b:#773b49;color:#fff;box-shadow:inset 4px 0 #ff818c}
 html[data-theme="dark"] .as-route-dialog tr.ar-position [data-position-label],html[data-mode="dark"] .as-route-dialog tr.ar-position [data-position-label]{color:#ffd0d4}
 @media(prefers-reduced-motion:reduce){.as-route-dialog tr.ar-position{animation:none}}
+`;
+style.textContent+=`
+#overlay .service-detail-dialog .ar-day-docs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px;align-items:start;margin-top:8px}
+#overlay .service-detail-dialog .ar-day-docs>.pdf-panel{margin:0!important;padding:6px 0 0!important;min-width:0}
+#overlay .service-detail-dialog .ar-day-docs:has(>.pdf-panel #pdfList:empty):has(>.pdf-panel #pdfStatus:empty){grid-template-columns:minmax(0,1fr)}
+#overlay .service-detail-dialog .ar-day-position{min-width:0;margin:9px 0 0;color:var(--unified-ink,#18314a)}
+#overlay .service-detail-dialog .ar-day-docs .ar-day-position{margin:0}
+.ar-day-heading{font-size:12px;font-weight:700;margin:0 0 4px}
+#overlay .service-detail-dialog .ar-day-link{width:100%;display:block;text-align:left;padding:9px 10px!important;border:1px solid var(--unified-line,#b1c2d3);border-radius:10px;background:var(--unified-day,#e8eff7);color:var(--unified-ink,#18314a);white-space:normal;min-width:0;min-height:46px;box-shadow:none;line-height:1.3;font:inherit}
+.ar-day-main{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.ar-day-main [data-day-time]{white-space:nowrap}
+.ar-day-link small{display:block;font-size:11px;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
+.ar-day-link [hidden]{display:none!important}
+#overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#f9d9da!important;color:#802e31!important;border-color:#dc9b9e}
+html[data-mode="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link,html[data-theme="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#60373f!important;color:#ffe1e1!important;border-color:#a86570}
+#overlay .service-detail-dialog .ar-day-link:disabled{opacity:1;cursor:default}
+@media(max-width:360px){#overlay .service-detail-dialog .ar-day-docs{grid-template-columns:minmax(0,1fr)}}
 `;
 document.head.append(style);
 window.asTrancheRoute=Object.freeze({attach});
