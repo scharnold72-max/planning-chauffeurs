@@ -129,7 +129,7 @@ function timeCell(t,today){
  const planned=Number.isFinite(t.planned)?hh(t.planned):'—';
  if(!today||!Number.isFinite(t.planned))return '<span>'+planned+'</span>';
  const real=Number.isFinite(t.actual)&&t.actual<=Date.now()?t.actual:t.estimated;
- if(!Number.isFinite(real))return '<span>'+planned+'</span><small>Non confirmé</small>';
+ if(!Number.isFinite(real))return '<span>'+planned+'</span>';
  const diff=Math.round((real-t.planned)/MIN),actual=Number.isFinite(t.actual)&&t.actual<=Date.now();
  return '<span>'+planned+'</span><small class="'+(diff>0?'ar-late':diff<0?'ar-early':'ar-ok')+'">'+hh(real)+' · '+
   (diff>0?'Retard +'+diff+' min':diff<0?'Avance −'+Math.abs(diff)+' min':'À l’heure')+(actual?' · relevé':' · estimé')+'</small>';
@@ -218,10 +218,11 @@ function updatePosition(a,force=false){
   const label=old.querySelector('[data-position-label]');if(label){label.hidden=true;label.textContent=''}
  }
  if(pos){
-  const first=btn.querySelector('[data-position-text]'),second=btn.querySelector('[data-position-source]');
-  if(first.textContent!==pos.text)first.textContent=pos.text;
-  const description=row?pos.source+' · Toucher pour recentrer':pos.source;
-  if(second.textContent!==description)second.textContent=description;
+  const first=btn.querySelector('[data-position-text]');
+  // Keep the position strip compact; distinguish a timetable-only position.
+  const label=row&&pos.source.startsWith('Position théorique')?'Horaire prévu · '+pos.text:pos.text;
+  if(first.textContent!==label)first.textContent=label;
+  btn.setAttribute('aria-label',label+(row?' · Recentrer':''));
   btn.disabled=!row;
  }
  if(row){
@@ -669,7 +670,7 @@ function open(c,trigger,entry=null){
  const ctx=window.asDeplacementsAPI?.session?.();
  c=prepareContext(c);
  const d=document.createElement('dialog');d.className='as-route-dialog';d.setAttribute('aria-labelledby','asRouteTitle');
- d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' · '+esc(c.reserve?'Réserve':c.vehicle||c.line||'Ligne inconnue')+'</small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span><small data-position-source></small></button></header>'+
+ d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' · '+esc(c.reserve?'Réserve':c.vehicle||c.line||'Ligne inconnue')+'</small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span></button></header>'+
  '<div class="ar-meta"><strong>'+esc(c.from)+' '+esc(c.startText)+' → '+esc(c.to)+' '+esc(c.endText)+'</strong><button type="button" data-refresh>Actualiser</button><small data-updated aria-live="polite"></small></div><div class="ar-body" data-body aria-live="polite"></div>';
  document.body.append(d);
  const a={dialog:d,trigger,c,ctx,body:d.querySelector('[data-body]'),refresh:d.querySelector('[data-refresh]'),updated:d.querySelector('[data-updated]'),busy:false,result:entry?.state?.result||null,stale:!!entry?.state?.stale,entry,positionButton:d.querySelector('[data-position]'),follow:true};
@@ -730,8 +731,7 @@ style.textContent=
 style.textContent+=`
 .as-route-dialog header{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
 .as-route-dialog header [data-position]{grid-column:1/-1;text-align:left;min-height:0;line-height:1.35;font-size:13px;padding:7px 10px;color:#fff;background:#ffffff12;overflow-wrap:anywhere}
-.as-route-dialog header [data-position] span,.as-route-dialog header [data-position] small{display:block;font-weight:400}
-.as-route-dialog header [data-position] small{font-size:11px;margin-top:2px;color:#e4edfa}
+.as-route-dialog header [data-position] span{display:block;font-weight:400}
 .as-route-dialog header [data-position]:disabled{cursor:default}
 .as-route-dialog [hidden]{display:none!important}
 .as-route-dialog .ar-run th,.as-route-dialog .ar-run td,.as-route-dialog .ar-run td strong,.as-route-dialog .ar-run td small,.as-route-dialog .ar-source,.as-route-dialog .ar-turn,.as-route-dialog .ar-options summary,.as-route-dialog .ar-run-head strong{font-weight:400}
