@@ -1,0 +1,56 @@
+--- worker.js.original
++++ worker.js
+@@ -179,6 +179,8 @@
+ 
+   // Tableau des prochains départs, OJP 2.0.
+   if (name === 'ojpDepartures') {
++    // Fiche de route : mode explicite, sans modifier les départs ordinaires.
++    const routeMode = p.route === true;
+     const ref = checkedText(p.ref, 100);
+     if (!/^(?:ch:1:sloid:[0-9]+(?::[a-zA-Z0-9_-]*)*|[0-9]{5,12})$/.test(ref)) {
+       throw Error('Identifiant arrêt invalide');
+@@ -193,10 +195,19 @@
+       }
+       date = new Date(p.time);
+       if (!Number.isFinite(date.getTime()) ||
+-          Math.abs(date.getTime() - Date.now()) > 24 * 3600000) {
++          (routeMode
++            ? date.getTime() < Date.now() - 48 * 3600000 ||
++              date.getTime() > Date.now() + 370 * 86400000
++            : Math.abs(date.getTime() - Date.now()) > 24 * 3600000)) {
+         throw Error('Date hors limites');
+       }
+     }
++    const localDate = d => new Intl.DateTimeFormat('en-CA', {
++      timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit'
++    }).format(d);
++    const realtime = routeMode
++      ? (localDate(date) === localDate(new Date()) ? 'explanatory' : 'none')
++      : 'full';
+     return envelope(
+       'OJPStopEventRequest',
+       '<Location><PlaceRef><siri:StopPointRef>' + xml(ref) +
+@@ -204,9 +215,10 @@
+       '</Text></Name></PlaceRef><DepArrTime>' + date.toISOString() +
+       '</DepArrTime></Location><Params>' +
+       '<NumberOfResults>25</NumberOfResults>' +
+-      '<StopEventType>departure</StopEventType>' +
++      '<StopEventType>' + (routeMode ? 'both' : 'departure') + '</StopEventType>' +
++      (routeMode ? '<IncludePreviousCalls>true</IncludePreviousCalls>' : '') +
+       '<IncludeOnwardCalls>true</IncludeOnwardCalls>' +
+-      '<UseRealtimeData>full</UseRealtimeData></Params>'
++      '<UseRealtimeData>' + realtime + '</UseRealtimeData></Params>'
+     );
+   }
+ 
+@@ -454,7 +466,9 @@
+     return reply({
+       ok: true,
+       result: {
+-        xml: result
++        xml: result,
++        ...(payload.name === 'ojpDepartures' && payload.args[0].route === true
++          ? { routeVersion: 1 } : {})
+       }
+     });
+ 
