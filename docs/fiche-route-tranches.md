@@ -1,10 +1,10 @@
-# AS Calendrier — Fiche de route OJP 2.0 / Version de test
+# AS Calendrier — Fiche de route OJP 2.0 / Enchaînements proposés
 
 ## Fichiers
 
 - `index.html` : ajoute le contexte des tranches et charge le module, sans changer les données enregistrées.
-- `tl-tranche-route-v1.js` : panneau modal natif, recherche OJP, paradas, horaires et avertissements.
-- `sw.js` : nouveau cache PWA pour ce module. Aucun horaire ou résultat privé n'est mis en cache par le service worker.
+- `tl-tranche-route-v1.js` : panneau modal natif, recherche OJP, horaires publics et avertissements.
+- `sw.js` : nouveau cache PWA pour ce module. Le catalogue public peut être mis en cache ; aucune réponse API ni donnée privée n'est mise en cache par le service worker.
 - `docs/worker-route.patch` : modification du Worker Cloudflare existant. Ce fichier ne contient ni URL de GAS ni clé. Le Worker privé complet est fourni séparément à Arnold.
 - `tests/tranche-route.test.mjs` : tests de logique avec données synthétiques. `tests/worker-route.test.mjs` : tests de génération XML. `tests/test_tranche_route.py` : scénario de navigateur à exécuter avec Playwright et Chromium installé.
 
@@ -14,9 +14,9 @@ Dans la fiche quotidienne, toucher une tranche ou son bouton « Carte de route �
 
 Le module demande un StopEvent OJP 2.0 (both, PreviousCall et OnwardCall) pour le lieu de relève et l'heure renseignée dans le planning. Il affiche l'ensemble des arrêts rapportés pour la course (avant et après la relève). Le jour sélectionné et les heures sont convertis en Europe/Zurich.
 
-Le quai connu doit correspondre. Une course avec heure exacte est préférée ; plusieurs correspondances ou un horaire proche sont présentés comme des candidats, jamais identifiés arbitrairement. La continuité de deux courses n'est retenue que si OJP fournit la même VehicleRef et le même OperatorRef, que leur chronologie et leur terminus correspondent, et qu'une seule course correspond. La voiture indiquée dans la tranche (par ex. 20-01) n'est pas en soi une VehicleRef publique. Même si les courses sont reliées par OJP, l'affectation TL reste non garantie. Une course partielle, annulée ou absente est signalée. Si l'identité de la voiture manque, les départs suivants disponibles sont proposés séparément, sans les attribuer au conducteur. Pas de PDF ni d'horaire fabriqué.
+Le catalogue GTFS public déjà intégré (`tl-relay-schedule-v1.json`) permet de rechercher un enchaînement de courses existantes compatible avec les deux heures et quais de relève. Les courses doivent se suivre au même arrêt terminal sans chevauchement; l'algorithme privilégie les battements courts et réguliers (coût quadratique de l'attente), sans supposer que le premier départ suivant est le bon. Le départ/retour dépôt est indiqué selon la tranche, sans inventer le trajet technique. Le résultat reste une proposition et non une affectation TL confirmée; d'autres enchaînements sont possibles. Les courses publiques sont ensuite vérifiées auprès d'OJP, par identifiant et horaires ou par séquence complète d'arrêts et horaires. La source et l'état de vérification sont affichés pour chaque course. Si OJP ne confirme pas la course, l'horaire public GTFS demeure explicitement non vérifié. Les références VehicleRef/OperatorRef identiques sont signalées; si elles divergent, un avertissement le précise. Si aucun enchaînement complet n'est trouvé, le module conserve la recherche OJP initiale. Pas de PDF ni de reconstitution de trajets techniques.
 
-Le Worker limite la recherche à deux jours en arrière et 370 jours en avant; le fournisseur peut ne pas couvrir cette période. Le jour local courant utilise le mode explanatory, les autres jours le mode none. Les retards/avances affichés proviennent de TimetabledTime et EstimatedTime/ActualTime. Aucun temps réel = aucun retard inventé. Une actualisation échouée supprime les anciennes estimations et indique les horaires précédemment reçus. Consultation réseau seulement. Maximum 12 requêtes par chargement; actualisation automatique espacée de 120 s pendant la tranche du jour (± marge) et seulement si le panneau est visible. Les autres fonctionnalités OJP ne changent pas.
+Le Worker limite la recherche à deux jours en arrière et 370 jours en avant; le fournisseur peut ne pas couvrir cette période. Le jour local courant utilise le mode explanatory, les autres jours le mode none. Les retards/avances affichés proviennent de TimetabledTime et EstimatedTime/ActualTime. Aucun temps réel = aucun retard inventé. Une actualisation échouée supprime les anciennes estimations et indique les horaires précédemment reçus. Maximum 12 requêtes OJP par chargement, deux en parallèle. Actualisation automatique espacée de 120 s pendant la tranche du jour (± marge), uniquement sur les courses proches de l'heure actuelle et lorsque le panneau est visible. Les autres fonctionnalités OJP ne changent pas.
 
 Référence : https://opentransportdata.swiss/en/cookbook/open-journey-planner-ojp-landing-page/ojpstopeventrequest-2-0/
 
@@ -29,11 +29,12 @@ Référence : https://opentransportdata.swiss/en/cookbook/open-journey-planner-o
 5. En cas de données manquantes, contrôler la couverture OJP et les réponses (sans enregistrer de secret). Les courses techniques, changements de véhicule et blocs internes TL peuvent être indisponibles. La version ne doit pas inventer ces informations.
 6. Après validation et accord séparé, prévoir déploiement Worker puis fusion de la branche, et vérifier le cache PWA. Ne pas modifier les secrets ni Apps Script.
 
-Tests réalisés : vérification syntaxique Node des scripts et HTML, tests de logique synthétiques et de génération XML. Playwright n'a pas pu démarrer car aucun binaire Chromium n'était disponible dans l'environnement; les tests visuels et les réponses OJP réelles restent à valider. Aucun test sur les données du conducteur ni modification de production effectués.
+Tests réalisés : vérification syntaxique Node des scripts et HTML, tests de logique synthétiques et de génération XML. Playwright n'a pas pu démarrer car aucun binaire Chromium n'était disponible dans l'environnement; les tests visuels et les réponses OJP réelles restent à valider. Les deux exemples du 29.12.2026 ont été contrôlés sur le catalogue public (12 courses ligne 4 et 4 courses ligne 9); les tests OJP complémentaires utilisent des réponses synthétiques. Les résultats réels OJP doivent être contrôlés sur l'application.
 
 Commandes, depuis la racine :
 ```
 node tests/tranche-route.test.mjs
+node tests/tranche-route-plan.test.mjs
 node tests/worker-route.test.mjs /chemin/vers/worker.js
 # facultatif : pip install playwright ; playwright install chromium
 python tests/test_tranche_route.py
