@@ -277,8 +277,6 @@ function updatePosition(a,force=false){
   btn.disabled=!row;
  }
  if(row){
-  const course=row.closest?.('details.ar-run');
-  if(course&&!course.open){course.open=true;if(a.openRuns)a.openRuns.add(Number(course.dataset.run))}
   row.classList.add('ar-position');row.setAttribute('aria-current','location');
   const label=row.querySelector('[data-position-label]');
   if(label){label.hidden=false;if(label.textContent!==pos.label)label.textContent=pos.label}
@@ -288,6 +286,48 @@ function updatePosition(a,force=false){
   }
  }
  a.positionKey=key;
+ syncOpenCourse(a,pos);
+}
+function currentCourseIndex(a,pos=routePosition(a.c,a.result,a.stale)){
+ if(pos?.courseIndex!=null)return pos.courseIndex;
+ const runs=a.result?.runs||[];
+ if(!runs.length)return null;
+ const now=Date.now();
+ if(!positionDay(a.c,now)||now<a.c.start)return 0;
+ for(let i=0;i<runs.length;i++){
+  const start=at(runs[i].calls[0]),end=arr(runs[i].calls[runs[i].calls.length-1]);
+  if(now<=end)return i;
+ }
+ return runs.length-1;
+}
+function openOnlyCourse(a,index){
+ if(!a.body?.querySelectorAll||index==null)return;
+ a.syncingOpen=true;
+ if(!a.openRuns)a.openRuns=new Set();
+ a.openRuns.clear();
+ for(const course of a.body.querySelectorAll('details.ar-run')){
+  const i=Number(course.dataset.run);
+  if(i>=1000)continue;
+  const mine=i===index;
+  course.open=mine;
+  if(mine)a.openRuns.add(i);
+ }
+ clearTimeout(a.syncTimer);
+ a.syncTimer=setTimeout(()=>{a.syncingOpen=false},0);
+}
+function syncOpenCourse(a,pos=routePosition(a.c,a.result,a.stale)){
+ const current=currentCourseIndex(a,pos);
+ if(current==null)return;
+ if(a.followedCourse!==current){
+  a.followedCourse=current;
+  a.manualCourse=null;
+  openOnlyCourse(a,current);
+  return;
+ }
+ if(a.manualCourse==null){
+  const open=a.body.querySelector?.('details.ar-run[open]');
+  if(!open||Number(open.dataset.run)!==current)openOnlyCourse(a,current);
+ }
 }
 
 function shortStop(name){
@@ -352,8 +392,15 @@ function draw(a){
   const i=Number(course.dataset.run);
   course.open=!!a.openRuns?.has(i);
   course.addEventListener('toggle',()=>{
+   if(a.syncingOpen)return;
    if(!a.openRuns)a.openRuns=new Set();
-   if(course.open)a.openRuns.add(i);else a.openRuns.delete(i);
+   if(i>=1000)return;
+   if(course.open){
+    a.manualCourse=i;
+    openOnlyCourse(a,i);
+   }else if(i===currentCourseIndex(a)){
+    openOnlyCourse(a,i);
+   }else a.openRuns.delete(i);
   });
  }
  if(Number.isFinite(scroll))a.dialog.scrollTop=scroll;
