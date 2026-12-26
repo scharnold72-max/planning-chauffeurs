@@ -703,6 +703,31 @@ function canFollow(prev,next,boisRoot){
  if(prev.line===next.line)return true;
  return !!boisRoot&&root(prev.destination[2])===boisRoot&&root(next.origin[2])===boisRoot;
 }
+// Line 17 turns at a single stand. Croix-Péage cannot hold three buses, so the
+// bus that has just arrived takes the next departure. At Renens VD, gare the
+// same published minute is the bus already leaving; the arrival waits for the
+// following departure.
+function line17StandLinks(trips){
+ const next=new Map(),byOrigin=new Map();
+ for(const t of trips){
+  if(t.line!=='17')continue;
+  const key=root(t.origin[2]);
+  if(!byOrigin.has(key))byOrigin.set(key,[]);
+  byOrigin.get(key).push(t);
+ }
+ for(const list of byOrigin.values())list.sort((a,b)=>a.departure-b.departure||a.key.localeCompare(b.key));
+ for(const t of trips){
+  if(t.line!=='17')continue;
+  const place=t.destination[0];
+  const renens=place==='Renens VD, gare',croix=place==='Villars-Ste-Croix, Croix-Péage';
+  if(!renens&&!croix)continue;
+  const deps=byOrigin.get(root(t.destination[2]))||[];
+  const arrived=Math.floor(t.arrival/60);
+  const n=deps.find(d=>renens?Math.floor(d.departure/60)>arrived:d.departure>=t.arrival);
+  if(n)next.set(t.key,n);
+ }
+ return next;
+}
 function terminusLinks(trips,boisRoot){
  const next=new Map(),terms=new Map();
  const queueKey=t=>boisRoot&&root(t.destination[2])===boisRoot?'bois:'+root(t.destination[2]):t.line+'|'+root(t.destination[2]);
@@ -757,7 +782,7 @@ function proposedPlan(data,c){
  if(!trips.length)return null;
  // At each terminus the bus that arrived first leaves first. A departure is
  // not given to the bus that has just arrived while an earlier bus is waiting.
- const next=terminusLinks(trips,boisRoot);
+ const next=lineCode(c.line)==='17'?line17StandLinks(trips):terminusLinks(trips,boisRoot);
  const starts=[];
  const boards=t=>!!c.startStop&&root(t.origin[2])===c.startStop.root&&(!c.startStop.quai||norm(t.origin[1])===norm(c.startStop.quai))&&Math.floor(t.departure/60)===c.startMinute;
  for(const t of trips){
