@@ -79,7 +79,7 @@ function parse(payload,line){
   const id=journey&&operatingDay?operatingDay+'|'+journey:[anchor.ref,anchorTime,journey,originRef,destRef].join('|');
   runs.push({id,journey,operatingDay,operator,vehicle,lineRef:val(service,'LineRef'),origin:named(service,'OriginText')||calls[0].name,
    destination:named(service,'DestinationText')||calls[calls.length-1].name,originRef,destRef,calls,anchor,complete,
-   cancelled:['Cancelled','Cancellation'].some(k=>yes(service,k)||yes(event,k))});
+   source:"ojp",checkedAt:Date.now(),cancelled:['Cancelled','Cancellation'].some(k=>yes(service,k)||yes(event,k))});
  }
  return {runs,count:results.length,latest};
 }
@@ -130,13 +130,115 @@ function timeCell(t,today){
  return '<span>'+planned+'</span><small class="'+(diff>0?'ar-late':diff<0?'ar-early':'ar-ok')+'">'+hh(real)+' · '+
   (diff>0?'Retard +'+diff+' min':diff<0?'Avance −'+Math.abs(diff)+' min':'À l’heure')+(actual?' · relevé':' · estimé')+'</small>';
 }
-function renderRun(run,a,index,label){
- const c=a.c,today=!a.stale&&day(Date.now())===c.date&&(!a.result?.planned||(run.source==='ojp'&&Date.now()-run.checkedAt<=5*MIN));
- const rows=run.calls.map(p=>{
+// The marker is an inference from stop times, not GPS or proof of assignment.
+function positionDay(c,now){
+ return day(now)===c.date||(Number.isFinite(c.start)&&Number.isFinite(c.end)&&
+  day(c.start)===c.date&&day(c.end)===day(now)&&now>=c.start&&now<=c.end+20*MIN);
+}
+function positionTimeline(run,now,stale){
+ const fresh=!stale&&run.source==='ojp'&&Number.isFinite(run.checkedAt)&&now>=run.checkedAt-1000&&now-run.checkedAt<=5*MIN;
+ const build=live=>{
+  const result=[];
+  const pick=t=>{
+   if(live&&Number.isFinite(t?.actual)&&t.actual<=now)return {t:t.actual,live:true};
+   if(live&&Number.isFinite(t?.estimated))return {t:t.estimated,live:true};
+   return {t:t?.planned,live:false};
+  };
+  for(let i=0;i<run.calls.length;i++){
+   const p=run.calls[i];if(p.skipped)continue;
+   let arrival=pick(p.arrival),departure=pick(p.departure);
+   if(!Number.isFinite(arrival.t))arrival=departure;
+   if(!Number.isFinite(departure.t))departure=arrival;
+   if(!Number.isFinite(arrival.t)||arrival.t>departure.t||(result.length&&arrival.t<result.at(-1).departure.t))return null;
+   result.push({i,p,arrival,departure});
+  }
+  return result;
+ };
+ const timeline=fresh?build(true):null;
+ return timeline||build(false)||[];
+}
+function routePosition(c,r,stale,now=Date.now()){
+ if(!positionDay(c,now))return null;
+ const none=text=>({text,source:'',courseIndex:null});
+ if(!r)return none('Recherche de la position…');
+ if(!r.runs?.length)return none('Position indisponible');
+ if(r.ambiguous||r.conflict)return none('Position non déterminée · courses ou véhicules non confirmés');
+ const timelines=r.runs.map(run=>run.cancelled?[]:positionTimeline(run,now,stale));
+ const hits=[];
+ const marker=(courseIndex,stop,text,label,bounds)=>{
+  const count=bounds.filter(b=>b.live).length;
+  const source=count===bounds.length?'Estimation OJP':count?'Estimation partielle OJP':'Position théorique · horaire prévu';
+  return {courseIndex,stopIndex:stop.i,text,label,source:source+' · voiture non confirmée'};
+ };
+ for(let i=0;i<timelines.length;i++){
+  const stops=timelines[i];
+  for(let j=0;j<stops.length;j++){
+   const p=stops[j],prev=stops[j-1];
+   if(p.arrival.t<=now&&now<p.departure.t){
+    hits.push(marker(i,p,'À proximité de '+p.p.name,'Arrêt en cours · position estimée',[p.arrival,p.departure]));break;
+   }
+   if(prev&&prev.departure.t<=now&&now<p.arrival.t){
+    hits.push(marker(i,p,'Entre '+prev.p.name+' et '+p.p.name,'Prochain arrêt',[prev.departure,p.arrival]));break;
+   }
+  }
+ }
+ if(hits.length===1)return hits[0];
+ if(hits.length>1)return none('Position non déterminée · courses simultanées');
+ for(let i=0;i<timelines.length-1;i++){
+  if(!r.planned&&!r.linked)break;
+  const p=timelines[i].at(-1),q=timelines[i+1][0];
+  if(p&&q&&r.runs[i].complete&&root(p.p.ref)===root(q.p.ref)&&p.departure.t<=now&&now<q.departure.t)
+   return marker(i,p,'Battement à '+p.p.name+' · départ '+hh(q.departure.t),'Battement prévu',[p.departure,q.departure]);
+ }
+ const available=timelines.filter(t=>t.length);
+ if(!available.length)return none('Position indisponible');
+ if(now<Math.min(...available.map(t=>t[0].arrival.t)))return none('Première course prévue à '+hh(Math.min(...available.map(t=>t[0].departure.t))));
+ if(now>=Math.max(...available.map(t=>t.at(-1).departure.t)))return none('Dernière course affichée terminée');
+ return none('Position indisponible entre les courses');
+}
+function centerPosition(a,row){
+ const d=a.dialog,header=d.querySelector('header');
+ if(!row||!header)return;
+ const top=row.getBoundingClientRect().top-d.getBoundingClientRect().top+d.scrollTop-header.offsetHeight-12;
+ d.scrollTo({top:Math.max(0,top),behavior:'instant'});
+}
+function updatePosition(a,force=false){
+ if(!a.positionButton||!a.body.querySelector)return;
+ const pos=routePosition(a.c,a.result,a.stale),btn=a.positionButton;
+ btn.hidden=!pos;
+ const old=a.body.querySelector('.ar-position');
+ const key=pos?.courseIndex==null?'':pos.courseIndex+':'+pos.stopIndex;
+ const row=key?a.body.querySelector('[data-course="'+pos.courseIndex+'"][data-stop="'+pos.stopIndex+'"]'):null;
+ if(old&&old!==row){
+  old.classList.remove('ar-position');old.removeAttribute('aria-current');
+  const label=old.querySelector('[data-position-label]');if(label){label.hidden=true;label.textContent=''}
+ }
+ if(pos){
+  const first=btn.querySelector('[data-position-text]'),second=btn.querySelector('[data-position-source]');
+  if(first.textContent!==pos.text)first.textContent=pos.text;
+  const description=row?pos.source+' · Toucher pour recentrer':pos.source;
+  if(second.textContent!==description)second.textContent=description;
+  btn.disabled=!row;
+ }
+ if(row){
+  row.classList.add('ar-position');row.setAttribute('aria-current','location');
+  const label=row.querySelector('[data-position-label]');
+  if(label){label.hidden=false;if(label.textContent!==pos.label)label.textContent=pos.label}
+  if(a.follow&&(force||key!==a.positionKey||row!==old)){
+   const bounds=row.getBoundingClientRect(),dialog=a.dialog.getBoundingClientRect(),header=a.dialog.querySelector('header');
+   if(force||key!==a.positionKey||bounds.top<dialog.top+header.offsetHeight||bounds.bottom>dialog.bottom)centerPosition(a,row);
+  }
+ }
+ a.positionKey=key;
+}
+
+function renderRun(run,a,index,label,track=true){
+ const c=a.c,today=!a.stale&&positionDay(c,Date.now())&&run.source==='ojp'&&Date.now()-run.checkedAt<=5*MIN;
+ const rows=run.calls.map((p,j)=>{
   const pickup=stopMatches(p,c.startStop)&&matches(p,c.start);
   const end=stopMatches(p,c.endStop)&&matches(p,c.end);
   const before=at(p)<c.start&&!pickup,after=arr(p)>c.end&&!end;
-  return '<tr class="'+(pickup||end?'ar-relay':before||after?'ar-outside':'')+'"><td><strong>'+esc(p.name)+'</strong>'+
+  return '<tr class="'+(pickup||end?'ar-relay':before||after?'ar-outside':'')+'"'+(track?' data-course="'+index+'" data-stop="'+j+'"':'')+'><td><span>'+esc(p.name)+'</span>'+(track?'<small data-position-label hidden></small>':'')+
    (Number.isFinite(at(p))&&day(at(p))!==c.date?'<small>'+esc(day(at(p)).split('-').reverse().join('.'))+'</small>':'')+
    (p.quai?'<small>Quai '+esc(p.quai)+'</small>':'')+
    (p.estimatedQuai&&today&&p.estimatedQuai!==p.quai?'<small>Quai annoncé : '+esc(p.estimatedQuai)+'</small>':'')+
@@ -155,7 +257,7 @@ function draw(a){
  if(!r)return;
  let html='<p class="ar-alert"><strong>Parcours non garanti</strong> · '+esc(r.message||'OJP ne confirme pas l’affectation de la voiture au service TL.')+'</p>';
  if(a.c.fromDepot)html+='<p class="ar-depot"><strong>Départ dépôt · '+esc(a.c.from)+' '+esc(a.c.startText)+'</strong><small>Heure de la tranche · trajet technique non publié.</small></p>';
- if(!r.runs.length){body.innerHTML=html;return}
+ if(!r.runs.length){body.innerHTML=html;updatePosition(a);return}
  html+=r.runs.map((run,i)=>{
   const previous=r.runs[i-1], gap=previous?Math.round((at(run.calls[0])-arr(previous.calls[previous.calls.length-1]))/MIN):null;
   const turn=previous&&gap>=0?(r.planned?'<p class="ar-turn">'+(sameVehicle(previous,run)?'Même véhicule référencé par OJP · ':'Battement prévu · ')+gap+' min</p>':r.linked?'<p class="ar-turn">Correspondance véhicule OJP · '+gap+' min entre les courses</p>':''):'';
@@ -165,9 +267,12 @@ function draw(a){
  if(r.planned&&r.alternative.length)html+='<details class="ar-options"><summary>Autre enchaînement possible</summary><p class="ar-muted">Départs théoriques (sans attribution) : '+r.alternative.map(m=>String(Math.floor((m%1440+1440)%1440/60)).padStart(2,'0')+':'+String((m%60+60)%60).padStart(2,'0')).join(' · ')+'</p></details>';
  if(r.options?.length){
   html+='<h3>Autres départs du terminus</h3><p class="ar-muted">Courses de la ligne, sans lien confirmé avec votre voiture. Elles ne sont pas ajoutées à votre service.</p>'+
-   r.options.map((run,i)=>'<details class="ar-options"><summary>'+hh(at(run.anchor))+' · '+esc(run.destination)+'</summary>'+renderRun(run,a,i,'Course non attribuée')+'</details>').join('');
+   r.options.map((run,i)=>'<details class="ar-options"><summary>'+hh(at(run.anchor))+' · '+esc(run.destination)+'</summary>'+renderRun(run,a,i,'Course non attribuée',false)+'</details>').join('');
  }
+ const scroll=a.dialog?.scrollTop;
  body.innerHTML=html;
+ if(Number.isFinite(scroll))a.dialog.scrollTop=scroll;
+ updatePosition(a);
 }
 async function loadOjpOnly(a){
  if(a.busy)return;
@@ -379,7 +484,7 @@ async function verifyPlan(a,liveOnly=false){
  a.busy=true;a.remaining=MAX_REQUESTS;a.refresh.disabled=true;
  try{
   const now=Date.now(),today=day(now)===c.date;
-  if(navigator.onLine===false){planStatus(a);draw(a);return}
+  if(navigator.onLine===false){a.stale=true;planStatus(a);draw(a);return} a.stale=false;
   let indices=r.plannedRuns.map((_,i)=>i);
   if(today)indices.sort((i,j)=>Math.abs(at(r.plannedRuns[i].calls[0])-now)-Math.abs(at(r.plannedRuns[j].calls[0])-now));
   if(liveOnly)indices=indices.filter(i=>{
@@ -454,23 +559,28 @@ function open(c,trigger){
   startStop:resolve({label:c.fromLabel,official:c.fromOfficial,quai:c.fromQuai,line:c.line}),
   endStop:resolve({label:c.toLabel,official:c.toOfficial,quai:c.toQuai,line:c.line})};
  const d=document.createElement('dialog');d.className='as-route-dialog';d.setAttribute('aria-labelledby','asRouteTitle');
- d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' · '+esc(c.vehicle||c.line||'Ligne inconnue')+'</small></div><button type="button" data-close aria-label="Fermer">×</button></header>'+
+ d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' · '+esc(c.vehicle||c.line||'Ligne inconnue')+'</small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span><small data-position-source></small></button></header>'+
  '<div class="ar-meta"><strong>'+esc(c.from)+' '+esc(c.startText)+' → '+esc(c.to)+' '+esc(c.endText)+'</strong><button type="button" data-refresh>Actualiser</button><small data-updated aria-live="polite"></small></div><div class="ar-body" data-body aria-live="polite"></div>';
  document.body.append(d);
- const a={dialog:d,trigger,c,ctx,body:d.querySelector('[data-body]'),refresh:d.querySelector('[data-refresh]'),updated:d.querySelector('[data-updated]'),busy:false,result:null};
+ const a={dialog:d,trigger,c,ctx,body:d.querySelector('[data-body]'),refresh:d.querySelector('[data-refresh]'),updated:d.querySelector('[data-updated]'),busy:false,result:null,positionButton:d.querySelector('[data-position]'),follow:true};
  active=a;
  d.querySelector('[data-back]').onclick=close;d.querySelector('[data-close]').onclick=close;a.refresh.onclick=()=>load(a);
+ a.positionButton.onclick=()=>{a.follow=true;updatePosition(a,true)};
+ for(const event of ['wheel','touchmove'])d.addEventListener(event,()=>{a.follow=false},{passive:true});
+ d.addEventListener('pointerdown',e=>{if(e.target===d)a.follow=false});
+ d.addEventListener('keydown',e=>{if(['PageUp','PageDown','ArrowUp','ArrowDown','Home','End',' '].includes(e.key)&&e.target!==a.positionButton)a.follow=false});
  d.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();close()});
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}});
  d.addEventListener('close',()=>{if(active===a)close()});
- d.showModal();d.querySelector('[data-back]').focus();
+ d.showModal();d.querySelector('[data-back]').focus();updatePosition(a);
  void load(a);
  // Check the session frequently even on future dates. Refresh today's estimates only while visible.
  let tick=0;
  a.timer=setInterval(()=>{
   if(a.ctx&&!a.ctx.isCurrent()){close();return}
   if(!trigger.isConnected||document.querySelector('#overlay')?.classList.contains('hidden')){close();return}
-  if(++tick%24===0&&day(Date.now())===c.date&&Date.now()>=c.start-30*MIN&&Date.now()<=c.end+20*MIN&&!document.hidden&&a.result)void load(a,true);
+  updatePosition(a);
+  if(++tick%24===0&&positionDay(c,Date.now())&&Date.now()>=c.start-30*MIN&&Date.now()<=c.end+20*MIN&&!document.hidden&&a.result)void load(a,true);
  },5000);
 }
 function attach(card,c){
@@ -492,6 +602,22 @@ style.textContent=
 '.ar-depot{border:1px solid #91a6ba66;border-radius:10px;padding:11px;background:#8aacca20;margin:0 0 12px}.ar-depot small{display:block;margin-top:4px;opacity:.8;font-size:12px}.ar-source{margin:0;padding:7px 10px;background:#91a6ba19;font-size:12px;font-weight:650}.as-route-dialog::backdrop{background:#0b1429aa;backdrop-filter:blur(3px)}.as-route-dialog *{box-sizing:border-box}.as-route-dialog header{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#1c3d5c;color:#fff;padding:12px;z-index:2}.as-route-dialog header div{flex:1;min-width:0}.as-route-dialog header h2{font-size:18px;margin:0;line-height:1.28}.as-route-dialog header small{opacity:.9}.as-route-dialog button{font:inherit;cursor:pointer;min-height:40px;border-radius:9px;border:1px solid #8196ac70;padding:6px 12px}.as-route-dialog header button{min-width:42px;color:#fff;background:#ffffff16;font-size:25px;line-height:1}.ar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #91a6ba55}.ar-meta strong{flex:1;min-width:150px;font-size:14px}.ar-meta button{background:#dde9f6;color:#18314a}.ar-meta small{flex-basis:100%}.ar-body{padding:12px 14px 20px}.ar-alert{margin:0 0 14px;padding:10px 12px;color:#784800;background:#fff1cd;border:1px solid #d5aa55;border-radius:9px;line-height:1.4;font-size:14px}.ar-run{border:1px solid #8babc865;border-radius:12px;overflow:hidden;margin-bottom:12px}.ar-run-head{display:flex;align-items:center;gap:9px;background:#dfeaf6;padding:10px;font-size:13px}.ar-line{background:#1c3d5c;color:#fff;font-weight:800;border-radius:8px;padding:7px 10px;font-size:18px}.ar-run table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.ar-run th,.ar-run td{text-align:left;vertical-align:top;border-bottom:1px solid #9caec43d;padding:9px 6px;overflow-wrap:anywhere}.ar-run th:first-child,.ar-run td:first-child{width:46%;padding-left:10px}.ar-run td small{display:block;font-size:11px;margin-top:3px;line-height:1.3}.ar-relay{background:#d1e9ff;box-shadow:inset 4px 0 #1677bd}.ar-label{font-weight:800;color:#145b8e}.ar-outside{color:#50667b;background:#e6edf4}.ar-late{color:#ae291e;font-weight:800}.ar-early{color:#825600;font-weight:800}.ar-ok{color:#14734d;font-weight:700}.ar-turn{text-align:center;font-size:13px;font-weight:700}.ar-muted{font-size:13px;opacity:.8}.ar-options{margin-bottom:8px;border:1px solid #8babc865;border-radius:8px;padding:8px}.ar-options summary{cursor:pointer;font-weight:700;padding:4px}'+
 'html[data-theme="dark"] .as-route-dialog,html[data-mode="dark"] .as-route-dialog{background:#18263a;color:#eef4fb;color-scheme:dark}html[data-theme="dark"] .ar-run-head,html[data-mode="dark"] .ar-run-head{background:#263b54}html[data-theme="dark"] .ar-relay,html[data-mode="dark"] .ar-relay{background:#24486b}html[data-theme="dark"] .ar-label,html[data-mode="dark"] .ar-label{color:#92d4ff}html[data-theme="dark"] .ar-outside,html[data-mode="dark"] .ar-outside{background:#243247;color:#c4d3e2}html[data-theme="dark"] .ar-late,html[data-mode="dark"] .ar-late{color:#ff9c96}html[data-theme="dark"] .ar-early,html[data-mode="dark"] .ar-early{color:#ffe29a}html[data-theme="dark"] .ar-ok,html[data-mode="dark"] .ar-ok{color:#99ecc6}'+
 '@media(max-width:430px){.as-route-dialog{width:calc(100% - 12px);max-height:94dvh}.as-route-dialog header h2{font-size:16px}.ar-body{padding:9px 8px 15px}.ar-run th,.ar-run td{padding:8px 4px;font-size:12px}.ar-run td small{font-size:10px}.ar-run th:first-child,.ar-run td:first-child{width:44%;padding-left:6px} .as-route-open{font-size:12px!important;min-height:40px;padding:5px 9px!important}}';
+style.textContent+=`
+.as-route-dialog header{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+.as-route-dialog header [data-position]{grid-column:1/-1;text-align:left;min-height:0;line-height:1.35;font-size:13px;padding:7px 10px;color:#fff;background:#ffffff12;overflow-wrap:anywhere}
+.as-route-dialog header [data-position] span,.as-route-dialog header [data-position] small{display:block;font-weight:400}
+.as-route-dialog header [data-position] small{font-size:11px;margin-top:2px;color:#e4edfa}
+.as-route-dialog header [data-position]:disabled{cursor:default}
+.as-route-dialog [hidden]{display:none!important}
+.as-route-dialog .ar-run th,.as-route-dialog .ar-run td,.as-route-dialog .ar-run td strong,.as-route-dialog .ar-run td small,.as-route-dialog .ar-source,.as-route-dialog .ar-turn,.as-route-dialog .ar-options summary,.as-route-dialog .ar-run-head strong{font-weight:400}
+.as-route-dialog tr.ar-position{--ar-pulse-a:#fce1e1;--ar-pulse-b:#f6c1c1;background:var(--ar-pulse-a);color:#642525;box-shadow:inset 4px 0 #c83f4b;animation:ar-position-pulse 2.6s ease-in-out infinite}
+.as-route-dialog tr.ar-position td,.as-route-dialog tr.ar-position td *{font-weight:700}
+.as-route-dialog tr.ar-position [data-position-label]{color:#a62c37}
+@keyframes ar-position-pulse{0%,100%{background-color:var(--ar-pulse-a)}50%{background-color:var(--ar-pulse-b)}}
+html[data-theme="dark"] .as-route-dialog tr.ar-position,html[data-mode="dark"] .as-route-dialog tr.ar-position{--ar-pulse-a:#5b303b;--ar-pulse-b:#773b49;color:#fff;box-shadow:inset 4px 0 #ff818c}
+html[data-theme="dark"] .as-route-dialog tr.ar-position [data-position-label],html[data-mode="dark"] .as-route-dialog tr.ar-position [data-position-label]{color:#ffd0d4}
+@media(prefers-reduced-motion:reduce){.as-route-dialog tr.ar-position{animation:none}}
+`;
 document.head.append(style);
 window.asTrancheRoute=Object.freeze({attach});
 })();
