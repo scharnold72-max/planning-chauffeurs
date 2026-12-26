@@ -207,7 +207,7 @@ function routePosition(c,r,stale,now=Date.now()){
    if(prev&&prev.departure.t<=now&&now<p.arrival.t){
     const dep=prev.departure,kind=dep.derived?'planned':dep.kind;
     const movement=(kind==='actual'?'Parti de ':kind==='estimated'?'Départ estimé de ':'Départ prévu de ')+prev.p.name+' à '+hh(dep.t);
-    hits.push(marker(i,p,movement+' · vers '+p.p.name,'Prochain arrêt',[dep,p.arrival],{phase:'travel',movement,previousIndex:prev.i,departure:dep,arrival:p.arrival}));break;
+    hits.push(marker(i,p,movement+' · vers '+p.p.name,'Prochain arrêt',[dep,p.arrival],{phase:'travel',movement,previousName:prev.p.name,previousIndex:prev.i,departure:dep,arrival:p.arrival}));break;
    }
   }
  }
@@ -667,7 +667,20 @@ function positionDetails(c,result,stale,now){
  const delta=Number.isFinite(real)&&Number.isFinite(t.planned)?Math.round((real-t.planned)/MIN):null;
  const delay=delta===null?'':delta>0?'Retard +'+delta+' min':delta<0?'Avance −'+Math.abs(delta)+' min':'À l’heure';
  return {name:stop.name,source:pos.source,time:hh(Number.isFinite(real)?real:t.planned),
-  status:pos.label+(delay?' · '+delay:''),movement:pos.movement||'',live:Number.isFinite(real),marked:true};
+  status:pos.label+(delay?' · '+delay:''),label:pos.label,phase:pos.phase,delay,movement:pos.movement||'',previousName:pos.previousName||'',live:Number.isFinite(real),marked:true};
+}
+// Two independent lines: current/next stop and delay, then the departure.
+function compactDayPosition(p){
+ const [label,...rest]=String(p.label||'').split(' · ');
+ let departure=p.movement||rest.join(' · ');
+ if(p.movement&&p.previousName){
+  const prev=p.previousName.indexOf(','),current=p.name.indexOf(',');
+  if(prev>0&&current>0&&norm(p.previousName.slice(0,prev))===norm(p.name.slice(0,current))){
+   departure=departure.replace(p.previousName,p.previousName.slice(prev+1).trim());
+  }
+ }
+ if(departure)departure=departure.charAt(0).toUpperCase()+departure.slice(1);
+ return {name:[label,p.name,p.delay].filter(Boolean).join(' - '),status:departure};
 }
 let daySummary=null;
 function summaryValid(s){return daySummary===s&&s.box.isConnected&&s.dialog.classList.contains('service-detail-dialog')&&
@@ -691,11 +704,13 @@ function renderDayPosition(s){
    const a=active?.entry===entry?active:entry.state;
    const stale=!!a?.stale||navigator.onLine===false;
    const p=a?.result?positionDetails(c,a.result,stale,now):{name:navigator.onLine===false?'Connexion indisponible':a?.loadError?'Position indisponible':'Recherche de la position…'};
-   name=p.name;status=p.status||'';time=p.time||'';highlight=!!p.marked;
-   if(p.movement)status+=(status?' · ':'')+p.movement;
-   else if(p.source?.startsWith('Position théorique')&&!status.includes('prévu'))status+=(status?' · ':'')+'Horaire prévu';
+   name=p.name;status=p.status||'';highlight=!!p.marked;
+   if(p.marked){
+    const compact=compactDayPosition(p);name=compact.name;status=compact.status;
+    if(selection.before)status='Avant la relève'+(status?' · '+status:'');
+   }else time=p.time||'';
   }
-  status=prefix+(status?' · '+status:'');
+  if(!highlight)status=prefix+(status?' · '+status:'');
  }
  const fields={'[data-day-name]':name,'[data-day-status]':status,'[data-day-source]':source,'[data-day-time]':time};
  for(const [sel,value] of Object.entries(fields)){const el=box.querySelector(sel);if(el.textContent!==value)el.textContent=value;el.hidden=!value}
@@ -822,7 +837,7 @@ style.textContent+=`
 #overlay .service-detail-dialog .ar-day-position{min-width:0;margin:9px 0 0;color:var(--unified-ink,#18314a)}
 .ar-day-heading{font-size:12px;font-weight:700;margin:0 0 4px}
 #overlay .service-detail-dialog .ar-day-link{width:100%;display:block;text-align:left;padding:9px 10px!important;border:1px solid var(--unified-line,#b1c2d3);border-radius:10px;background:var(--unified-day,#e8eff7);color:var(--unified-ink,#18314a);white-space:normal;min-width:0;min-height:46px;box-shadow:none;line-height:1.3;font:inherit}
-.ar-day-main{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.ar-day-main{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(11px,3.2vw,13px);font-weight:600;overflow-wrap:anywhere}
 .ar-day-main [data-day-time]{white-space:nowrap}
 .ar-day-link small{display:block;font-size:11px;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
 .ar-day-link [hidden]{display:none!important}
