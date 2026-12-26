@@ -5082,7 +5082,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=120').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=121').catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('menuButton').onclick=function(){toggleHeaderMenu('menu','menuButton')};
 
 

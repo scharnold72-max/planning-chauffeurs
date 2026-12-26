@@ -267,6 +267,7 @@ q('[data-trip]').onclick=()=>{
 });};
 q('[data-close]').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{requestId++;closeSuggestions('from');closeSuggestions('to');resultCache.clear();locked(false);state={from:null,to:null};if(focus?.isConnected)focus.focus()});
+window.asTLStopCoord=function(name){const hit=TL_STOPS.find(p=>p.name===name);return hit?[hit.lat,hit.lon]:null};
 window.asOpenDeplacements=function(prefill){
  if(!currentSession()){alert('Votre session AS Calendrier est indisponible. Actualisez la page puis réessayez.');return}
  if(dialog.open)return;

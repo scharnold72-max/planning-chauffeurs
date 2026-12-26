@@ -311,7 +311,7 @@ function draw(a){
  const body=a.body, r=a.result;
  if(!r)return;
  let html='<p class="ar-alert"><strong>Parcours non garanti</strong> · '+esc(r.message||'OJP ne confirme pas l’affectation de la voiture au service TL.')+'</p>';
- if(a.c.fromDepot)html+='<p class="ar-depot"><strong>Départ dépôt · '+esc(a.c.from)+' '+esc(a.c.startText)+'</strong><small>Heure de la tranche · trajet technique non publié.</small></p>';
+ if(a.c.fromDepot)html+='<p class="ar-depot"><strong>Départ dépôt · '+esc(a.c.from)+' '+esc(a.c.startText)+'</strong><small>Heure de la tranche · trajet technique non publié'+(r.pullOutMin!=null?' · au moins '+r.pullOutMin+' min jusqu’au premier départ':'')+'.</small></p>';
  if(!r.runs.length){body.innerHTML=html;updatePosition(a);return}
  html+=r.runs.map((run,i)=>{
   const previous=r.runs[i-1], gap=previous?Math.round((at(run.calls[0])-arr(previous.calls[previous.calls.length-1]))/MIN):null;
@@ -405,6 +405,84 @@ function timetable(){
 }
 const SEC_DAY=86400;
 const civilDay=(date,offset)=>new Date(Date.parse(date+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+const DEPOT_COORD={BO:[46.534212,6.630558],DBOT:[46.534212,6.630558],DP:[46.52967,6.59799],DPO:[46.52967,6.59799],DD:[46.523838,6.532411],DO:[46.522536,6.567208]};
+const depotAccessCache=new WeakMap();
+function stopCoord(name){const hit=window.asTLStopCoord?.(name);return Array.isArray(hit)&&hit.length===2?hit:null}
+function metresBetween(a,b){
+ if(!a||!b)return Infinity;
+ const rad=x=>x*Math.PI/180,dLat=rad(b[0]-a[0]),dLon=rad(b[1]-a[1]);
+ const s=Math.sin(dLat/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2;
+ return 2*6371000*Math.asin(Math.min(1,Math.sqrt(s)));
+}
+function depotHopSeconds(metres){
+ if(!Number.isFinite(metres))return null;
+ // Road distance is longer than the straight line; 22 km/h plus a 2 min floor for leaving the depot.
+ return Math.max(120,Math.round(metres*1.35/(22/3.6)));
+}
+function lineRunSeconds(data,c){
+ let byDate=depotAccessCache.get(data);
+ if(!byDate){byDate=new Map();depotAccessCache.set(data,byDate)}
+ const key=lineCode(c.line)+'|'+c.date;
+ if(byDate.has(key))return byDate.get(key);
+ const entry=data.lines?.[lineCode(c.line)],best=new Map();
+ if(entry){
+  const [patterns,rows]=entry,masks=new Map();
+  const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
+  for(const row of rows){
+   const pattern=patterns[row[0]],base=row[1];
+   if(!pattern||pattern.length<6||pattern.length%3!==0||!Number.isFinite(base))continue;
+   if(!masks.has(row[2]))masks.set(row[2],atob(data.masks[row[2]]||''));
+   const mask=masks.get(row[2]);
+   for(let shift=-1;shift<=1;shift++){
+    const di=baseDay+shift;
+    if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
+    const calls=[];
+    for(let i=0;i<pattern.length;i+=3){
+     const s=data.stops[pattern[i]];
+     if(s)calls.push({name:s[0],dep:base+shift*SEC_DAY+pattern[i+2],arr:base+shift*SEC_DAY+pattern[i+1]});
+    }
+    for(let i=0;i<calls.length;i++)for(let j=i+1;j<calls.length;j++){
+     const dt=calls[j].arr-calls[i].dep;
+     if(dt<=0)continue;
+     const edge=calls[i].name+'\n'+calls[j].name;
+     if(!best.has(edge)||best.get(edge)>dt)best.set(edge,dt);
+    }
+   }
+  }
+ }
+ byDate.set(key,best);
+ return best;
+}
+function shortestRun(edges,from,to){
+ if(!from||!to)return null;
+ if(from===to)return 0;
+ const dist=new Map([[from,0]]),pending=[from];
+ while(pending.length){
+  pending.sort((a,b)=>dist.get(a)-dist.get(b));
+  const name=pending.shift(),base=dist.get(name);
+  for(const [edge,dt] of edges){
+   if(!edge.startsWith(name+'\n'))continue;
+   const next=edge.slice(name.length+1),cand=base+dt;
+   if(!dist.has(next)||cand<dist.get(next)){dist.set(next,cand);pending.push(next)}
+  }
+ }
+ return dist.has(to)?dist.get(to):null;
+}
+function depotAccessSeconds(data,c,stopName,side){
+ const code=depotCode(side==='to'?c.to:c.from),depot=DEPOT_COORD[code],edges=lineRunSeconds(data,c);
+ if(!depot||!stopName||!edges.size)return null;
+ const names=new Set();
+ for(const edge of edges.keys()){const cut=edge.indexOf('\n');names.add(edge.slice(0,cut));names.add(edge.slice(cut+1))}
+ let nearest=null,nearM=Infinity;
+ for(const name of names){
+  const d=metresBetween(depot,stopCoord(name));
+  if(d<nearM){nearM=d;nearest=name}
+ }
+ const hop=depotHopSeconds(nearM);
+ if(hop==null||!nearest)return null;
+ const run=side==='to'?shortestRun(edges,stopName,nearest):shortestRun(edges,nearest,stopName);
+ return run==null?null:hop+run;
+}
 function lineServesStart(data,c,line){
  if(!data||!c?.date||!c.startStop||!Number.isInteger(c.startMinute))return false;
  const entry=data.lines?.[lineCode(line)];
@@ -486,7 +564,8 @@ function proposedPlan(data,c){
   };
   for(const t of trips){
    const choices=[];
-   if(t.startMatch||(c.fromDepot&&t.departure>=first&&t.departure-first<=maxGap*60)){
+   const pull=c.fromDepot?depotAccessSeconds(data,c,t.origin[0],'from'):0;
+   if(t.startMatch||(c.fromDepot&&pull!=null&&t.departure>=first+pull&&t.departure-first<=maxGap*60)){
     const delta=c.fromDepot?(t.departure-first)/60:0;
     choices.push({cost:delta*delta,path:[t],signature:t.key});
    }
@@ -506,7 +585,8 @@ function proposedPlan(data,c){
     const term=root(t.destination[2]);
     if(!byTerminal.has(term))byTerminal.set(term,[]);
     byTerminal.get(term).push(t);
-    if(t.endMatch||(c.toDepot&&t.arrival<=last&&last-t.arrival<=maxGap*60)){
+    const back=c.toDepot?depotAccessSeconds(data,c,t.destination[0],'to'):0;
+    if(t.endMatch||(c.toDepot&&back!=null&&t.arrival<=last-back&&last-t.arrival<=maxGap*60)){
      const delta=c.toDepot?(last-t.arrival)/60:0;
      for(const x of selected)ends.push({...x,cost:x.cost+delta*delta});
     }
@@ -543,7 +623,8 @@ function proposedPlan(data,c){
  if(runs.some(r=>!r))return null;
  // Only expose the rival's times, not a second invented assignment.
  const alternative=solutions[1]?.path.map(t=>Math.floor(t.departure/60))||[];
- return {runs,alternative,wide:!choices.length};
+ const pull=c.fromDepot?depotAccessSeconds(data,c,runs[0].origin,'from'):null;
+ return {runs,alternative,wide:!choices.length,pullOutMin:pull==null?null:Math.ceil(pull/60)};
 }
 function startOnlyPlan(data,c){
  if(!data||!c.date||!c.startStop||c.fromDepot||c.toDepot)return null;
