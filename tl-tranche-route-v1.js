@@ -647,7 +647,7 @@ function boisMuratRoot(data){
  const hit=(data?.stops||[]).find(s=>s&&s[0]==='Epalinges, Bois-Murat');
  return hit?root(hit[2]):'';
 }
-function collectDutyTrips(data,c,first,last,endRequired){
+function collectDutyTrips(data,c,first,last,endRequired,wholeDay=false){
  const baseDay=Math.round((Date.parse(c.date+'T00:00:00Z')-Date.parse(data.start+'T00:00:00Z'))/86400000);
  if(!Number.isFinite(baseDay)||baseDay<0||baseDay>=data.days)return [];
  const masks=new Map(),journeys=new Map(),duty=lineCode(c.line);
@@ -666,7 +666,11 @@ function collectDutyTrips(data,c,first,last,endRequired){
     const di=baseDay+shift;
     if(di<0||di>=data.days||!(mask.charCodeAt(di>>3)&(1<<(di&7))))continue;
     const departure=base+shift*SEC_DAY+pattern[2],arrival=base+shift*SEC_DAY+pattern[pattern.length-2];
-    if(!Number.isFinite(departure)||!Number.isFinite(arrival)||arrival<=departure||arrival<first||departure>last)continue;
+    if(!Number.isFinite(departure)||!Number.isFinite(arrival)||arrival<=departure)continue;
+    // The terminus queue needs every trip of the operating day. Previous-day
+    // trips stay only when they still run after midnight.
+    if(wholeDay){if(shift<0&&arrival<0)continue;if(departure>Math.max(last,SEC_DAY))continue;}
+    else if(arrival<first||departure>last)continue;
     const origin=data.stops[pattern[0]],destination=data.stops[pattern[pattern.length-3]];
     if(!origin||!destination)continue;
     const key=[line,civilDay(c.date,shift),ref,departure,arrival,origin[3],destination[3]].join('|');
@@ -681,65 +685,93 @@ function collectDutyTrips(data,c,first,last,endRequired){
    }
   }
  }
- return [...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+ const trips=[...journeys.values()].sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival||a.key.localeCompare(b.key));
+ if(!wholeDay)return trips;
+ // After the night service, buses leave the terminus. A daytime duty must not
+ // keep those overnight arrivals in the morning queue.
+ const night=trips.filter(t=>t.shift<0);
+ if(!night.length)return trips;
+ const lastNight=Math.max(...night.map(t=>t.arrival));
+ const day=trips.filter(t=>t.shift>=0);
+ if(!day.length)return trips;
+ const firstDay=Math.min(...day.map(t=>t.departure));
+ if(firstDay-lastNight>90*60&&first>lastNight)return day;
+ return trips;
 }
 function canFollow(prev,next,boisRoot){
  if(!prev||!next)return false;
  if(prev.line===next.line)return true;
  return !!boisRoot&&root(prev.destination[2])===boisRoot&&root(next.origin[2])===boisRoot;
 }
+function terminusLinks(trips,boisRoot){
+ const next=new Map(),terms=new Map();
+ const queueKey=t=>boisRoot&&root(t.destination[2])===boisRoot?'bois:'+root(t.destination[2]):t.line+'|'+root(t.destination[2]);
+ const depKey=t=>boisRoot&&root(t.origin[2])===boisRoot?'bois:'+root(t.origin[2]):t.line+'|'+root(t.origin[2]);
+ for(const t of trips){
+  const arrive=queueKey(t),depart=depKey(t);
+  if(!terms.has(arrive))terms.set(arrive,[]);
+  if(!terms.has(depart))terms.set(depart,[]);
+  terms.get(arrive).push({kind:'arr',minute:Math.floor(t.arrival/60),trip:t});
+  terms.get(depart).push({kind:'dep',minute:Math.floor(t.departure/60),trip:t});
+ }
+ for(const events of terms.values()){
+  events.sort((a,b)=>a.minute-b.minute||(a.kind==='dep'?-1:1)-(b.kind==='dep'?-1:1)||a.trip.key.localeCompare(b.trip.key));
+  const waiting=[];
+  let open=null;
+  for(const e of events){
+   if(e.kind==='dep'){
+    const idx=waiting.findIndex(bus=>canFollow(bus,e.trip,boisRoot));
+    if(idx>=0)next.set(waiting.splice(idx,1)[0].key,e.trip);
+    else open=e.trip;
+   }else if(open&&Math.floor(open.departure/60)===e.minute&&canFollow(e.trip,open,boisRoot)){
+    next.set(e.trip.key,open);
+    open=null;
+   }else waiting.push(e.trip);
+  }
+ }
+ return next;
+}
+function followTerminus(start,next,c,last,data){
+ const path=[start];
+ let cur=start;
+ const reached=t=>{
+  if(t.endMatch)return true;
+  if(!c.toDepot)return false;
+  const back=depotAccessSeconds(data,c,t.destination[0],'to');
+  return back!=null&&t.arrival<=last-back&&last-t.arrival<=60*60;
+ };
+ while(path.length<60){
+  if(reached(cur))return {path,endUnmatched:false};
+  const n=next.get(cur.key);
+  if(!n||n.departure>last+30*60)break;
+  path.push(n);
+  cur=n;
+ }
+ return {path,endUnmatched:!reached(cur)};
+}
 function proposedPlan(data,c){
  if(!data||!c.date||(!c.startStop&&!c.fromDepot)||(!c.endStop&&!c.toDepot))return null;
  const entry=data.lines?.[lineCode(c.line)],first=c.startMinute*60,last=c.endMinute*60;
  if(!entry||!Number.isFinite(first)||!Number.isFinite(last)||last<first||last-first>20*3600)return null;
- const trips=collectDutyTrips(data,c,first,last,true),boisRoot=boisMuratRoot(data);
+ const trips=collectDutyTrips(data,c,first,last,true,true),boisRoot=boisMuratRoot(data);
  if(!trips.length)return null;
- // Find a whole chain between both anchors. No vehicle is assumed to be the
- // next departure merely because it is closest in time. Rank feasible
- // continuations by the squared duration of idle time: uneven and long
- // waits cost more. This is an estimate, not a published block identifier.
- function search(maxGap){
-  const best=new Map(),ends=[],byTerminal=new Map();
-  const sort=(a,b)=>a.cost-b.cost||a.path.length-b.path.length||a.signature.localeCompare(b.signature);
-  const keep=(choices,n=2)=>{
-   const unique=new Map();for(const x of choices){if(!unique.has(x.signature)||unique.get(x.signature).cost>x.cost)unique.set(x.signature,x);}
-   return [...unique.values()].sort(sort).slice(0,n);
-  };
-  for(const t of trips){
-   const choices=[];
-   const pull=c.fromDepot?depotAccessSeconds(data,c,t.origin[0],'from'):0;
-   if(t.startMatch||(c.fromDepot&&pull!=null&&t.departure>=first+pull&&t.departure-first<=maxGap*60)){
-    const delta=c.fromDepot?(t.departure-first)/60:0;
-    choices.push({cost:delta*delta,path:[t],signature:t.key});
-   }
-   // A course may only continue from its actual arrival station, at a
-   // non-overlapping scheduled time. Station, not platform, allows U-turns.
-   for(const p of byTerminal.get(root(t.origin[2]))||[]){
-    const gap=(t.departure-p.arrival)/60;
-    if(gap<0||gap>maxGap||!canFollow(p,t,boisRoot))continue;
-    for(const before of best.get(p.key)||[]){
-     if(before.path.length>=60)continue;
-     choices.push({cost:before.cost+gap*gap,path:[...before.path,t],signature:before.signature+'>'+t.key});
-    }
-   }
-   const selected=keep(choices);
-   if(selected.length){
-    best.set(t.key,selected);
-    const term=root(t.destination[2]);
-    if(!byTerminal.has(term))byTerminal.set(term,[]);
-    byTerminal.get(term).push(t);
-    const back=c.toDepot?depotAccessSeconds(data,c,t.destination[0],'to'):0;
-    if(t.endMatch||(c.toDepot&&back!=null&&t.arrival<=last-back&&last-t.arrival<=maxGap*60)){
-     const delta=c.toDepot?(last-t.arrival)/60:0;
-     for(const x of selected)ends.push({...x,cost:x.cost+delta*delta});
-    }
-   }
-  }
-  return keep(ends);
+ // At each terminus the bus that arrived first leaves first. A departure is
+ // not given to the bus that has just arrived while an earlier bus is waiting.
+ const next=terminusLinks(trips,boisRoot);
+ const starts=[];
+ const boards=t=>!!c.startStop&&root(t.origin[2])===c.startStop.root&&(!c.startStop.quai||norm(t.origin[1])===norm(c.startStop.quai))&&Math.floor(t.departure/60)===c.startMinute;
+ for(const t of trips){
+  const pull=c.fromDepot?depotAccessSeconds(data,c,t.origin[0],'from'):0;
+  if(t.startMatch||(c.fromDepot&&pull!=null&&t.departure>=first+pull&&t.departure-first<=60*60))starts.push(t);
  }
- const choices=search(30);
- const solutions=choices.length?choices:search(60);
- if(!solutions.length)return null;
+ const boarded=starts.filter(boards);
+ if(boarded.length)starts.splice(0,starts.length,...boarded);
+ if(!starts.length)return null;
+ const chains=starts.map(t=>({start:t,delay:c.fromDepot?(t.departure-first)/60:0,...followTerminus(t,next,c,last,data)}));
+ const hit=chains.filter(x=>!x.endUnmatched).sort((a,b)=>a.delay-b.delay||a.path.length-b.path.length||a.start.key.localeCompare(b.start.key));
+ const chosen=hit[0]||(!c.fromDepot&&!c.toDepot?chains.sort((a,b)=>a.start.departure-b.start.departure||a.start.key.localeCompare(b.start.key))[0]:null);
+ if(!chosen)return null;
+ const solutions=(hit.length?hit:[chosen]).map(x=>({...x,path:x.endUnmatched?x.path.filter((t,i)=>i===0||t.departure<=last):x.path}));
  const times=new Map(),asTime=seconds=>{
   if(!Number.isFinite(seconds))return NaN;
   const minute=Math.floor(seconds/60),offset=Math.floor(minute/1440);
@@ -767,76 +799,10 @@ function proposedPlan(data,c){
  // Only expose the rival's times, not a second invented assignment.
  const alternative=solutions[1]?.path.map(t=>Math.floor(t.departure/60))||[];
  const pull=c.fromDepot?depotAccessSeconds(data,c,runs[0].origin,'from'):null;
- return {runs,alternative,wide:!choices.length,pullOutMin:pull==null?null:Math.ceil(pull/60)};
+ return {runs,alternative,wide:false,pullOutMin:pull==null?null:Math.ceil(pull/60),endUnmatched:!!solutions[0].endUnmatched};
 }
 function startOnlyPlan(data,c){
- if(!data||!c.date||!c.startStop||c.fromDepot||c.toDepot)return null;
- const full=proposedPlan(data,c);
- if(full)return full;
- const entry=data.lines?.[lineCode(c.line)],first=c.startMinute*60,last=c.endMinute*60;
- if(!entry||!Number.isFinite(first)||!Number.isFinite(last)||last<first||last-first>20*3600)return null;
- const trips=collectDutyTrips(data,c,first,last,false),boisRoot=boisMuratRoot(data);
- if(trips.some(t=>t.endMatch)||!trips.some(t=>t.startMatch))return null;
- function search(maxGap){
-  const best=new Map(),ends=[],byTerminal=new Map();
-  const sort=(a,b)=>b.arrival-a.arrival||a.cost-b.cost||a.path.length-b.path.length||a.signature.localeCompare(b.signature);
-  const keep=(choices,n=2)=>{
-   const unique=new Map();for(const x of choices){if(!unique.has(x.signature)||unique.get(x.signature).cost>x.cost)unique.set(x.signature,x);}
-   return [...unique.values()].sort(sort).slice(0,n);
-  };
-  for(const t of trips){
-   const choices=[];
-   if(t.startMatch)choices.push({cost:0,path:[t],signature:t.key,arrival:t.arrival});
-   for(const p of byTerminal.get(root(t.origin[2]))||[]){
-    const gap=(t.departure-p.arrival)/60;
-    if(gap<0||gap>maxGap||!canFollow(p,t,boisRoot))continue;
-    for(const before of best.get(p.key)||[]){
-     if(before.path.length>=60)continue;
-     choices.push({cost:before.cost+gap*gap,path:[...before.path,t],signature:before.signature+'>'+t.key,arrival:t.arrival});
-    }
-   }
-   const selected=keep(choices);
-   if(selected.length){
-    best.set(t.key,selected);
-    const term=root(t.destination[2]);
-    if(!byTerminal.has(term))byTerminal.set(term,[]);
-    byTerminal.get(term).push(t);
-    if(t.arrival<=last)for(const x of selected)ends.push(x);
-   }
-  }
-  if(!ends.length)return [];
-  const latest=Math.max(...ends.map(x=>x.arrival));
-  return keep(ends.filter(x=>x.arrival===latest));
- }
- const choices=search(30);
- const solutions=choices.length?choices:search(60);
- if(!solutions.length)return null;
- const times=new Map(),asTime=seconds=>{
-  if(!Number.isFinite(seconds))return NaN;
-  const minute=Math.floor(seconds/60),offset=Math.floor(minute/1440);
-  if(!times.has(minute))times.set(minute,timeAt(civilDay(c.date,offset),minute-offset*1440));
-  return times.get(minute)+(seconds-minute*60)*1000;
- };
- function materialize(t){
-  const calls=[];
-  for(let i=0;i<t.pattern.length;i+=3){
-   const s=data.stops[t.pattern[i]];
-   if(!s)return null;
-   const a=asTime(t.base+t.pattern[i+1]),b=asTime(t.base+t.pattern[i+2]);
-   if(!Number.isFinite(a)||!Number.isFinite(b))return null;
-   calls.push({name:s[0],ref:s[3]||s[2],quai:s[1]||'',estimatedQuai:'',order:i/3+1,
-    arrival:{planned:i===0?NaN:a,estimated:NaN,actual:NaN},
-    departure:{planned:i===t.pattern.length-3?NaN:b,estimated:NaN,actual:NaN}});
-  }
-  const origin=calls[0],dest=calls[calls.length-1];
-  return {id:t.key,journey:t.ref,line:t.line,operatingDay:civilDay(c.date,t.shift),source:'gtfs',verifyState:'À vérifier',
-    operator:'',vehicle:'',origin:origin.name,destination:dest.name,originRef:origin.ref,destRef:dest.ref,
-    calls,anchor:origin,complete:true,cancelled:false};
- }
- const runs=solutions[0].path.map(materialize);
- if(runs.some(r=>!r))return null;
- const alternative=solutions[1]?.path.map(t=>Math.floor(t.departure/60))||[];
- return {runs,alternative,wide:!choices.length,endUnmatched:true};
+ return proposedPlan(data,c);
 }
 function compatibleOjp(candidate,run){
  const first=candidate.calls[0],last=candidate.calls[candidate.calls.length-1],a=run.calls[0],b=run.calls[run.calls.length-1];
