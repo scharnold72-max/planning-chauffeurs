@@ -26,9 +26,9 @@ assert.equal(daySelection(entries,at(20*60+50)).entry,null); // no tracking an u
 assert.match(daySelection(entries,at(19*60)).text,/Pause/);
 assert.equal(daySelection(entries,at(14*60+45)).before,true);
 assert.match(daySelection(entries,at(14*60)).text,/Service prévu/);
-assert.match(daySelection(entries,at(1440+5)).text,/Service terminé|Temps réel non disponible/);
+assert.equal(daySelection(entries,at(1440+5)).hidden,true);
 assert.equal(daySelection(entries,at(1440+60)).entry,null);
-assert.equal(daySelection(entries,at(16*60)-86400000).entry,null);
+assert.equal(daySelection(entries,at(16*60)-86400000).hidden,true);
 const minute=60000,now=at(16*60);
 const p=(planned,estimated)=>({planned,estimated,actual:NaN});
 const calls=[{name:'Chauderon',ref:'1',arrival:p(NaN,NaN),departure:p(now-3*minute,now-minute)},{name:'Lausanne, gare',ref:'2',arrival:p(now+minute,now+3*minute),departure:p(now+minute,now+3*minute)}];
