@@ -330,6 +330,10 @@ function syncOpenCourse(a,pos=routePosition(a.c,a.result,a.stale)){
  }
 }
 
+function terminusArrival(run,c){
+ const first=run?.calls?.[0],last=run?.calls?.[run.calls.length-1];
+ return !!(c?.startStop&&!c.fromDepot&&first&&last&&stopMatches(last,c.startStop)&&matches(last,c.start)&&at(first)<c.start);
+}
 function runSummary(run,c){
  const first=run.calls[0],last=run.calls[run.calls.length-1];
  const vehicle=c.vehicle||run.line||c.line||'';
@@ -375,6 +379,7 @@ function draw(a){
  html+=r.runs.map((run,i)=>{
   const previous=r.runs[i-1], gap=previous?Math.round((at(run.calls[0])-arr(previous.calls[previous.calls.length-1]))/MIN):null;
   const turn=previous&&gap>0?(r.planned?'<p class="ar-turn">Battement '+gap+' min</p>':r.linked?'<p class="ar-turn">Correspondance véhicule OJP · '+gap+' min entre les courses</p>':''):'';
+  if(i===0&&terminusArrival(run,a.c))return '<p class="ar-depot">Arrivée '+esc(hh(arr(run.calls[run.calls.length-1])))+'</p>';
   return turn+renderRun(run,a,i,'');
  }).join('');
  if(a.c.toDepot)html+='<p class="ar-depot"><strong>Retour dépôt '+esc(a.c.to)+' '+esc(a.c.endText)+'</strong></p>';

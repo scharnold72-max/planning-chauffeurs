@@ -157,3 +157,18 @@ for(const line of Object.keys(data.lines).sort((a,b)=>a.localeCompare(b,'en',{nu
  if(shortName(dest)!==dest)assert.doesNotMatch(card.body.innerHTML,new RegExp('→ '+shortName(dest).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' '));
 }
 console.log('OK every line keeps the official stop names on the two-line course summary');
+const rngf={root:'30749',quai:'J',name:'Renens VD, gare'};
+const line54={date:'2027-01-03',line:'54',vehicle:'54-02',from:'RNGF',to:'DP',fromDepot:false,toDepot:true,startMinute:1182,endMinute:1383,startStop:rngf,endStop:null,startText:'19:42',endText:'23:03'};
+line54.start=api.timeAt(line54.date,line54.startMinute);line54.end=api.timeAt(line54.date,line54.endMinute);
+const plan54=api.proposedPlan(data,line54);
+assert.ok(plan54&&plan54.runs.length>1);
+assert.equal(plan54.runs[0].destination,'Renens VD, gare');
+assert.equal(api.hh(api.arr(plan54.runs[0].calls.at(-1))),'19:42');
+const card54={c:line54,body:{innerHTML:''},result:{...plan54,planned:true,plannedRuns:plan54.runs,runs:[...plan54.runs]}};
+api.draw(card54);
+assert.match(card54.body.innerHTML,/Arrivée 19:42/);
+assert.match(card54.body.innerHTML,/Battement 6 min/);
+assert.match(card54.body.innerHTML,/54-02 - Renens VD, gare 19:48<\/span><span class="ar-run-to">→ Epalinges, Croisettes 20:39/);
+assert.doesNotMatch(card54.body.innerHTML,/RNGF 19:42|→ gare 19:42|→ Croisettes 20:39|54-02 - RNGF/);
+assert.doesNotMatch(card54.body.innerHTML,/data-run="0"/);
+console.log('OK terminus start shows the arrival and battement, then the first driven tour');
