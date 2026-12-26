@@ -62,9 +62,16 @@ def validate(page):
     assert duty.endswith('CHM 07:37 - 08:20 CHM')
     assert '\n' not in duty
     assert page.locator('.as-route-dialog .ar-route-duty').evaluate("e=>getComputedStyle(e).textAlign")=='center'
+    assert page.locator('.as-route-dialog .ar-route-date').evaluate("e=>e.getBoundingClientRect().top")==page.locator('.as-route-dialog .ar-route-duty').evaluate("e=>e.getBoundingClientRect().top")
+    assert page.locator('.ar-run[open]').count()==0
+    page.locator('.ar-run').first.locator('summary').click()
+    assert page.locator('.ar-run').first.get_attribute('open') is not None
+    page.locator('.ar-run').first.locator('summary').click()
+    assert page.locator('.ar-run[open]').count()==0
     page.locator('.ar-run').first.locator('summary').click()
     page.locator('.ar-run').last.locator('summary').click()
-    assert 'Avant la relève' in page.locator('.ar-run').first.inner_text()
+    assert page.locator('.ar-run').first.get_attribute('open') is None
+    assert 'Avant la relève' in page.locator('.ar-run').first.text_content()
     assert 'Fin de tranche' in page.locator('.ar-run').last.inner_text()
     assert 'Retard' not in page.locator('[data-body]').inner_text()
     assert 'Avance' not in page.locator('[data-body]').inner_text()
