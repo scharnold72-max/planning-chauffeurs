@@ -534,12 +534,11 @@ html #planningHeader .header-toolbar{display:flex!important;flex-wrap:nowrap!imp
 }
 @media(max-width:365px){#planningMain .calendar-nav #todayButton{font-size:9px!important;padding-inline:3px!important}#planningHeader .header-toolbar{gap:1px!important}}
 
-#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise{background:#8d1934;color:#fff;border-color:#d55270;animation:tl-countdown-pulse 2.2s ease-in-out infinite}
+#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise{background:#8d1934;color:#fff;border-color:#d55270;animation:tl-countdown-pulse 4.2s ease-in-out infinite}
 #swipeArea #liveTimers .break-reprise{padding-inline:5px;border-radius:7px}
-#swipeArea #liveTimers :is(#shiftCountdown,#breakCountdown,.break-reprise) .shift-countdown-time{color:#fff;background:#5e1125;border-radius:6px;padding:1px 6px;animation:tl-countdown-time-pulse 2.2s ease-in-out infinite}
-@keyframes tl-countdown-pulse{0%,100%{background-color:#8d1934}50%{background-color:#9c2440}}
-@keyframes tl-countdown-time-pulse{0%,100%{background-color:#5e1125}50%{background-color:#6e1830}}
-@media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise,#swipeArea #liveTimers :is(#shiftCountdown,#breakCountdown,.break-reprise) .shift-countdown-time{animation:none}}
+#swipeArea #liveTimers :is(#shiftCountdown,#breakCountdown,.break-reprise) .shift-countdown-time{color:#fff;background:transparent;border-radius:0;padding:0;box-shadow:none;text-shadow:none;animation:none}
+@keyframes tl-countdown-pulse{0%,100%{background-color:#7a142c}50%{background-color:#d64562}}
+@media(prefers-reduced-motion:reduce){#swipeArea #liveTimers #shiftCountdown,#swipeArea #liveTimers #breakCountdown,#swipeArea #liveTimers .break-reprise{animation:none;background:#8d1934}}
 #swipeArea #liveTimers #shiftCountdown .as-duty-row,#swipeArea #liveTimers #breakCountdown .as-duty-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;grid-template-rows:auto!important;gap:1px 8px!important;align-items:center!important;height:auto!important;max-height:none!important}
 #swipeArea #liveTimers #shiftCountdown .as-duty-row .timer-symbol,#swipeArea #liveTimers #breakCountdown .as-duty-row .timer-symbol{grid-column:1!important;grid-row:1!important;justify-self:start}
 #swipeArea #liveTimers #shiftCountdown .as-duty-row .as-duty-place,#swipeArea #liveTimers #breakCountdown .as-duty-row .as-duty-place{grid-column:2!important;grid-row:1!important;justify-self:center;text-align:center;font-weight:400!important}
