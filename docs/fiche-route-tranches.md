@@ -10,7 +10,7 @@
 
 ## Comportement
 
-Dans la fiche quotidienne, toucher une tranche ou son bouton « Fiche de route ». Le panneau s'ouvre sans fermer la fiche quotidienne. Retour, X ou Échap referment uniquement le panneau. Les champs éditables restent indépendants.
+Dans la fiche quotidienne, toucher une tranche ou son bouton « Carte de route », placé en bas à droite. Le panneau s'ouvre sans fermer la fiche quotidienne. Retour, X ou Échap referment uniquement le panneau. Les champs éditables restent indépendants.
 
 Le module demande un StopEvent OJP 2.0 (both, PreviousCall et OnwardCall) pour le lieu de relève et l'heure renseignée dans le planning. Il affiche l'ensemble des arrêts rapportés pour la course (avant et après la relève). Le jour sélectionné et les heures sont convertis en Europe/Zurich.
 
