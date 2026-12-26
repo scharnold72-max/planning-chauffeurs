@@ -548,17 +548,20 @@ function shortestRun(edges,from,to){
 function depotAccessSeconds(data,c,stopName,side){
  const code=depotCode(side==='to'?c.to:c.from),depot=DEPOT_COORD[code],edges=lineRunSeconds(data,c);
  if(!depot||!stopName||!edges.size)return null;
- const names=new Set();
+ const names=new Set([stopName]);
  for(const edge of edges.keys()){const cut=edge.indexOf('\n');names.add(edge.slice(0,cut));names.add(edge.slice(cut+1))}
- let nearest=null,nearM=Infinity;
+ // Use the closest stop that can actually reach this pull-out. A nearer stop
+ // on a disconnected pattern must not block the depot exit.
+ let best=null;
  for(const name of names){
-  const d=metresBetween(depot,stopCoord(name));
-  if(d<nearM){nearM=d;nearest=name}
+  const hop=depotHopSeconds(metresBetween(depot,stopCoord(name)));
+  if(hop==null)continue;
+  const run=side==='to'?shortestRun(edges,stopName,name):shortestRun(edges,name,stopName);
+  if(run==null)continue;
+  const total=hop+run;
+  if(best==null||total<best)best=total;
  }
- const hop=depotHopSeconds(nearM);
- if(hop==null||!nearest)return null;
- const run=side==='to'?shortestRun(edges,stopName,nearest):shortestRun(edges,nearest,stopName);
- return run==null?null:hop+run;
+ return best;
 }
 function lineServesStart(data,c,line){
  if(!data||!c?.date||!c.startStop||!Number.isInteger(c.startMinute))return false;
