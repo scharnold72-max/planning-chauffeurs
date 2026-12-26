@@ -27,20 +27,24 @@
     if (!l) return null;
     const all = [...new Set(l.patterns.flatMap(p => p.s))].map(i => net.stops[i]);
     const desired = stopName(raw), full = norm(raw);
-    const candidates = all.filter(s =>
-      stopName(s[0]) === desired ||
-      norm(s[0]) === full ||
-      (desired === 'prilly malley gare' && norm(s[0]) === 'prilly malley gare arena') ||
-      (desired === 'prilly malley gare arena' && norm(s[0]) === 'prilly malley gare')
-    );
+    const sameStop = s => norm(s[0]) === full ||
+      (full === 'prilly malley gare' && norm(s[0]) === 'prilly malley gare arena') ||
+      (full === 'prilly malley gare arena' && norm(s[0]) === 'prilly malley gare');
+    // A full name keeps Renens, Pully and Lausanne gare apart.
+    let candidates = raw.includes(',') ? all.filter(sameStop) : all.filter(s => sameStop(s) || stopName(s[0]) === desired);
+    if (quai) {
+      const exact = candidates.filter(s => String(s[3] || '').toUpperCase() === quai.toUpperCase());
+      if (exact.length) candidates = exact;
+      else {
+        const platforms = new Set(candidates.map(s => String(s[3] || '').toUpperCase()));
+        // Only accept the line's stop when that platform has no letter in the timetable.
+        if (!(platforms.size === 1 && [...platforms][0] === '')) return null;
+      }
+    }
     const refs = new Set(candidates.map(s => root(s[4])));
-    if (refs.size !== 1) return null;
-    const exact = quai ? candidates.filter(s => String(s[3]).toUpperCase() === quai.toUpperCase()) : candidates;
-    const platforms = new Set(candidates.map(s => String(s[3] || '').toUpperCase()));
-    const stops = exact.length ? exact : (quai && platforms.size === 1 ? candidates : []);
-    if (!stops.length) return null;
-    const s = stops[0];
-    return { name: s[0], ref: refsMap[s[4]] || s[4], quai: String(s[3] || quai).toUpperCase(), root: root(s[4]) };
+    if (!candidates.length || refs.size !== 1) return null;
+    const s = candidates[0];
+    return { name: s[0], ref: refsMap[s[4]] || s[4], quai: String(s[3] || '').toUpperCase(), root: root(s[4]) };
   }
 
   function parse(payload, c, now, expected) {
