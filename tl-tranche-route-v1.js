@@ -649,9 +649,9 @@ function positionDetails(c,result,stale,now){
   live:Number.isFinite(real),marked:true};
 }
 function compactDayPosition(p){
- const isNextStop=p.phase==='travel'||/^Prochain arrêt/i.test(String(p.label||''));
+ const isNextStop=p.phase==='travel'||/^Prochain arrêt\b/i.test(String(p.label||''));
  const headLabel=isNextStop?'Prochain arrêt':String(p.label||'').split(' · ')[0];
- const arrivalClock=p.time&&p.time!=='—'?p.time:'';
+ const arrivalClock=p.time&&p.time!=='—'?'Arrivée prévue '+p.time:'';
  const leftParts=[headLabel,p.name,p.delay].filter(Boolean).join(' - ');
  const topLine=arrivalClock?(leftParts+' · '+arrivalClock):leftParts;
  let bottomLine='';
