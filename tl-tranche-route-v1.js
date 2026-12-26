@@ -78,8 +78,8 @@ function parse(payload,line){
    &&calls.every((c,i)=>Number.isFinite(at(c))&&(!i||at(c)>=at(calls[i-1])))
    &&calls.every((c,i)=>!i||c.order===null||calls[i-1].order===null||c.order===calls[i-1].order+1);
   const id=journey&&operatingDay?operatingDay+'|'+journey:[anchor.ref,anchorTime,journey,originRef,destRef].join('|');
-  runs.push({id,journey,operatingDay,operator,vehicle,lineRef:val(service,'LineRef'),origin:named(service,'OriginText')||calls[0].name,
-   destination:named(service,'DestinationText')||calls[calls.length-1].name,originRef,destRef,calls,anchor,complete,
+  runs.push({id,journey,operatingDay,operator,vehicle,lineRef:val(service,'LineRef'),origin:calls[0].name||named(service,'OriginText'),
+   destination:calls[calls.length-1].name||named(service,'DestinationText'),originRef,destRef,calls,anchor,complete,
    source:"ojp",checkedAt:Date.now(),cancelled:['Cancelled','Cancellation'].some(k=>yes(service,k)||yes(event,k))});
  }
  return {runs,count:results.length,latest};
@@ -335,9 +335,9 @@ function runSummary(run,c){
  const vehicle=c.vehicle||run.line||c.line||'';
  const pickup=c.startStop&&!c.fromDepot&&run.calls.some(p=>stopMatches(p,c.startStop)&&matches(p,c.start));
  const relief=c.endStop&&!c.toDepot&&run.calls.some(p=>stopMatches(p,c.endStop)&&matches(p,c.end));
- const origin=pickup?(c.from||run.origin):run.origin;
+ const origin=pickup?(c.from||first.name||run.origin):(first.name||run.origin);
  const originTime=pickup?(c.startText||hh(c.start)):hh(at(first));
- const dest=relief?(c.to||run.destination):run.destination;
+ const dest=relief?(c.to||last.name||run.destination):(last.name||run.destination);
  const destTime=relief?(c.endText||hh(c.end)):hh(arr(last));
  return '<span class="ar-run-from">'+(vehicle?esc(vehicle)+' - ':'')+esc(origin)+' '+esc(originTime)+'</span><span class="ar-run-to">→ '+esc(dest)+' '+esc(destTime)+'</span>';
 }

@@ -113,7 +113,10 @@ const card18={c:line18,body:{innerHTML:''},result:{...plan18,planned:true,planne
 api.draw(card18);
 assert.match(card18.body.innerHTML,/18-09 - FLORIE 12:57<\/span><span class="ar-run-to">→ /);
 assert.doesNotMatch(card18.body.innerHTML,/18-09 - Crissier, Timonet 12:45/);
+assert.match(card18.body.innerHTML,/→ Lausanne, Clochatte 13:23/);
+assert.match(card18.body.innerHTML,/→ Crissier, Timonet 14:07/);
 assert.match(card18.body.innerHTML,/→ FLORIO 16:52/);
+assert.doesNotMatch(card18.body.innerHTML,/→ Clochatte 13:23|→ Timonet 14:07/);
 assert.doesNotMatch(card18.body.innerHTML,/Quai /);
 console.log('OK first course summary starts at the FLORIE relief, not at the terminus');
 const gly={root:'93869',name:'Chavannes-R., Glycines'};
@@ -133,3 +136,24 @@ assert.doesNotMatch(card25.body.innerHTML,/→ gare 14:14|→ Glycines 13:41/);
 assert.match(card25.body.innerHTML,/class="ar-run-from"/);
 assert.match(card25.body.innerHTML,/class="ar-run-to"/);
 console.log('OK line 25 depot pull-out reaches Glycines',plan25.runs.length,plan25.runs[0].origin,api.hh(api.at(plan25.runs[0].calls[0])));
+const shortName=name=>{const text=String(name||''),cut=text.indexOf(', ');return cut>0?text.slice(cut+2):text;};
+for(const line of Object.keys(data.lines).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))){
+ const [patterns,rows]=data.lines[line];
+ const row=rows.find(r=>r[1]>=8*3600)||rows[0];
+ const pattern=patterns[row[0]],base=row[1],calls=[];
+ for(let i=0;i<pattern.length;i+=3){
+  const s=data.stops[pattern[i]];
+  const a=api.timeAt('2026-12-29',Math.floor((base+pattern[i+1])/60));
+  const b=api.timeAt('2026-12-29',Math.floor((base+pattern[i+2])/60));
+  calls.push({name:s[0],ref:s[3]||s[2],quai:s[1]||'',order:i/3+1,arrival:{planned:i===0?NaN:a,estimated:NaN,actual:NaN},departure:{planned:i===pattern.length-3?NaN:b,estimated:NaN,actual:NaN}});
+ }
+ const origin=calls[0].name,dest=calls.at(-1).name;
+ const run={line,origin:'short origin',destination:shortName(dest),calls,source:'ojp'};
+ const duty={date:'2026-12-29',line,vehicle:line+'-01',from:origin,to:dest,start:api.timeAt('2026-12-29',8*60),end:api.timeAt('2026-12-29',18*60),startText:'08:00',endText:'18:00'};
+ const card={c:duty,body:{innerHTML:''},result:{planned:true,plannedRuns:[run],runs:[run],alternative:[]}};
+ api.draw(card);
+ assert.match(card.body.innerHTML,new RegExp(origin.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' '));
+ assert.match(card.body.innerHTML,new RegExp('→ '+dest.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' '));
+ if(shortName(dest)!==dest)assert.doesNotMatch(card.body.innerHTML,new RegExp('→ '+shortName(dest).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' '));
+}
+console.log('OK every line keeps the official stop names on the two-line course summary');
