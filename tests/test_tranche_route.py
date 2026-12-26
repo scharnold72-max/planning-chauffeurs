@@ -57,7 +57,11 @@ def validate(page):
     assert page.locator('.ar-run').count()==3, page.locator('[data-body]').inner_text()
     assert '20-01 - Lausanne, gare' in page.locator('.ar-run').first.locator('summary').inner_text()
     assert 'Carte de route · Tranche 1' in page.locator('#asRouteTitle').inner_text()
-    assert page.locator('.as-route-dialog header small').inner_text().endswith('CHM 07:37 - 08:20 CHM')
+    assert '/' not in page.locator('.as-route-dialog .ar-route-date').inner_text()
+    duty=page.locator('.as-route-dialog .ar-route-duty').inner_text()
+    assert duty.endswith('CHM 07:37 - 08:20 CHM')
+    assert '\n' not in duty
+    assert page.locator('.as-route-dialog .ar-route-duty').evaluate("e=>getComputedStyle(e).textAlign")=='center'
     page.locator('.ar-run').first.locator('summary').click()
     page.locator('.ar-run').last.locator('summary').click()
     assert 'Avant la relève' in page.locator('.ar-run').first.inner_text()
