@@ -55,11 +55,17 @@ def validate(page):
     page.locator('#note').fill('Note modifiée, non enregistrée')
     open_route(page)
     assert page.locator('.ar-run').count()==3, page.locator('[data-body]').inner_text()
+    assert '20-01 - Lausanne, gare' in page.locator('.ar-run').first.locator('summary').inner_text()
+    assert 'Carte de route · Tranche 1' in page.locator('#asRouteTitle').inner_text()
+    assert page.locator('.as-route-dialog header small').inner_text().endswith('CHM 07:37 - 08:20 CHM')
+    page.locator('.ar-run').first.locator('summary').click()
+    page.locator('.ar-run').last.locator('summary').click()
     assert 'Avant la relève' in page.locator('.ar-run').first.inner_text()
     assert 'Fin de tranche' in page.locator('.ar-run').last.inner_text()
     assert 'Retard' not in page.locator('[data-body]').inner_text()
     assert 'Avance' not in page.locator('[data-body]').inner_text()
     assert page.locator('.ar-turn').count()==2
+    assert 'Parcours non garanti' not in page.locator('[data-body]').inner_text()
     assert page.evaluate('requests.length')==3
     assert page.evaluate("requests.every(r=>r.route===true&&r.time.length>10)") 
     assert page.evaluate("requests[0].time")[:10]==str(future)
@@ -69,9 +75,11 @@ def validate(page):
     assert page.locator('#note').input_value()=='Note modifiée, non enregistrée'
     init(page,today,fixtures(today,''))
     open_route(page)
+    page.locator('.ar-run').first.locator('summary').click()
     body=page.locator('[data-body]').inner_text()
     assert 'Retard +3 min' in body and 'Avance −2 min' in body,body
-    assert 'sans lien confirmé' in body and 'Parcours non garanti' in body,body
+    assert 'sans lien confirmé' in body,body
+    assert 'Parcours non garanti' not in body
     assert page.locator('.ar-turn').count()==0
     assert page.locator('.ar-options').count()==1
     page.get_by_role('button',name='Retour à la journée').click()

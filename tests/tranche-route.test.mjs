@@ -52,6 +52,8 @@ assert.match(test.a.body.innerHTML,/Avant la relève/);
 assert.match(test.a.body.innerHTML,/Fin de tranche/);
 assert.doesNotMatch(test.a.body.innerHTML,/Retard|Avance/);
 assert.match(test.a.body.innerHTML,/Correspondance véhicule OJP · 6 min/);
+assert.match(test.a.body.innerHTML,/20-01 - Lausanne, gare /);
+assert.doesNotMatch(test.a.body.innerHTML,/Parcours non garanti/);
 assert.equal(test.requests.length,3);
 assert.ok(test.requests.every(r=>r.name==='ojpDepartures'&&r.p.route===true));
 const no=make(today,fixtures(today,''));

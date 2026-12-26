@@ -277,6 +277,8 @@ function updatePosition(a,force=false){
   btn.disabled=!row;
  }
  if(row){
+  const course=row.closest?.('details.ar-run');
+  if(course&&!course.open){course.open=true;if(a.openRuns)a.openRuns.add(Number(course.dataset.run))}
   row.classList.add('ar-position');row.setAttribute('aria-current','location');
   const label=row.querySelector('[data-position-label]');
   if(label){label.hidden=false;if(label.textContent!==pos.label)label.textContent=pos.label}
@@ -288,6 +290,15 @@ function updatePosition(a,force=false){
  a.positionKey=key;
 }
 
+function shortStop(name){
+ const text=String(name||''),cut=text.indexOf(', ');
+ return cut>0?text.slice(cut+2):text;
+}
+function runSummary(run,c){
+ const first=run.calls[0],last=run.calls[run.calls.length-1];
+ const vehicle=c.vehicle||run.line||c.line||'';
+ return (vehicle?vehicle+' - ':'')+esc(run.origin)+' '+hh(at(first))+' → '+esc(shortStop(run.destination))+' '+hh(arr(last));
+}
 function renderRun(run,a,index,label,track=true){
  const c=a.c,today=!a.stale&&positionDay(c,Date.now())&&run.source==='ojp'&&Date.now()-run.checkedAt<=5*MIN;
  const rows=run.calls.map((p,j)=>{
@@ -302,33 +313,45 @@ function renderRun(run,a,index,label,track=true){
    (before?'<small>Avant la relève</small>':'')+(after?'<small>Après la relève</small>':'')+
    (p.skipped?'<small class="ar-late">Arrêt non desservi</small>':'')+'</td><td>'+timeCell(p.arrival,today)+'</td><td>'+timeCell(p.departure,today)+'</td></tr>';
  }).join('');
- return '<section class="ar-run"><div class="ar-run-head"><span class="ar-line">'+esc(run.line||c.line)+'</span><div><strong>'+esc(label||('Course '+(index+1)))+'</strong><div>'+esc(run.origin)+' → '+esc(run.destination)+'</div></div></div>'+
- (a.result?.planned?'<p class="ar-source">'+esc(run.source==='ojp'?'Horaire vérifié OJP 2.0 · affectation non confirmée':'GTFS · horaire public prévu · '+(run.verifyState||'Non confirmé par OJP'))+'</p>':'')+
+ const open=a.openRuns?.has(index)?' open':'';
+ return '<details class="ar-run" data-run="'+index+'"'+open+'><summary class="ar-run-head"><span class="ar-run-line">'+runSummary(run,c)+'</span><span class="ar-run-arrow" aria-hidden="true"></span></summary>'+
+ (label?'<p class="ar-source">'+esc(label)+'</p>':'')+
  (run.cancelled?'<p class="ar-alert">Course annoncée supprimée.</p>':'')+
- (!run.complete?'<p class="ar-alert">Parcours non garanti : liste des arrêts incomplète ou terminus non confirmés par OJP.</p>':'')+
- '<table><thead><tr><th>Arrêt</th><th>Arrivée</th><th>Départ</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
+ (!run.complete?'<p class="ar-alert">Liste des arrêts incomplète.</p>':'')+
+ '<table><thead><tr><th>Arrêt</th><th>Arrivée</th><th>Départ</th></tr></thead><tbody>'+rows+'</tbody></table></details>';
 }
 function draw(a){
  if(a.work){renderWork(a.owner);return}
  if(a.background){renderDayPosition(a.owner);return}
  const body=a.body, r=a.result;
  if(!r)return;
- let html='<p class="ar-alert"><strong>Parcours non garanti</strong> · '+esc(r.message||'OJP ne confirme pas l’affectation de la voiture au service TL.')+'</p>';
- if(a.c.fromDepot)html+='<p class="ar-depot"><strong>Départ dépôt · '+esc(a.c.from)+' '+esc(a.c.startText)+'</strong><small>Heure de la tranche · trajet technique non publié'+(r.pullOutMin!=null?' · au moins '+r.pullOutMin+' min jusqu’au premier départ':'')+'.</small></p>';
- if(!r.runs.length){body.innerHTML=html;updatePosition(a);return}
+ let html='';
+ if(a.c.fromDepot)html+='<p class="ar-depot"><strong>Départ dépôt '+esc(a.c.from)+' '+esc(a.c.startText)+'</strong></p>';
+ if(r.runs.length&&!r.planned&&r.message&&(!r.linked||r.ambiguous))html+='<p class="ar-alert">'+esc(r.message)+'</p>';
+ if(!r.runs.length){
+  html+='<p class="ar-alert">'+esc(r.message||'Aucun parcours trouvé pour cette tranche.')+'</p>';
+  body.innerHTML=html;updatePosition(a);return;
+ }
  html+=r.runs.map((run,i)=>{
   const previous=r.runs[i-1], gap=previous?Math.round((at(run.calls[0])-arr(previous.calls[previous.calls.length-1]))/MIN):null;
-  const turn=previous&&gap>=0?(r.planned?'<p class="ar-turn">'+(sameVehicle(previous,run)?'Même véhicule référencé par OJP · ':'Battement prévu · ')+gap+' min</p>':r.linked?'<p class="ar-turn">Correspondance véhicule OJP · '+gap+' min entre les courses</p>':''):'';
-  return turn+renderRun(run,a,i,r.planned?'Course '+(i+1)+' · proposée':r.ambiguous?'Course possible '+(i+1):'');
+  const turn=previous&&gap>0?(r.planned?'<p class="ar-turn">Battement '+gap+' min</p>':r.linked?'<p class="ar-turn">Correspondance véhicule OJP · '+gap+' min entre les courses</p>':''):'';
+  return turn+renderRun(run,a,i,'');
  }).join('');
- if(a.c.toDepot)html+='<p class="ar-depot"><strong>Retour dépôt · '+esc(a.c.to)+' '+esc(a.c.endText)+'</strong><small>Heure de la tranche · trajet technique non publié.</small></p>';
- if(r.planned&&r.alternative.length)html+='<details class="ar-options"><summary>Autre enchaînement possible</summary><p class="ar-muted">Départs théoriques (sans attribution) : '+r.alternative.map(m=>String(Math.floor((m%1440+1440)%1440/60)).padStart(2,'0')+':'+String((m%60+60)%60).padStart(2,'0')).join(' · ')+'</p></details>';
+ if(a.c.toDepot)html+='<p class="ar-depot"><strong>Retour dépôt '+esc(a.c.to)+' '+esc(a.c.endText)+'</strong></p>';
  if(r.options?.length){
   html+='<h3>Autres départs du terminus</h3><p class="ar-muted">Courses de la ligne, sans lien confirmé avec votre voiture. Elles ne sont pas ajoutées à votre service.</p>'+
-   r.options.map((run,i)=>'<details class="ar-options"><summary>'+hh(at(run.anchor))+' · '+esc(run.destination)+'</summary>'+renderRun(run,a,i,'Course non attribuée',false)+'</details>').join('');
+   r.options.map((run,i)=>'<details class="ar-options"><summary>'+hh(at(run.anchor))+' · '+esc(run.destination)+'</summary>'+renderRun(run,a,1000+i,'',false)+'</details>').join('');
  }
  const scroll=a.dialog?.scrollTop;
  body.innerHTML=html;
+ if(body.querySelectorAll)for(const course of body.querySelectorAll('details.ar-run')){
+  const i=Number(course.dataset.run);
+  course.open=!!a.openRuns?.has(i);
+  course.addEventListener('toggle',()=>{
+   if(!a.openRuns)a.openRuns=new Set();
+   if(course.open)a.openRuns.add(i);else a.openRuns.delete(i);
+  });
+ }
  if(Number.isFinite(scroll))a.dialog.scrollTop=scroll;
  updatePosition(a);
 }
@@ -1042,8 +1065,8 @@ function open(c,trigger,entry=null){
  const ctx=window.asDeplacementsAPI?.session?.();
  c=prepareContext(c);
  const d=document.createElement('dialog');d.className='as-route-dialog';d.setAttribute('aria-labelledby','asRouteTitle');
- d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' · '+esc(c.reserve?'Réserve':c.vehicle||c.line||'Ligne inconnue')+'</small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span></button></header>'+
- '<div class="ar-meta"><strong>'+esc(c.from)+' '+esc(c.startText)+' → '+esc(c.to)+' '+esc(c.endText)+'</strong><button type="button" data-refresh>Actualiser</button><small data-updated aria-live="polite"></small></div><div class="ar-body" data-body aria-live="polite"></div>';
+ d.innerHTML='<header><button type="button" data-back aria-label="Retour à la journée">‹</button><div><h2 id="asRouteTitle">Carte de route · Tranche '+esc(c.index)+'</h2><small>'+esc(c.date.split('-').reverse().join('.'))+' / '+esc(c.reserve?'Réserve':c.vehicle||c.line||'Ligne inconnue')+' / '+esc(c.from)+' '+esc(c.startText)+' - '+esc(c.endText)+' '+esc(c.to)+'</small></div><button type="button" data-close aria-label="Fermer">×</button><button type="button" data-position hidden><span data-position-text></span></button></header>'+
+ '<button type="button" data-refresh hidden>Actualiser</button><small data-updated hidden aria-live="polite"></small><div class="ar-body" data-body aria-live="polite"></div>';
  document.body.append(d);
  const a={dialog:d,trigger,c,ctx,body:d.querySelector('[data-body]'),refresh:d.querySelector('[data-refresh]'),updated:d.querySelector('[data-updated]'),busy:false,result:entry?.state?.result||null,stale:!!entry?.state?.stale,entry,positionButton:d.querySelector('[data-position]'),follow:true};
  active=a;
@@ -1099,9 +1122,9 @@ const style=document.createElement('style');
 style.textContent=
 '.as-route-clickable{cursor:pointer}#overlay .service-detail-dialog .segment-card .as-route-footer{grid-row:4;grid-column:2;display:flex;justify-content:flex-end;align-items:center;margin:4px 0 0;min-width:0;box-sizing:border-box}#overlay .service-detail-dialog .segment-card:has(.as-depot-note,.as-tranche-travel) .as-route-footer{grid-row:5}#overlay .service-detail-dialog .as-route-footer .as-route-open{font:inherit;font-size:12px!important;font-weight:400;min-height:32px;white-space:nowrap;padding:4px 9px!important;border-radius:8px!important;flex:none;cursor:pointer;background:var(--unified-day,#e6f0f9);color:var(--unified-ink,#18314a);border:1px solid var(--unified-line,#91aac0)}'+
 '.as-route-dialog{box-sizing:border-box;width:min(720px,calc(100% - 20px));max-height:92dvh;height:auto;max-width:none;border:1px solid #8cabc880;border-radius:17px;padding:0;background:#f8fafc;color:#18314a;box-shadow:0 20px 80px #0008;overflow:auto;font:inherit;color-scheme:light}'+
-'.ar-depot{border:1px solid #91a6ba66;border-radius:10px;padding:11px;background:#8aacca20;margin:0 0 12px}.ar-depot small{display:block;margin-top:4px;opacity:.8;font-size:12px}.ar-source{margin:0;padding:7px 10px;background:#91a6ba19;font-size:12px;font-weight:650}.as-route-dialog::backdrop{background:#0b1429aa;backdrop-filter:blur(3px)}.as-route-dialog *{box-sizing:border-box}.as-route-dialog header{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#1c3d5c;color:#fff;padding:12px;z-index:2}.as-route-dialog header div{flex:1;min-width:0}.as-route-dialog header h2{font-size:18px;margin:0;line-height:1.28}.as-route-dialog header small{opacity:.9}.as-route-dialog button{font:inherit;cursor:pointer;min-height:40px;border-radius:9px;border:1px solid #8196ac70;padding:6px 12px}.as-route-dialog header button{min-width:42px;color:#fff;background:#ffffff16;font-size:25px;line-height:1}.ar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #91a6ba55}.ar-meta strong{flex:1;min-width:150px;font-size:14px}.ar-meta button{background:#dde9f6;color:#18314a}.ar-meta small{flex-basis:100%}.ar-body{padding:12px 14px 20px}.ar-alert{margin:0 0 14px;padding:10px 12px;color:#784800;background:#fff1cd;border:1px solid #d5aa55;border-radius:9px;line-height:1.4;font-size:14px}.ar-run{border:1px solid #8babc865;border-radius:12px;overflow:hidden;margin-bottom:12px}.ar-run-head{display:flex;align-items:center;gap:9px;background:#dfeaf6;padding:10px;font-size:13px}.ar-line{background:#1c3d5c;color:#fff;font-weight:800;border-radius:8px;padding:7px 10px;font-size:18px}.ar-run table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.ar-run th,.ar-run td{text-align:left;vertical-align:top;border-bottom:1px solid #9caec43d;padding:9px 6px;overflow-wrap:anywhere}.ar-run th:first-child,.ar-run td:first-child{width:46%;padding-left:10px}.ar-run td small{display:block;font-size:11px;margin-top:3px;line-height:1.3}.ar-relay{background:#d1e9ff;box-shadow:inset 4px 0 #1677bd}.ar-label{font-weight:800;color:#145b8e}.ar-outside{color:#50667b;background:#e6edf4}.ar-late{color:#ae291e;font-weight:800}.ar-early{color:#825600;font-weight:800}.ar-ok{color:#14734d;font-weight:700}.ar-turn{text-align:center;font-size:13px;font-weight:700}.ar-muted{font-size:13px;opacity:.8}.ar-options{margin-bottom:8px;border:1px solid #8babc865;border-radius:8px;padding:8px}.ar-options summary{cursor:pointer;font-weight:700;padding:4px}'+
-'html[data-theme="dark"] .as-route-dialog,html[data-mode="dark"] .as-route-dialog{background:#18263a;color:#eef4fb;color-scheme:dark}html[data-theme="dark"] .ar-run-head,html[data-mode="dark"] .ar-run-head{background:#263b54}html[data-theme="dark"] .ar-relay,html[data-mode="dark"] .ar-relay{background:#24486b}html[data-theme="dark"] .ar-label,html[data-mode="dark"] .ar-label{color:#92d4ff}html[data-theme="dark"] .ar-outside,html[data-mode="dark"] .ar-outside{background:#243247;color:#c4d3e2}html[data-theme="dark"] .ar-late,html[data-mode="dark"] .ar-late{color:#ff9c96}html[data-theme="dark"] .ar-early,html[data-mode="dark"] .ar-early{color:#ffe29a}html[data-theme="dark"] .ar-ok,html[data-mode="dark"] .ar-ok{color:#99ecc6}'+
-'@media(max-width:430px){.as-route-dialog{width:calc(100% - 12px);max-height:94dvh}.as-route-dialog header h2{font-size:16px}.ar-body{padding:9px 8px 15px}.ar-run th,.ar-run td{padding:8px 4px;font-size:12px}.ar-run td small{font-size:10px}.ar-run th:first-child,.ar-run td:first-child{width:44%;padding-left:6px} .as-route-open{font-size:12px!important;min-height:40px;padding:5px 9px!important}}';
+'.ar-depot{margin:0 0 8px;padding:2px 2px 6px;font-size:13px}.ar-depot strong{font-weight:600}.ar-source{margin:0;padding:7px 10px;background:#91a6ba19;font-size:12px;font-weight:650}.as-route-dialog::backdrop{background:#0b1429aa;backdrop-filter:blur(3px)}.as-route-dialog *{box-sizing:border-box}.as-route-dialog header{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:#1c3d5c;color:#fff;padding:7px 8px;z-index:2}.as-route-dialog header div{flex:1;min-width:0}.as-route-dialog header h2{font-size:13px;margin:0;line-height:1.2;font-weight:600}.as-route-dialog header small{display:block;margin-top:2px;opacity:.92;font-size:11px;line-height:1.25}.as-route-dialog button{font:inherit;cursor:pointer;min-height:40px;border-radius:9px;border:1px solid #8196ac70;padding:6px 12px}.as-route-dialog header button{min-width:34px;min-height:34px;color:#fff;background:#ffffff16;font-size:22px;line-height:1;padding:2px 8px}.ar-body{padding:8px 10px 16px}.ar-alert{margin:0 0 10px;padding:8px 10px;color:#784800;background:#fff1cd;border:1px solid #d5aa55;border-radius:9px;line-height:1.4;font-size:13px}.ar-run{border:1px solid #8babc865;border-radius:10px;overflow:hidden;margin-bottom:6px;background:#fff}.ar-run-head{display:flex;align-items:center;gap:8px;background:#dfeaf6;padding:8px 10px;font-size:13px;cursor:pointer;list-style:none}.ar-run-head::-webkit-details-marker{display:none}.ar-run-line{flex:1;min-width:0;overflow-wrap:anywhere}.ar-run-arrow{flex:none;width:8px;height:8px;border-right:2px solid #1c3d5c;border-bottom:2px solid #1c3d5c;transform:rotate(-45deg);margin:0 4px 0 2px}.ar-run[open] .ar-run-arrow{transform:rotate(45deg);margin-top:-2px}.ar-run table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.ar-run th,.ar-run td{text-align:left;vertical-align:top;border-bottom:1px solid #9caec43d;padding:9px 6px;overflow-wrap:anywhere}.ar-run th:first-child,.ar-run td:first-child{width:46%;padding-left:10px}.ar-run td small{display:block;font-size:11px;margin-top:3px;line-height:1.3}.ar-relay{background:#d1e9ff;box-shadow:inset 4px 0 #1677bd}.ar-label{font-weight:800;color:#145b8e}.ar-outside{color:#50667b;background:#e6edf4}.ar-late{color:#ae291e;font-weight:800}.ar-early{color:#825600;font-weight:800}.ar-ok{color:#14734d;font-weight:700}.ar-turn{text-align:center;font-size:12px;margin:2px 0 6px;opacity:.8}.ar-muted{font-size:13px;opacity:.8}.ar-options{margin-bottom:8px;border:1px solid #8babc865;border-radius:8px;padding:8px}.ar-options summary{cursor:pointer;font-weight:700;padding:4px}'+
+'html[data-theme="dark"] .as-route-dialog,html[data-mode="dark"] .as-route-dialog{background:#18263a;color:#eef4fb;color-scheme:dark}html[data-theme="dark"] .ar-run,html[data-mode="dark"] .ar-run{background:#18263a}html[data-theme="dark"] .ar-run-head,html[data-mode="dark"] .ar-run-head{background:#263b54}html[data-theme="dark"] .ar-run-arrow,html[data-mode="dark"] .ar-run-arrow{border-color:#d5e6f7}html[data-theme="dark"] .ar-relay,html[data-mode="dark"] .ar-relay{background:#24486b}html[data-theme="dark"] .ar-label,html[data-mode="dark"] .ar-label{color:#92d4ff}html[data-theme="dark"] .ar-outside,html[data-mode="dark"] .ar-outside{background:#243247;color:#c4d3e2}html[data-theme="dark"] .ar-late,html[data-mode="dark"] .ar-late{color:#ff9c96}html[data-theme="dark"] .ar-early,html[data-mode="dark"] .ar-early{color:#ffe29a}html[data-theme="dark"] .ar-ok,html[data-mode="dark"] .ar-ok{color:#99ecc6}'+
+'@media(max-width:430px){.as-route-dialog{width:calc(100% - 12px);max-height:94dvh}.as-route-dialog header h2{font-size:13px}.ar-body{padding:8px 8px 14px}.ar-run th,.ar-run td{padding:8px 4px;font-size:12px}.ar-run td small{font-size:10px}.ar-run th:first-child,.ar-run td:first-child{width:44%;padding-left:6px} .as-route-open{font-size:12px!important;min-height:40px;padding:5px 9px!important}}';
 style.textContent+=`
 .as-route-dialog header{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
 .as-route-dialog header [data-position]{grid-column:1/-1;text-align:left;min-height:0;line-height:1.35;font-size:13px;padding:7px 10px;color:#fff;background:#ffffff12;overflow-wrap:anywhere}
