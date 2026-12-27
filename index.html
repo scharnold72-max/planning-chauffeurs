@@ -2553,19 +2553,20 @@ function asLauncherDutyState(now, own, view){
  own.filter(x=>!absenceCode(x)).forEach(function(x){
   var b=asDutyBounds(x);if(!b)return;
   if(b.start<=now&&(now<b.end||asLateDuty(x,now,b))&&(!bounds||b.start>bounds.start)){r=x;bounds=b}
-  if(b.start>now){
-   var first=b.ss[0]||{},loc=asAndroidServicePlace(x.service||first.from||'',first);
-   var vehicle=asDetailVehicle(first);
-   nextServices.push({at:b.start,vehicle:vehicle==='—'?'':vehicle,place:loc.short||x.service||first.from||''});
-   if(!upcoming||b.start<upcoming.b.start)upcoming={r:x,b:b};
+  if(b.start>now||b.end>now&&b.start<=now){
+   var first=b.ss[0]||{},loc=asAndroidServicePlace(x.service||first.from||'',first),firstLoc=asAndroidServicePlace(first.from||x.service||'',first);
+   var vehicle=asDetailVehicle(first),firstMinute=trancheMinutes(first.start),firstAt=firstMinute===null?0:shiftInstant(x.date,firstMinute);
+   if(firstAt&&firstAt<b.start){if(b.start-firstAt>12*3600000)firstAt=shiftInstant(x.date,firstMinute+1440);else firstAt=0;}
+   nextServices.push({at:b.start,end:b.end,vehicle:vehicle==='—'?'':vehicle,place:loc.short||x.service||first.from||'',firstPlace:firstLoc.short||first.from||x.service||'',firstAt:firstAt});
+   if(b.start>now&&(!upcoming||b.start<upcoming.b.start))upcoming={r:x,b:b};
   }
  });
  nextServices.sort((a,b)=>a.at-b.at);
  var unique=[];
- nextServices.forEach(function(x){var last=unique[unique.length-1];if(last&&last.at===x.at){if(last.vehicle!==x.vehicle)last.vehicle='';if(last.place!==x.place)last.place=''}else unique.push(x)});
+ nextServices.forEach(function(x){var last=unique[unique.length-1];if(last&&last.at===x.at){if(last.vehicle!==x.vehicle)last.vehicle='';if(last.place!==x.place)last.place='';if(last.firstPlace!==x.firstPlace)last.firstPlace='';if(last.firstAt!==x.firstAt)last.firstAt=0;if(last.end!==x.end)last.end=0}else unique.push(x)});
  nextServices=unique.slice(0,64);
  var stamp=function(t){return new Date(t).toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Europe/Zurich'})};
- var out={loaded:true,kind:'idle',label:'',place:'',position:'',nextPosition:'',target:0,nextAt:upcoming?.b.start||0,nextServices:nextServices};
+ var out={loaded:true,snapshotVersion:2,kind:'idle',label:'',place:'',position:'',nextPosition:'',target:0,nextAt:upcoming?.b.start||0,nextServices:nextServices,dutyAt:bounds?.start||0,dutyEnd:bounds?.end||0,phaseVehicle:'',phasePlace:'',phaseAt:0};
  if(!r){
   if(upcoming&&upcoming.b.start-now<=reminderLead('work')*60000){
    var first=upcoming.b.ss[0]||{},loc=asAndroidServicePlace(upcoming.r.service||first.from||'',first);
@@ -2578,7 +2579,12 @@ function asLauncherDutyState(now, own, view){
  var c=p.related?.c||{}, seg=bounds.ss[(c.index||1)-1]||{},w=view&&view.date===r.date&&view.dutyId===asDutyId(r)&&view.index===c.index&&now-(view.viewAt||0)<20000?view:null;
  var loc=asAndroidServicePlace(seg.from,seg).short||seg.from||'';
  out.kind=p.kind;
+ var phaseVehicle=asDetailVehicle(seg);
+ out.phaseVehicle=phaseVehicle==='—'?'':phaseVehicle;
+ out.phasePlace=loc;
+ out.phaseAt=Number.isFinite(c.startMinute)?shiftInstant(r.date,c.startMinute):0;
  if(p.nextService){
+  out.phasePlace=p.nextService.place||loc;out.phaseAt=p.nextService.target||0;
   out.label=p.nextService.label;out.place=p.nextService.place+' - '+p.nextService.clock;out.target=p.nextService.target;
   if(p.approach&&w?.before&&w.title)out.position=w.title;
  }else if(p.kind==='tranche'){
@@ -7419,7 +7425,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v149.js" defer></script>
+<script src="./tl-tranche-route-v150.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{

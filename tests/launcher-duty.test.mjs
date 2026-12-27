@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const code=fs.readFileSync('tl-tranche-route-v149.js','utf8');
+const code=fs.readFileSync('tl-tranche-route-v150.js','utf8');
 const ctx=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},navigator:{onLine:true,userAgent:''},window:{}});
 vm.runInContext(code.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({phaseForDay,timeAt,workVisible});'),ctx);
 const api=ctx.window.asTrancheRoute;
@@ -13,10 +13,10 @@ const reserve={...r,id:'reserve',start:'21:00',end:'00:15',service:'DP',destinat
 const scope=vm.createContext({Date,Intl,window:{asTrancheRoute:api},navigator:{userAgent:'normal'},asTLServiceLine:s=>s.line,asTLOfficialPlace:()=>null,asTLStopLabel:s=>s,asDetailVehicle:s=>s.vehicle,absenceCode:()=>false,serviceTranches:r=>r.segments,asAndroidServicePlace:s=>({short:s}),asLateDuty:()=>false,shiftInstant:(d,m)=>api.timeAt(d,m),localStorage:{getItem:()=>null},reminderLead:()=>60});
 vm.runInContext(fn('readTLHours','asTLTimingText')+fn('asDutyId','asOwnTrancheContexts')+fn('asDutyBounds','asPrepMinutes')+fn('asLauncherDutyState','reminderLead'),scope);
 const t=(h,m)=>api.timeAt(date,h*60+m),get=(h,m,v=null,own=[r])=>scope.asLauncherDutyState(t(h,m),own,v);
-let far=get(0,0);assert.equal(far.kind,'idle');assert.equal(far.nextAt,t(4,57));assert.equal(far.nextServices.length,1);assert.equal(far.nextServices[0].vehicle,'41-02');assert.equal(far.nextServices[0].place,'BO');
+let far=get(0,0);assert.equal(far.kind,'idle');assert.equal(far.nextAt,t(4,57));assert.equal(far.nextServices.length,1);assert.equal(far.nextServices[0].vehicle,'41-02');assert.equal(far.nextServices[0].place,'BO');assert.equal(far.nextServices[0].firstPlace,'BO');assert.equal(far.nextServices[0].firstAt,t(5,10));assert.equal(far.nextServices[0].end,t(13,56));
 let duplicate=get(0,0,null,[r,{...r,id:'other',service:'DP',segments:[{...r.segments[0],vehicle:'18-01',from:'DP'}]}]);assert.equal(duplicate.nextServices[0].vehicle,'');assert.equal(duplicate.nextServices[0].place,'');
 let v=get(4,56);assert.equal(v.kind,'before');assert.equal(v.target,t(4,57));assert.equal(v.place,'BO - 04:57');
-v=get(4,57);assert.equal(v.kind,'prep');assert.equal(v.target,t(5,10));assert.equal(v.target-t(4,57),13*60000);assert.equal(v.position,'Sortie à 05:10');
+v=get(4,57);assert.equal(v.kind,'prep');assert.equal(v.target,t(5,10));assert.equal(v.target-t(4,57),13*60000);assert.equal(v.position,'Sortie à 05:10');assert.equal(v.dutyAt,t(4,57));assert.equal(v.dutyEnd,t(13,56));assert.equal(v.nextServices[0].at,t(4,57));assert.equal(v.phaseVehicle,'41-02');
 v=get(5,10);assert.equal(v.kind,'tranche');assert.equal(v.target,0);
 v=get(9,36);assert.equal(v.kind,'pause');assert.equal(v.label,'Prochain service - 44-01');assert.equal(v.target,t(10,44));assert.equal(v.place,'CR4 - 10:44');assert.equal(v.position,'');
 const relay={dutyId:scope.asDutyId(r),date,index:2,before:true,viewAt:t(10,35),approach:{departureAt:t(10,20),reliefAt:t(10,44)},title:'Prochain arrêt - Chauderon à 10:42 - Retard +2 min'};
@@ -24,7 +24,7 @@ v=get(10,35,relay);assert.equal(v.target,t(10,44));assert.equal(v.position,relay
 v=get(10,44,{...relay,viewAt:t(10,44),before:false});assert.equal(v.kind,'tranche');assert.equal(v.target,0);assert.equal(v.position,relay.title);
 v=get(10,44,{...relay,viewAt:t(10,40),before:false});assert.equal(v.position,'Recherche de la position…');
 v=get(13,43);assert.equal(v.kind,'closing');assert.equal(v.target,t(13,56));
-v=get(13,56,null,[r,{...r,date:nextDate}]);assert.equal(v.kind,'idle');assert.equal(v.nextAt,api.timeAt(nextDate,4*60+57));
+v=get(13,56,null,[r,{...r,date:nextDate}]);assert.equal(v.kind,'idle');assert.equal(v.nextAt,api.timeAt(nextDate,4*60+57));assert.equal(v.nextServices.length,1);assert.equal(v.dutyAt,0);
 v=get(22,0,null,[reserve]);assert.equal(v.kind,'reserve');assert.equal(v.target,0);assert.equal(v.position,'Aucune ligne attribuée');
 ctx.document.hidden=true;assert.equal(api.workVisible(),false);ctx.navigator.userAgent='ASLauncherAndroid/2.14';ctx.window.asLauncherDutyHeartbeat=Date.now();assert.equal(api.workVisible(),true);ctx.window.asLauncherDutyHeartbeat=Date.now()-21000;assert.equal(api.workVisible(),false);
 assert.match(html,/if\(personalDriver!=='Arnold'\)return \{loaded:false,wrong:true\}/);
