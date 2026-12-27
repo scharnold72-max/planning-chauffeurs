@@ -870,7 +870,7 @@ function mergeOjpRun(previous,next){
 async function refreshCurrentStop(a){
  if(a.busy||!alive(a)||navigator.onLine===false||document.hidden||!a.result)return;
  const now=Date.now(),c=a.c,r=a.result;
- if(!positionDay(c,now)||now<c.start-30*MIN||now>c.end+20*MIN)return;
+ if(!positionDay(c,now)||now<c.start-30*MIN||now>c.end+120*MIN)return;
  const pos=routePosition(c,r,a.stale,now);
  if(pos?.courseIndex==null)return;
  const run=r.runs[pos.courseIndex];
@@ -903,13 +903,15 @@ async function verifyPlan(a,liveOnly=false){
  if(!r?.planned||!alive(a)||a.busy)return;
  a.busy=true;a.remaining=a.background?6:MAX_REQUESTS;a.refresh.disabled=true;
  try{
-  const now=Date.now(),today=day(now)===c.date;
+  const now=Date.now(),today=positionDay(c,now);
   if(navigator.onLine===false){a.stale=true;planStatus(a);draw(a);return} a.stale=false;
   let indices=r.plannedRuns.map((_,i)=>i);
   if(today)indices.sort((i,j)=>Math.abs(at(r.plannedRuns[i].calls[0])-now)-Math.abs(at(r.plannedRuns[j].calls[0])-now));
   if(liveOnly)indices=indices.filter(i=>{
-   const trip=r.plannedRuns[i],start=at(trip.calls[0]),end=arr(trip.calls[trip.calls.length-1]);
-   return now>=start-25*MIN&&now<=end+15*MIN;
+   const trip=r.plannedRuns[i],start=at(trip.calls[0]),end=arr(trip.calls[trip.calls.length-1]),live=r.runs[i];
+   const last=live?.calls?.[live.calls.length-1],forecast=realtimeFresh(live||{},now,a.stale)?last?.arrival?.estimated:NaN;
+   const until=Number.isFinite(forecast)?Math.min(end+120*MIN,Math.max(end,forecast)):end;
+   return now>=start-25*MIN&&now<=until+15*MIN;
   }).slice(0,3);
   let cursor=0;
   const check=async()=>{
