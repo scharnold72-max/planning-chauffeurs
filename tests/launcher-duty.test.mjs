@@ -19,6 +19,7 @@ let v=get(4,56);assert.equal(v.kind,'before');assert.equal(v.target,t(4,57));ass
 v=get(4,57);assert.equal(v.kind,'prep');assert.equal(v.target,t(5,10));assert.equal(v.target-t(4,57),13*60000);assert.equal(v.position,'Sortie à 05:10');assert.equal(v.dutyAt,t(4,57));assert.equal(v.dutyEnd,t(13,56));assert.equal(v.nextServices[0].at,t(4,57));assert.equal(v.phaseVehicle,'41-02');assert.equal(v.phaseEnd,t(9,36));assert.equal(v.phaseTo,'SA3');
 v=get(5,10);assert.equal(v.kind,'tranche');assert.equal(v.target,0);
 v=get(9,36);assert.equal(v.kind,'pause');assert.equal(v.label,'Prochain service - 44-01');assert.equal(v.target,t(10,44));assert.equal(v.place,'CR4 10:44');assert.equal(v.position,'');assert.equal(v.phaseEnd,t(13,43));assert.equal(v.phaseTo,'CR4');
+v=get(10,32);assert.equal(v.kind,"transfer");assert.equal(v.label,"Déplacement");assert.equal(v.position,"Déplacement prévu · SA3 → CR4");assert.equal(v.positionDetail,"Reprise à 10:44");assert.equal(v.target,t(10,44));
 const relay={dutyId:scope.asDutyId(r),date,index:2,before:true,viewAt:t(10,35),approach:{departureAt:t(10,20),reliefAt:t(10,44)},title:'Prochain arrêt - Chauderon à 10:42 - Retard +2 min',positionDetail:'Départ estimé à 10:45 - Retard +1 min'};
 v=get(10,35,relay);assert.equal(v.target,t(10,44));assert.equal(v.position,relay.title);assert.equal(v.positionDetail,relay.positionDetail);
 v=get(10,44,{...relay,viewAt:t(10,44),before:false});assert.equal(v.kind,'tranche');assert.equal(v.target,0);assert.equal(v.position,relay.title);

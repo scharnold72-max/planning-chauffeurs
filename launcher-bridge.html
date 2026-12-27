@@ -1321,7 +1321,8 @@ function asLauncherDutyState(now, own, view){
   if(p.kind==='closing')loc=r.destination||c.to||loc;
   out.target=Number.isFinite(p.target)&&p.target>now?p.target:0;
   out.place=[loc,out.target?stamp(out.target):''].filter(Boolean).join(' ');
-  out.position=p.kind==='prep'?'Sortie à '+stamp(p.target):'';
+  out.position=p.kind==='prep'?'Sortie à '+stamp(p.target):p.kind==='transfer'?p.text||'':'';
+  if(p.kind==='transfer')out.positionDetail=p.detail||'';
  }
  if(p.nextBus)out.nextPosition='Tranche '+p.nextBus.index+' · '+p.nextBus.title;
  return out;
