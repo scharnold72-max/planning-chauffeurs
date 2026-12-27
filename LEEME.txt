@@ -1,11 +1,14 @@
-PLANNING CHAUFFEURS — PUBLICACIÓN EN GITHUB PAGES
+AS CALENDRIER — Planning des Grillos / V143 — maintenance
+Application : https://scharnold72-max.github.io/planning-chauffeurs/
+Frontend : index.html, modules tl-*.js, catalogue public, manifest.webmanifest, icônes, sw.js.
+Backend : Cloudflare Worker (passerelle OJP et Apps Script) et Google Apps Script (Sheets/Drive).
+Le dépôt public ne doit contenir ni secrets, ni identifiants de feuilles/dossiers privés, ni sauvegardes des comptes.
+Les profils et numéros d’agents sont retournés après autorisation par Apps Script (version 57 ou supérieure).
+Les archives de Cloudflare et Apps Script sont privées. Ne jamais les remplacer à partir d’une ancienne copie sans comparer l’implémentation active.
 
-1. Abre https://github.com/new y crea el repositorio público planning-chauffeurs.
-2. En el repositorio, pulsa Add file > Upload files.
-3. Sube LOS CINCO archivos de esta carpeta (index.html, manifest.webmanifest, sw.js, icon-192.png, icon-512.png). No subas el ZIP sin extraer.
-4. Pulsa Commit changes.
-5. Settings > Pages > Build and deployment: Deploy from a branch; Branch: main, carpeta /(root); Save.
-6. Espera a que GitHub muestre la dirección: https://scharnold72-max.github.io/planning-chauffeurs/
-7. Abre esa dirección en Chrome y elige Añadir a pantalla de inicio o Instalar aplicación.
-
-IMPORTANTE: esta es una aplicación de acceso, NO una copia del calendario. El botón abre el calendario original de Google Apps Script. La página de acceso y su icono se pueden instalar como PWA, pero el calendario puede abrirse en Chrome o pedir autenticación. La sincronización de datos depende de la aplicación original. GitHub Pages es público: no subas información privada ni claves.
+Tests : node --test tests/*.test.mjs
+Test du Worker réel : AS_WORKER_PATH=/chemin/prive/worker.js node --test tests/worker-route.test.mjs
+Test navigateur : python tests/test_tranche_route.py (Playwright et Chromium nécessaires).
+Mise à jour PWA : fermer toutes les fenêtres de l’application et rouvrir ; si nécessaire /actualiser.html.
+La mise à jour de cache ne supprime pas les données locales ou Google Sheets.
+Les heures réelles de fin de tranche sont saisies par le conducteur ; OJP ne certifie pas son affectation.

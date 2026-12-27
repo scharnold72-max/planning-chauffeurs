@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const file=fs.existsSync('workpos/tl-tranche-route-v1.js')?'workpos/tl-tranche-route-v1.js':'tl-tranche-route-v1.js';
+const file='tl-tranche-route-v143.js';
 const src=fs.readFileSync(file,'utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
 vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({routePosition,timeAt,renderRun});'),context);

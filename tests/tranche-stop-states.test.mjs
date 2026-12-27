@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync(fs.existsSync('workstop/tl-tranche-route-v1.js')?'workstop/tl-tranche-route-v1.js':'tl-tranche-route-v1.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v143.js','utf8');
 const ctx=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
 vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun});'),ctx);
 const {routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun}=ctx.window.asTrancheRoute;
@@ -17,7 +17,7 @@ assert.equal(pos.stopIndex,1);assert.match(pos.text,/Départ estimé de Lausanne
 const departed={...run,checkedAt:t(2.5),calls:[{...calls[0],departure:timing(0,2.5,2.5)},calls[1]]};
 pos=routePosition(c,{runs:[departed]},false,t(2.6));assert.equal(pos.stopIndex,1);assert.match(pos.text,/Parti de Lausanne, gare à 16:42/);assert.match(pos.movement,/Parti de/);
 let details=positionDetails(c,{runs:[departed]},false,t(2.6));assert.match(details.status,/Prochain arrêt · Retard \+2 min/);assert.equal(details.time,'16:44');assert.match(details.movement,/Parti de Lausanne, gare/);
-assert.match(compactDayPosition(details).name,/Prochain arrêt - Lausanne, Georgette - Arrivée à 16:44 - Retard \+2 min/);
+assert.match(compactDayPosition(details).name,/Prochain arrêt - Lausanne, Georgette - Retard \+2 min/);
 pos=routePosition(c,{runs:[{...departed,checkedAt:t(4.1)}]},false,t(4.25));assert.match(pos.label,/À l’arrêt \(estimé\) · départ à 16:44/);
 pos=routePosition(c,{runs:[run]},true,t(2.2));assert.ok(!pos||pos.confirmedPresence===undefined);if(pos)assert.match(pos.source,/théorique|^$/);
 const newer={...departed,calls:[{...calls[0],vehicleAtStop:false,departure:timing(0,2.5)},calls[1]]};

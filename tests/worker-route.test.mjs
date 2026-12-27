@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync(process.argv[2]||'work/worker.js','utf8');
+const src=fs.readFileSync(process.env.AS_WORKER_PATH||process.argv[2]||'tests/fixtures/worker-request.js','utf8');
 const ctx=vm.createContext({Date,Intl,crypto,console,URL,Response,Request,fetch,setTimeout,clearTimeout,JSON});
 vm.runInContext(src.replace('export default {','globalThis.worker = {')+'\nglobalThis.buildRequest=buildRequest;',ctx);
 const date=(days=0)=>new Date(Date.now()+days*86400000).toISOString();

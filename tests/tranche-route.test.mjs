@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync(fs.existsSync('work/tl-tranche-route-v1.js')?'work/tl-tranche-route-v1.js':'tl-tranche-route-v1.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v143.js','utf8');
 const clock=Date.now();
 const ctx=vm.createContext({
  Date,Intl,console,document:{createElement:()=>({}),head:{append:()=>{}},hidden:false},window:{},

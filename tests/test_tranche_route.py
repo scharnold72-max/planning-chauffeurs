@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 from playwright.sync_api import sync_playwright
 import json
 ROOT=Path(__file__).resolve().parents[1]
-WORK=ROOT/'work' if (ROOT/'work'/'tl-tranche-route-v1.js').exists() else ROOT
+WORK=ROOT/'work' if (ROOT/'work'/'tl-tranche-route-v143.js').exists() else ROOT
 zone=ZoneInfo('Europe/Zurich')
 today=datetime.now(zone).date()
 future=today+timedelta(days=30)
@@ -34,7 +34,7 @@ def init(page,d,fixtures):
     page.set_content('''<html data-mode="tl"><head></head><body><div id="overlay"><div class="dialog service-detail-dialog"><div id="card" class="segment-card"><div class="segment-head"><div class="segment-title">Tranche 1</div></div><div class="as-detail-segment-body"><input id="hour" type="time" value="12:00"><p>CHM 07:37</p></div></div><textarea id="note">Texte non enregistré</textarea></div></div></body></html>''')
     page.add_script_tag(path=str(WORK/'tl-relay-v67.js'))
     page.add_script_tag(path=str(WORK/'tl-lines-v71.js'))
-    page.add_script_tag(path=str(WORK/'tl-tranche-route-v1.js'))
+    page.add_script_tag(path=str(WORK/'tl-tranche-route-v143.js'))
     page.evaluate('''data=>{
       window.requests=[];window.current=true;window.replies=data;
       window.asDeplacementsAPI={session:()=>({isCurrent:()=>window.current,request:async(name,p)=>{requests.push({name,...p});if(!replies.length)throw Error('No synthetic response');return replies.shift();}})};
@@ -102,7 +102,8 @@ def validate(page):
     page.get_by_role('button',name='Fermer',exact=True).click()
     assert page.locator('.as-route-dialog').count()==0
 with sync_playwright() as p:
-    browser=p.chromium.launch(headless=True,args=['--no-sandbox'])
+    import os
+    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),headless=True,args=['--no-sandbox'])
     for w,h in [(1280,800),(390,844),(320,640)]:
         page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=1)
         validate(page)
