@@ -14,7 +14,13 @@ const scope=vm.createContext({Date,Intl,window:{asTrancheRoute:api},navigator:{u
 vm.runInContext(fn('readTLHours','asTLTimingText')+fn('asDutyId','asOwnTrancheContexts')+fn('asDutyBounds','asPrepMinutes')+fn('asLauncherDutyState','reminderLead'),scope);
 const t=(h,m)=>api.timeAt(date,h*60+m),get=(h,m,v=null,own=[r])=>scope.asLauncherDutyState(t(h,m),own,v);
 let far=get(0,0);assert.equal(far.kind,'idle');assert.equal(far.nextAt,t(4,57));assert.equal(far.nextServices.length,1);assert.equal(far.nextServices[0].vehicle,'41-02');assert.equal(far.nextServices[0].place,'BO');assert.equal(far.nextServices[0].firstPlace,'BO');assert.equal(far.nextServices[0].firstAt,t(5,10));assert.equal(far.nextServices[0].end,t(13,56));assert.equal(far.nextServices[0].firstEnd,t(9,36));assert.equal(far.nextServices[0].firstTo,'SA3');
-let duplicate=get(0,0,null,[r,{...r,id:'other',service:'DP',segments:[{...r.segments[0],vehicle:'18-01',from:'DP'}]}]);assert.equal(duplicate.nextServices[0].vehicle,'');assert.equal(duplicate.nextServices[0].place,'');
+assert.deepEqual(JSON.parse(JSON.stringify(far.nextServices[0].tranches)),[{vehicle:'41-02',from:'BO',to:'SA3',at:t(5,10),end:t(9,36)},{vehicle:'44-01',from:'CR4',to:'CR4',at:t(10,44),end:t(13,43)}]);
+const three={...r,end:'14:30',segments:[...r.segments,{line:'9',vehicle:'9-03',from:'CR4',to:'SA',start:'13:50',end:'14:30'}]};
+let complete=get(0,0,null,[three]);assert.equal(complete.nextServices[0].tranches.length,3);assert.equal(complete.nextServices[0].tranches[2].vehicle,'9-03');assert.equal(complete.nextServices[0].tranches[2].at,t(13,50));
+const night={...r,start:'21:00',end:'02:00',segments:[{line:'9',vehicle:'9-03',from:'BO',to:'SA3',start:'21:15',end:'23:50'},{line:'10',vehicle:'10-02',from:'SA3',to:'BO',start:'00:10',end:'01:50'}]};
+const afterMidnight=get(20,0,null,[night]).nextServices[0].tranches;assert.equal(afterMidnight[1].at,api.timeAt(nextDate,10));assert.equal(afterMidnight[1].end,api.timeAt(nextDate,110));assert.ok(afterMidnight[1].at>afterMidnight[0].end);
+
+let duplicate=get(0,0,null,[r,{...r,id:'other',service:'DP',segments:[{...r.segments[0],vehicle:'18-01',from:'DP'}]}]);assert.equal(duplicate.nextServices[0].vehicle,'');assert.equal(duplicate.nextServices[0].place,'');assert.equal(duplicate.nextServices[0].tranches.length,0);
 let v=get(4,56);assert.equal(v.kind,'before');assert.equal(v.target,t(4,57));assert.equal(v.place,'BO 04:57');
 v=get(4,57);assert.equal(v.kind,'prep');assert.equal(v.target,t(5,10));assert.equal(v.target-t(4,57),13*60000);assert.equal(v.position,'Sortie à 05:10');assert.equal(v.dutyAt,t(4,57));assert.equal(v.dutyEnd,t(13,56));assert.equal(v.nextServices[0].at,t(4,57));assert.equal(v.phaseVehicle,'41-02');assert.equal(v.phaseEnd,t(9,36));assert.equal(v.phaseTo,'SA3');
 v=get(5,10);assert.equal(v.kind,'tranche');assert.equal(v.target,0);

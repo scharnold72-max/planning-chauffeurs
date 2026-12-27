@@ -2559,13 +2559,20 @@ function asLauncherDutyState(now, own, view){
    if(firstAt&&firstAt<b.start){if(b.start-firstAt>12*3600000)firstAt=shiftInstant(x.date,firstMinute+1440);else firstAt=0;}
    var firstEndMinute=trancheMinutes(first.end),firstEnd=0,firstTo=asAndroidServicePlace(first.to||'',first).short||first.to||'';
    if(firstAt&&firstEndMinute!==null){firstEnd=shiftInstant(x.date,firstEndMinute);while(firstEnd<firstAt){firstEndMinute+=1440;firstEnd=shiftInstant(x.date,firstEndMinute)}}
-   nextServices.push({at:b.start,end:b.end,vehicle:vehicle==='—'?'':vehicle,place:loc.short||x.service||first.from||'',firstPlace:firstLoc.short||first.from||x.service||'',firstAt:firstAt,firstEnd:firstEnd,firstTo:firstTo});
+   // Export every planned tranche of this same driver's service (including after midnight).
+   // The existing first-tranche fields remain compatible with previously installed launchers.
+   var tranches=asTrancheContexts(x,b.ss).map(function(c,i){
+    var segment=b.ss[i],from=asAndroidServicePlace(segment.from||'',segment).short||segment.from||'',to=asAndroidServicePlace(segment.to||'',segment).short||segment.to||'';
+    var v=asDetailVehicle(segment);
+    return {vehicle:v==='—'?'':v,from,to,at:Number.isFinite(c.startMinute)?shiftInstant(x.date,c.startMinute):0,end:Number.isFinite(c.endMinute)?shiftInstant(x.date,c.endMinute):0};
+   }).filter(function(t){return t.at>0&&t.end>=t.at});
+   nextServices.push({at:b.start,end:b.end,vehicle:vehicle==='—'?'':vehicle,place:loc.short||x.service||first.from||'',firstPlace:firstLoc.short||first.from||x.service||'',firstAt:firstAt,firstEnd:firstEnd,firstTo:firstTo,tranches});
    if(b.start>now&&(!upcoming||b.start<upcoming.b.start))upcoming={r:x,b:b};
   }
  });
  nextServices.sort((a,b)=>a.at-b.at);
  var unique=[];
- nextServices.forEach(function(x){var last=unique[unique.length-1];if(last&&last.at===x.at){if(last.vehicle!==x.vehicle)last.vehicle='';if(last.place!==x.place)last.place='';if(last.firstPlace!==x.firstPlace)last.firstPlace='';if(last.firstAt!==x.firstAt)last.firstAt=0;if(last.firstEnd!==x.firstEnd)last.firstEnd=0;if(last.firstTo!==x.firstTo)last.firstTo='';if(last.end!==x.end)last.end=0}else unique.push(x)});
+ nextServices.forEach(function(x){var last=unique[unique.length-1];if(last&&last.at===x.at){if(last.vehicle!==x.vehicle)last.vehicle='';if(last.place!==x.place)last.place='';if(last.firstPlace!==x.firstPlace)last.firstPlace='';if(last.firstAt!==x.firstAt)last.firstAt=0;if(last.firstEnd!==x.firstEnd)last.firstEnd=0;if(last.firstTo!==x.firstTo)last.firstTo='';if(last.end!==x.end)last.end=0;if(JSON.stringify(last.tranches)!==JSON.stringify(x.tranches))last.tranches=[]}else unique.push(x)});
  nextServices=unique.slice(0,64);
  var stamp=function(t){return new Date(t).toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Europe/Zurich'})};
  var out={loaded:true,snapshotVersion:4,kind:'idle',label:'',place:'',position:'',positionDetail:'',nextPosition:'',target:0,nextAt:upcoming?.b.start||0,nextServices:nextServices,dutyAt:bounds?.start||0,dutyEnd:bounds?.end||0,phaseVehicle:'',phasePlace:'',phaseAt:0,phaseEnd:0,phaseTo:''};
