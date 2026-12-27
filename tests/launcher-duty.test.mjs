@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const code=fs.readFileSync('tl-tranche-route-v148.js','utf8');
+const code=fs.readFileSync('tl-tranche-route-v149.js','utf8');
 const ctx=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},navigator:{onLine:true,userAgent:''},window:{}});
 vm.runInContext(code.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({phaseForDay,timeAt,workVisible});'),ctx);
 const api=ctx.window.asTrancheRoute;
@@ -13,6 +13,8 @@ const reserve={...r,id:'reserve',start:'21:00',end:'00:15',service:'DP',destinat
 const scope=vm.createContext({Date,Intl,window:{asTrancheRoute:api},navigator:{userAgent:'normal'},asTLServiceLine:s=>s.line,asTLOfficialPlace:()=>null,asTLStopLabel:s=>s,asDetailVehicle:s=>s.vehicle,absenceCode:()=>false,serviceTranches:r=>r.segments,asAndroidServicePlace:s=>({short:s}),asLateDuty:()=>false,shiftInstant:(d,m)=>api.timeAt(d,m),localStorage:{getItem:()=>null},reminderLead:()=>60});
 vm.runInContext(fn('readTLHours','asTLTimingText')+fn('asDutyId','asOwnTrancheContexts')+fn('asDutyBounds','asPrepMinutes')+fn('asLauncherDutyState','reminderLead'),scope);
 const t=(h,m)=>api.timeAt(date,h*60+m),get=(h,m,v=null,own=[r])=>scope.asLauncherDutyState(t(h,m),own,v);
+let far=get(0,0);assert.equal(far.kind,'idle');assert.equal(far.nextAt,t(4,57));assert.equal(far.nextServices.length,1);assert.equal(far.nextServices[0].vehicle,'41-02');assert.equal(far.nextServices[0].place,'BO');
+let duplicate=get(0,0,null,[r,{...r,id:'other',service:'DP',segments:[{...r.segments[0],vehicle:'18-01',from:'DP'}]}]);assert.equal(duplicate.nextServices[0].vehicle,'');assert.equal(duplicate.nextServices[0].place,'');
 let v=get(4,56);assert.equal(v.kind,'before');assert.equal(v.target,t(4,57));assert.equal(v.place,'BO - 04:57');
 v=get(4,57);assert.equal(v.kind,'prep');assert.equal(v.target,t(5,10));assert.equal(v.target-t(4,57),13*60000);assert.equal(v.position,'Sortie à 05:10');
 v=get(5,10);assert.equal(v.kind,'tranche');assert.equal(v.target,0);
