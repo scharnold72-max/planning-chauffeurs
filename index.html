@@ -2802,9 +2802,16 @@ function updateBreakCountdown(){
     if(phase.kind==='closing')place=duty.r.destination||c.to||place;
     markup=asDutyRow(label,place,clock,phase.target,now,icon);
    }else markup=asDutyRow(label,place,'',null,now,icon,true);
+   if(phase.approach&&['pause','transfer'].includes(phase.kind)&&work?.title&&work.before){
+    title=work.title;detail=work.detail||'';
+   }
    markup='<div class="as-relay-banner break-reprise as-duty-work">'+markup+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(title)+'</span>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div></div>';
+   if(phase.nextBus){
+    var n=phase.nextBus;
+    markup=markup.slice(0,-6)+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc('Tranche '+n.index+' · '+n.title)+'</span>'+(n.detail?'<span>'+esc(n.detail.replace(/^Avant la relève · Tranche \d+(?: · )?/,''))+'</span>':'')+'</div></div>';
+   }
    // Keep the optional relay information separate from the duty/position status.
-   if(['pause','transfer'].includes(phase.kind)){
+   if(['pause','transfer'].includes(phase.kind)&&!phase.approach){
     var pause=active.find(function(x){return x.r===duty.r&&x.info&&(x.info.position||x.info.arrived)});
     if(pause){
      var d=pause.info,relay=pause.relay,vers=asRelayVers(relay,segment);
@@ -5076,7 +5083,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=144',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=145',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7338,7 +7345,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v144.js" defer></script>
+<script src="./tl-tranche-route-v145.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
