@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const filename='tl-tranche-route-v147.js';
+const filename='tl-tranche-route-v148.js';
 const src=fs.readFileSync(filename,'utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
 vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({reserveTranche,prepareContext,daySelection,positionDetails,timeAt});'),context);

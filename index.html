@@ -2547,6 +2547,57 @@ if(asAndroidApp){
   }catch(e){return {error:String(e)};}
  };
 }
+// Minimal read-only duty snapshot for the visible, authenticated Android Launcher.
+function asLauncherDutyState(now, own, view){
+ var r=null,bounds=null,upcoming=null;
+ own.filter(x=>!absenceCode(x)).forEach(function(x){
+  var b=asDutyBounds(x);if(!b)return;
+  if(b.start<=now&&(now<b.end||asLateDuty(x,now,b))&&(!bounds||b.start>bounds.start)){r=x;bounds=b}
+  if(b.start>now&&(!upcoming||b.start<upcoming.b.start))upcoming={r:x,b:b};
+ });
+ var stamp=function(t){return new Date(t).toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Europe/Zurich'})};
+ var out={loaded:true,kind:'idle',label:'',place:'',position:'',nextPosition:'',target:0,nextAt:upcoming?.b.start||0};
+ if(!r){
+  if(upcoming&&upcoming.b.start-now<=reminderLead('work')*60000){
+   var first=upcoming.b.ss[0]||{},loc=asAndroidServicePlace(upcoming.r.service||first.from||'',first);
+   return {...out,kind:'before',label:'Début du service',place:(loc.short||upcoming.r.service||first.from||'')+' - '+stamp(upcoming.b.start),target:upcoming.b.start};
+  }
+  return out;
+ }
+ var p=window.asTrancheRoute?.phaseForDay(asTrancheContexts(r,bounds.ss),now,view);
+ if(!p||p.hidden||p.kind==='finished'||p.kind==='before')return out;
+ var c=p.related?.c||{}, seg=bounds.ss[(c.index||1)-1]||{},w=view&&view.date===r.date&&view.dutyId===asDutyId(r)&&view.index===c.index&&now-(view.viewAt||0)<20000?view:null;
+ var loc=asAndroidServicePlace(seg.from,seg).short||seg.from||'';
+ out.kind=p.kind;
+ if(p.nextService){
+  out.label=p.nextService.label;out.place=p.nextService.place+' - '+p.nextService.clock;out.target=p.nextService.target;
+  if(p.approach&&w?.before&&w.title)out.position=w.title;
+ }else if(p.kind==='tranche'){
+  out.label='Tranche '+c.index+(asDetailVehicle(seg)?' - '+asDetailVehicle(seg):'');
+  out.place=(c.startText||'—')+' - '+(c.endText||'—');
+  out.position=w?.title||(c.fromDepot&&now<c.start+60000?'Sortie · '+c.depotName:'Recherche de la position…');
+ }else if(p.kind==='reserve'){
+  out.label='Réserve';out.place=loc+' · '+(c.startText||'—')+' - '+(c.endText||'—');out.position='Aucune ligne attribuée';
+ }else{
+  out.label={prep:'Préparation du bus',initial:'Début de tranche',pause:'Pause',transfer:'Déplacement',closing:'Fin de service'}[p.kind]||p.text||'Service';
+  if(p.kind==='closing')loc=r.destination||c.to||loc;
+  out.target=Number.isFinite(p.target)&&p.target>now?p.target:0;
+  out.place=[loc,out.target?stamp(out.target):''].filter(Boolean).join(' - ');
+  out.position=p.kind==='prep'?'Sortie à '+stamp(p.target):'';
+ }
+ if(p.nextBus)out.nextPosition='Tranche '+p.nextBus.index+' · '+p.nextBus.title;
+ return out;
+}
+if(/\bASLauncherAndroid\//.test(navigator.userAgent)){
+ window.asLauncherDutySnapshot=function(){
+  if(!sessionToken||!personalDriver)return document.body.classList.contains('as-session-resuming')?{loaded:false}:{loaded:false,logout:true};
+  if(personalDriver!=='Arnold')return {loaded:false,wrong:true};
+  if(!loaded||asStartingAccount===sessionToken)return {loaded:false};
+  window.asLauncherDutyHeartbeat=Date.now();
+  updateWorkPosition();
+  return asLauncherDutyState(Date.now(),records.filter(r=>r.driver===personalDriver),asWorkView);
+ };
+}
 function reminderLead(kind){
  var stored=localStorage.getItem('tl-reminder:'+personalDriver+':'+kind);
  return stored!==null&&/^\d+$/.test(stored)&&Number(stored)<=1440?Number(stored):60;
@@ -5089,7 +5140,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=147',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=148',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7351,7 +7402,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v147.js" defer></script>
+<script src="./tl-tranche-route-v148.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
