@@ -116,7 +116,8 @@ function resolve(c){
  if(!m)return null;
  // Full official place names must agree; don't substitute a station in another commune.
  if(c.official&&norm(m.name)!==norm(c.official)&&![m.name,c.official].every(v=>/^prilly malley gare( arena)?$/.test(norm(v))))return null;
- if(c.quai&&m.quai&&norm(m.quai)!==norm(c.quai))return null;
+ // The relief code can name a quay that this line does not publish. The line lookup
+ // already keeps the quay the line actually serves, for example Sallaz on line 6.
  return m;
 }
 let active=null;

@@ -37,8 +37,12 @@
       if (exact.length) candidates = exact;
       else {
         const platforms = new Set(candidates.map(s => String(s[3] || '').toUpperCase()));
+        const lettered = [...platforms].filter(Boolean);
         // Only accept the line's stop when that platform has no letter in the timetable.
-        if (!(platforms.size === 1 && [...platforms][0] === '')) return null;
+        // A relief code can name another quay: line 6 serves Sallaz only on quay A,
+        // while SA2 is quay B. Keep the quay this line actually publishes.
+        if (lettered.length === 1) candidates = candidates.filter(s => String(s[3] || '').toUpperCase() === lettered[0]);
+        else if (!(platforms.size === 1 && [...platforms][0] === '')) return null;
       }
     }
     const refs = new Set(candidates.map(s => root(s[4])));
