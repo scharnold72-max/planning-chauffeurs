@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync('tl-tranche-route-v146.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v147.js','utf8');
 const ctx=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},navigator:{onLine:true},window:{}});
 vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({phaseForDay,daySelection,prepareContext,workChoice,countdown,timeAt,routeView});'),ctx);
 const api=ctx.window.asTrancheRoute;
@@ -30,7 +30,8 @@ check(5,9,'prep',/Préparation/,5,10);
 const route=check(5,10,'tranche',/Tranche 1/,9,36);
 assert.match(api.routeView(route.entry.c,null,t(5,10),route).name,/Sortie.*Borde/);
 check(9,35,'tranche',/Tranche 1/);
-check(9,36,'pause',/^Pause$/,10,31);
+const pause=check(9,36,'pause',/^Pause$/,10,31);
+assert.equal(pause.nextService.label,'Prochain service - 44-01');assert.equal(pause.nextService.place,'CR4');assert.equal(pause.nextService.clock,'10:44');assert.equal(pause.nextService.target,t(10,44));
 check(10,30,'pause',/^Pause$/,10,31);
 check(10,31,'transfer',/SA3 → CR4/,10,44);
 check(10,44,'tranche',/Tranche 2/,13,43);
