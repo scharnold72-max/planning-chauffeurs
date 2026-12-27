@@ -7692,7 +7692,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 @media(min-width:1100px) and (min-height:650px){
  html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar{grid-template-rows:76px repeat(5,64px)!important}
 }
-</style><style id="as-tl-menu-contrast-v141">
+</style><style id="as-tl-menu-contrast-v142">
 /* Mode TL uniquement : couples fond/texte cohérents, y compris menu ouvert et sous-menus. */
 html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader{
  --tl-menu-paper:#ffffff;--tl-menu-text:#17364f;--tl-menu-muted:#405c72;
@@ -7742,19 +7742,36 @@ html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asMenu butto
 html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asMenu button#asAccountLogout :is(strong,small,svg,.tl-icon){
  color:#902e3b!important;
 }
-/* La barre TL reste bleue ; le bouton actif est bleu foncé avec texte blanc. */
-html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > button:not(.mail-header-only){
- --unified-menu-ink:#fff;--bank-text:#fff;--compact-fg:#fff;color:#fff!important;
+/* Navigation : une couleur de premier plan et son fond doivent toujours rester associés.
+   Sélecteurs des boutons réels, plus spécifiques que les anciennes règles de survol. */
+html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar{
+ --as-nav-active-bg:var(--unified-date,#dcecf8);
+ --as-nav-active-ink:var(--unified-ink,#17364f);
 }
-html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > button:not(.mail-header-only) :is(span,small,strong,svg,#profileName),
-html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > button:not(.mail-header-only)::after{
+html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar{
+ --as-nav-active-bg:#dcecf8;--as-nav-active-ink:#17364f;
+}
+/* Mode TL : texte blanc sur la barre bleue, hors sélection. */
+html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > :is(#asSwitch,#scopeButton,#addQuick,#tlLinesQuick,#themeButton,#profileButton,#logoutQuick,#menuButton){
  color:#fff!important;
 }
-html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > button:not(.mail-header-only):is(:hover,:focus-visible,:active,[aria-expanded="true"],[aria-pressed="true"]){
- background:#004778!important;color:#fff!important;
+html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > :is(#asSwitch,#scopeButton,#addQuick,#tlLinesQuick,#themeButton,#profileButton,#logoutQuick,#menuButton) :is(span,small,strong,svg,#profileName,#scopeIcon,#themeButtonIcon,#asLogo){
+ color:#fff!important;
 }
-html[data-mode="tl"][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar > button:not(.mail-header-only):focus-visible{
- outline:2px solid #fff!important;outline-offset:-3px;
+/* Tous les thèmes, PC, mobile et clavier. L'ID du bouton participe à la spécificité. */
+html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:is(#asCompactToolbar) > :is(#asSwitch,#scopeButton,#addQuick,#tlLinesQuick,#themeButton,#profileButton,#logoutQuick,#menuButton):is(:hover,:focus-visible,:active,[aria-expanded="true"],[aria-pressed="true"]){
+ --unified-menu-ink:var(--as-nav-active-ink);--bank-text:var(--as-nav-active-ink);--compact-fg:var(--as-nav-active-ink);
+ background:var(--as-nav-active-bg)!important;color:var(--as-nav-active-ink)!important;-webkit-text-fill-color:currentColor!important;filter:none!important;text-shadow:none!important;
+}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:is(#asCompactToolbar) > :is(#asSwitch,#scopeButton,#addQuick,#tlLinesQuick,#themeButton,#profileButton,#logoutQuick,#menuButton):is(:hover,:focus-visible,:active,[aria-expanded="true"],[aria-pressed="true"]) :is(span,small,strong,svg,#profileName,#scopeIcon,#themeButtonIcon,#asLogo),
+html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:is(#asCompactToolbar) > :is(#asSwitch,#scopeButton,#addQuick,#tlLinesQuick,#themeButton,#profileButton,#logoutQuick,#menuButton):is(:hover,:focus-visible,:active,[aria-expanded="true"],[aria-pressed="true"])::after{
+ color:var(--as-nav-active-ink)!important;-webkit-text-fill-color:currentColor!important;
+}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:is(#asCompactToolbar) > #profileButton:is(:hover,:focus-visible,:active,[aria-expanded="true"],[aria-pressed="true"]) .as-bank-icon circle{
+ fill:var(--as-nav-active-bg)!important;
+}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:is(#asCompactToolbar) > :is(#asSwitch,#scopeButton,#addQuick,#tlLinesQuick,#themeButton,#profileButton,#logoutQuick,#menuButton):focus-visible{
+ outline:2px solid var(--as-nav-active-ink)!important;outline-offset:-3px;
 }
 </style>
 </body></html>
