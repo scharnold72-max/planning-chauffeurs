@@ -5173,7 +5173,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=154',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=155',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7742,8 +7742,8 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .service-actio
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-real{grid-column:1/-1!important;justify-self:center;text-align:center;font-size:13px;line-height:1.25;padding:0 0 2px}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below{grid-template-columns:minmax(0,1fr)!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below span{grid-column:1!important}
-#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .shift-countdown-row.as-duty-row{grid-template-columns:auto auto minmax(0,1fr) auto!important;gap:5px!important}
-#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .timer-symbol{display:inline-flex!important;grid-column:1!important;font-size:17px!important}
+#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .shift-countdown-row.as-duty-row{grid-template-columns:auto auto minmax(0,1fr) auto!important;gap:8px!important}
+#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .timer-symbol{display:inline-flex!important;grid-column:1!important;font-size:17px!important;width:25px!important;min-width:25px!important;justify-content:center!important;margin-right:4px!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .as-duty-label{grid-column:2!important;font-size:clamp(13px,3.5vw,16px)!important;font-weight:400!important;white-space:nowrap}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .as-duty-place{grid-column:3!important;font-size:clamp(13px,3.5vw,16px)!important;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .shift-countdown-time{grid-column:4!important;font-size:clamp(15px,4.2vw,20px)!important;font-weight:600!important;white-space:nowrap}

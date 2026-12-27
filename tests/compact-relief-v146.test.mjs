@@ -29,4 +29,5 @@ assert.match(row,/☕/);assert.match(row,/20-01/);assert.doesNotMatch(row,/Proch
 assert.doesNotMatch(page.asDutyRow('20-01','14:08 - 18:00','',null,now,'',true),/shift-countdown-time/);
 assert.match(html,/pauseVehicle,nextService.place,nextService.clock,nextService.target,now,phase.kind==='pause'\?'☕':'🚌'/);
 assert.match(src,/time=countdown\(nextService.target,now\)/);
+assert.match(html,/timer-symbol\{display:inline-flex!important;grid-column:1!important;font-size:17px!important;width:25px!important;min-width:25px!important;justify-content:center!important;margin-right:4px!important/);
 console.log('OK 2-line relief, scheduled countdown, next-stop time and delay, no previous departure, no driving countdown');
