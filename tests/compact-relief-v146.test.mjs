@@ -24,9 +24,9 @@ assert.match(api.compactDayPosition({...p,label:'À l’arrêt (estimé) · dép
 const html=fs.readFileSync('index.html','utf8'),extract=(name,next)=>html.slice(html.indexOf('function '+name+'('),html.indexOf('function '+next+'('));
 const page=vm.createContext({esc:s=>String(s).replace(/</g,'&lt;')});
 vm.runInContext(extract('asDutyClock','asDutyReserve')+extract('asDutyRow','asDutyBounds'),page);
-const row=page.asDutyRow(next.label,next.place,next.clock,next.target,now,'',false,' ');
-assert.match(row,/Prochain service - 20-01/);assert.match(row,/CHM 14:08/);assert.match(row,/00:04:03/);
+const row=page.asDutyRow('20-01',next.place,next.clock,next.target,now,'☕',false,' ');
+assert.match(row,/☕/);assert.match(row,/20-01/);assert.doesNotMatch(row,/Prochain service/);assert.match(row,/CHM 14:08/);assert.match(row,/00:04:03/);
 assert.doesNotMatch(page.asDutyRow('20-01','14:08 - 18:00','',null,now,'',true),/shift-countdown-time/);
-assert.match(html,/nextService.label,nextService.place,nextService.clock,nextService.target,now/);
+assert.match(html,/pauseVehicle,nextService.place,nextService.clock,nextService.target,now,phase.kind==='pause'\?'☕':'🚌'/);
 assert.match(src,/time=countdown\(nextService.target,now\)/);
 console.log('OK 2-line relief, scheduled countdown, next-stop time and delay, no previous departure, no driving countdown');

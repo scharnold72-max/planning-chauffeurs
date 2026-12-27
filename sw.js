@@ -1,6 +1,6 @@
-// AS Calendrier V152 — one immutable application snapshot per service worker.
+// AS Calendrier V154 — one immutable application snapshot per service worker.
 // A waiting worker activates when the old clients close. No private API caching.
-const CACHE='planning-grillos-v152-snapshot';
+const CACHE='planning-grillos-v154-snapshot';
 const SCOPE=self.registration.scope;
 const FILES=['./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png','./tl-lines-v71.js','./tl-relay-v67.js','./tl-relay-schedule-v1.json','./tl-deplacements-v63.js','./tl-tranche-route-v152.js'];
 const urls=FILES.map(p=>new URL(p,SCOPE));
