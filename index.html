@@ -2568,11 +2568,11 @@ function asLauncherDutyState(now, own, view){
  nextServices.forEach(function(x){var last=unique[unique.length-1];if(last&&last.at===x.at){if(last.vehicle!==x.vehicle)last.vehicle='';if(last.place!==x.place)last.place='';if(last.firstPlace!==x.firstPlace)last.firstPlace='';if(last.firstAt!==x.firstAt)last.firstAt=0;if(last.firstEnd!==x.firstEnd)last.firstEnd=0;if(last.firstTo!==x.firstTo)last.firstTo='';if(last.end!==x.end)last.end=0}else unique.push(x)});
  nextServices=unique.slice(0,64);
  var stamp=function(t){return new Date(t).toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Europe/Zurich'})};
- var out={loaded:true,snapshotVersion:3,kind:'idle',label:'',place:'',position:'',nextPosition:'',target:0,nextAt:upcoming?.b.start||0,nextServices:nextServices,dutyAt:bounds?.start||0,dutyEnd:bounds?.end||0,phaseVehicle:'',phasePlace:'',phaseAt:0,phaseEnd:0,phaseTo:''};
+ var out={loaded:true,snapshotVersion:4,kind:'idle',label:'',place:'',position:'',positionDetail:'',nextPosition:'',target:0,nextAt:upcoming?.b.start||0,nextServices:nextServices,dutyAt:bounds?.start||0,dutyEnd:bounds?.end||0,phaseVehicle:'',phasePlace:'',phaseAt:0,phaseEnd:0,phaseTo:''};
  if(!r){
   if(upcoming&&upcoming.b.start-now<=reminderLead('work')*60000){
    var first=upcoming.b.ss[0]||{},loc=asAndroidServicePlace(upcoming.r.service||first.from||'',first);
-   return {...out,kind:'before',label:'Début du service',place:(loc.short||upcoming.r.service||first.from||'')+' - '+stamp(upcoming.b.start),target:upcoming.b.start};
+   return {...out,kind:'before',label:'Début du service',place:(loc.short||upcoming.r.service||first.from||'')+' '+stamp(upcoming.b.start),target:upcoming.b.start};
   }
   return out;
  }
@@ -2589,19 +2589,19 @@ function asLauncherDutyState(now, own, view){
  out.phaseTo=asAndroidServicePlace(seg.to||'',seg).short||seg.to||'';
  if(p.nextService){
   out.phasePlace=p.nextService.place||loc;out.phaseAt=p.nextService.target||0;
-  out.label=p.nextService.label;out.place=p.nextService.place+' - '+p.nextService.clock;out.target=p.nextService.target;
-  if(p.approach&&w?.before&&w.title)out.position=w.title;
+  out.label=p.nextService.label;out.place=p.nextService.place+' '+p.nextService.clock;out.target=p.nextService.target;
+  if(p.approach&&w?.before&&w.title){out.position=w.title;out.positionDetail=w.positionDetail||'';}
  }else if(p.kind==='tranche'){
-  out.label='Tranche '+c.index+(asDetailVehicle(seg)?' - '+asDetailVehicle(seg):'');
-  out.place=(c.startText||'—')+' - '+(c.endText||'—');
-  out.position=w?.title||(c.fromDepot&&now<c.start+60000?'Sortie · '+c.depotName:'Recherche de la position…');
+  out.label=out.phaseVehicle||'Tranche '+c.index;
+  out.place=[loc,c.startText||'—'].filter(Boolean).join(' ')+' - '+[c.endText||'—',out.phaseTo].filter(Boolean).join(' ');
+  out.position=w?.title||(c.fromDepot&&now<c.start+60000?'Sortie · '+c.depotName:'Recherche de la position…');out.positionDetail=w?.positionDetail||'';
  }else if(p.kind==='reserve'){
   out.label='Réserve';out.place=loc+' · '+(c.startText||'—')+' - '+(c.endText||'—');out.position='Aucune ligne attribuée';
  }else{
   out.label={prep:'Préparation du bus',initial:'Début de tranche',pause:'Pause',transfer:'Déplacement',closing:'Fin de service'}[p.kind]||p.text||'Service';
   if(p.kind==='closing')loc=r.destination||c.to||loc;
   out.target=Number.isFinite(p.target)&&p.target>now?p.target:0;
-  out.place=[loc,out.target?stamp(out.target):''].filter(Boolean).join(' - ');
+  out.place=[loc,out.target?stamp(out.target):''].filter(Boolean).join(' ');
   out.position=p.kind==='prep'?'Sortie à '+stamp(p.target):'';
  }
  if(p.nextBus)out.nextPosition='Tranche '+p.nextBus.index+' · '+p.nextBus.title;
@@ -2693,9 +2693,9 @@ function updateShiftCountdown(){
  if(!upcoming.length){panel.classList.add('hidden');host.innerHTML='';return}
  host.innerHTML=upcoming.map(function(x){
   var first=serviceTranches(x.r)[0]||{};
-  var target=shiftInstant(x.r.date,trancheMinutes(x.start)),label='Service',clock=x.start;
+  var target=shiftInstant(x.r.date,trancheMinutes(x.start)),label='Début du service',clock=x.start;
   var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
-  return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><span class="as-duty-label">'+label+'</span><span class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</span></div>';
+  return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><span class="as-duty-label">'+label+'</span><span class="as-duty-place">'+esc(place)+' '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</span></div>';
  }).join('');
  panel.classList.remove('hidden');
 }
@@ -2812,7 +2812,7 @@ function asDutyReserve(s){
  return !!from&&from===to&&!assigned.test(line)&&!assigned.test(vehicle)&&[line,vehicle].every(function(v){return !v||/^(?:[-–—]+|r[eé]serve|res|rsv|r)$/i.test(v)});
 }
 function asDutyRow(label,place,clock,target,now,icon,spanOnly,separator){
- var mid=spanOnly?esc(place):esc(place)+esc(separator||' - ')+esc(clock);
+ var mid=spanOnly?esc(place):esc([place,clock].filter(Boolean).join(separator||' '));
  var time=spanOnly?'':'<span class="shift-countdown-time" aria-label="'+esc(label)+'">'+asDutyClock(target,now)+'</span>';
  return '<div class="shift-countdown-row as-duty-row break-reprise'+(spanOnly?' as-duty-span':'')+'"><span class="timer-symbol" aria-hidden="true">'+icon+'</span><span class="as-duty-label">'+esc(label)+'</span><span class="as-duty-place">'+mid+'</span>'+time+'</div>';
 }
@@ -2870,10 +2870,11 @@ function updateBreakCountdown(){
    var label={prep:'Préparation',initial:'Service',pause:'Pause',transfer:'Déplacement',closing:'Fin de service',reserve:'Réserve',tranche:asDetailVehicle(segment)||asTLServiceLine(segment)||'Tranche'}[phase.kind]||'Service';
    var title=phase.text||'',detail=phase.detail||'',icon=phase.kind==='pause'?'☕':'🚌';
    if(phase.kind==='tranche'||phase.kind==='reserve'){
-    var planned=(c.startText||'—')+' - '+(c.endText||'—');
-    markup=asDutyRow(label,phase.kind==='reserve'?place+' '+planned:planned,'',null,now,icon,true);
+    var to=asAndroidServicePlace(segment.to||'',segment).short||segment.to||'';
+    var planned=[place,c.startText||'—'].filter(Boolean).join(' ')+' - '+[c.endText||'—',to].filter(Boolean).join(' ');
+    markup=asDutyRow(label,planned,'',null,now,icon,true);
     if(phase.kind==='reserve'){title='Réserve · '+c.depotName;detail='Aucune ligne attribuée'}
-    else if(work&&work.title&&now-(work.viewAt||0)<20000){title=work.title;detail=work.detail||''}
+    else if(work&&work.title&&now-(work.viewAt||0)<20000){title=work.title;detail=work.positionDetail||''}
     else {title=c.fromDepot&&now<c.start+60000?'Sortie · '+c.depotName:'Recherche de la position…';detail='Tranche '+c.index}
    }else if(Number.isFinite(phase.target)){
     var time=new Date(phase.target),clock=String(time.getHours()).padStart(2,'0')+':'+String(time.getMinutes()).padStart(2,'0');
@@ -2882,12 +2883,9 @@ function updateBreakCountdown(){
    }else markup=asDutyRow(label,place,'',null,now,icon,true);
    var nextService=phase.nextService,compactRelief=!!nextService;
    if(compactRelief){
-    markup=asDutyRow(nextService.label,nextService.place,nextService.clock,nextService.target,now,'',false,' - ');
-    title=phase.approach&&work?.title&&work.before?work.title:'';
-    detail='';
-   }else if(phase.kind==='tranche'&&work?.marked){
-    // No departure-from line in the compact banner; keep the detailed fiche unchanged.
-    detail='';
+    markup=asDutyRow(nextService.label,nextService.place,nextService.clock,nextService.target,now,'',false,' ');
+    title=phase.approach&&work?.title&&work.before&&now-(work.viewAt||0)<20000?work.title:'';
+    detail=title?work.positionDetail||'':'';
    }
    markup='<div class="as-relay-banner break-reprise as-duty-work'+(compactRelief?' as-relief-compact':'')+'">'+markup+((title||detail)?'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(title)+'</span>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div>':'')+'</div>';
    if(phase.nextBus){
@@ -2905,6 +2903,12 @@ function updateBreakCountdown(){
     }
    }
   }
+ }
+ if(duty&&!markup&&now<duty.bounds.end){
+  // A missing route/invalid tranche must not turn the service banner off during working hours.
+  asDutyPhase='unknown';
+  var span=[duty.r.service||'',duty.r.start||''].filter(Boolean).join(' ')+' - '+[duty.r.end||'',duty.r.destination||''].filter(Boolean).join(' ');
+  markup='<div class="as-relay-banner break-reprise as-duty-work">'+asDutyRow('Service en cours',span,'',null,now,'🚌',true)+'</div>';
  }
  if(!markup){host.innerHTML='';panel.classList.add('hidden');asPaintWorkPosition();return}
  if(host.innerHTML!==markup){
@@ -7429,7 +7433,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v151.js" defer></script>
+<script src="./tl-tranche-route-v152.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
@@ -7732,13 +7736,14 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .service-actio
 </style>
 <style id="as-work-duty-band">
 #swipeArea #liveTimers #breakCountdown .as-duty-work .shift-countdown-row.as-duty-row.as-duty-span{grid-template-columns:auto auto minmax(0,1fr)!important}
+#swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-span .as-duty-place{white-space:nowrap;font-size:clamp(11px,3.5vw,16px)!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-real{grid-column:1/-1!important;justify-self:center;text-align:center;font-size:13px;line-height:1.25;padding:0 0 2px}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below{grid-template-columns:minmax(0,1fr)!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below span{grid-column:1!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .shift-countdown-row.as-duty-row{grid-template-columns:auto minmax(0,1fr) auto!important;gap:4px!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .timer-symbol{display:none!important}
-#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .as-duty-label{grid-column:1!important;font-size:clamp(10px,2.9vw,14px)!important;font-weight:600!important}
-#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .as-duty-place{grid-column:2!important;font-size:clamp(11px,3vw,14px)!important;min-width:0;overflow-wrap:anywhere}
+#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .as-duty-label{grid-column:1!important;font-size:clamp(10px,2.9vw,14px)!important;font-weight:600!important;white-space:nowrap}
+#swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .as-duty-place{grid-column:2!important;font-size:clamp(10px,3vw,14px)!important;min-width:0;white-space:nowrap;overflow-wrap:normal;text-align:center}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-duty-row .shift-countdown-time{grid-column:3!important;font-size:clamp(13px,3.6vw,18px)!important;font-weight:600!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-relay-below{padding-top:4px!important;gap:0!important}
 #swipeArea #liveTimers #breakCountdown .as-duty-work.as-relief-compact .as-relay-below .as-relay-vehicle{font-size:clamp(11px,3.1vw,14px)!important;font-weight:600!important}

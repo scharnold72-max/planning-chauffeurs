@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync('tl-tranche-route-v151.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v152.js','utf8');
 const ctx=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
 vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun});'),ctx);
 const {routePosition,positionDetails,compactDayPosition,timeAt,readCall,mergeOjpRun}=ctx.window.asTrancheRoute;
@@ -17,9 +17,21 @@ assert.equal(pos.stopIndex,1);assert.match(pos.text,/Départ estimé de Lausanne
 const departed={...run,checkedAt:t(2.5),calls:[{...calls[0],departure:timing(0,2.5,2.5)},calls[1]]};
 pos=routePosition(c,{runs:[departed]},false,t(2.6));assert.equal(pos.stopIndex,1);assert.match(pos.text,/Parti de Lausanne, gare à 16:42/);assert.match(pos.movement,/Parti de/);
 let details=positionDetails(c,{runs:[departed]},false,t(2.6));assert.match(details.status,/Prochain arrêt · Retard \+2 min/);assert.equal(details.time,'16:44');assert.match(details.movement,/Parti de Lausanne, gare/);
-assert.equal(compactDayPosition(details).name,'Prochain arrêt - Georgette à 16:42 - Retard +2 min');assert.equal(compactDayPosition(details).status,'');
+assert.equal(compactDayPosition(details).name,'Prochain arrêt - Georgette à 16:44 - Retard +2 min');assert.equal(compactDayPosition(details).status,'');
 pos=routePosition(c,{runs:[{...departed,checkedAt:t(4.1)}]},false,t(4.25));assert.match(pos.label,/À l’arrêt \(estimé\) · départ à 16:44/);
 pos=routePosition(c,{runs:[run]},true,t(2.2));assert.ok(!pos||pos.confirmedPresence===undefined);if(pos)assert.match(pos.source,/théorique|^$/);
+// At a confirmed stop the two lines must show different actual arrival and expected departure.
+const waiting={...run,checkedAt:t(2.2),calls:[{...calls[0],departure:timing(1,3)},calls[1]]};
+let waitingDetails=positionDetails(c,{runs:[waiting]},false,t(2.3));
+let card=compactDayPosition(waitingDetails);
+assert.match(card.name,/À l’arrêt - gare · Arrivée 16:42/);
+assert.equal(card.status,'Départ estimé à 16:43 - Retard +2 min');
+const plannedCalls=[{name:'Lausanne, Montolieu',ref:'mont',arrival:timing(0,NaN),departure:timing(0,NaN)},{name:'Lausanne, Abeilles',ref:'abeilles',arrival:timing(3,NaN),departure:timing(3,NaN)}];
+const nextCalls=[{name:'Lausanne, Abeilles',ref:'abeilles',arrival:timing(5,7),departure:timing(5,7)},{name:'Lausanne, Montolieu',ref:'mont',arrival:timing(8,10),departure:timing(8,10)}];
+let layover=positionDetails(c,{linked:true,runs:[{...run,checkedAt:t(4),calls:plannedCalls},{...run,checkedAt:t(4),calls:nextCalls}]},false,t(4));
+card=compactDayPosition(layover);assert.match(card.name,/Battement prévu - Abeilles · Arrivée prévue 16:43/);assert.equal(card.status,'Départ estimé à 16:47 - Retard +2 min');
+layover=positionDetails(c,{linked:true,runs:[{...run,checkedAt:t(4),calls:plannedCalls},{...run,checkedAt:t(4),calls:nextCalls}]},true,t(4));
+assert.match(compactDayPosition(layover).status,/Départ prévu à 16:45$/);assert.doesNotMatch(compactDayPosition(layover).status,/Retard|À l’heure/);
 const newer={...departed,calls:[{...calls[0],vehicleAtStop:false,departure:timing(0,2.5)},calls[1]]};
 const merged=mergeOjpRun(departed,newer);assert.equal(merged.calls[0].departure.actual,t(2.5));assert.equal(merged.calls[0].vehicleAtStop,false);
 assert.equal(mergeOjpRun(departed,{...newer,journey:'other'}).calls[0].departure.actual,NaN);

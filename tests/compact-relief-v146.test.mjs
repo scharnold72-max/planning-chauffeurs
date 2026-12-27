@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync('tl-tranche-route-v151.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v152.js','utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},navigator:{onLine:true},window:{}});
 vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({compactDayPosition,nextServiceForPhase,countdown,timeAt,positionDetails});'),context);
 const api=context.window.asTrancheRoute;
@@ -16,16 +16,16 @@ assert.equal(api.nextServiceForPhase({kind:'transfer',related:{c},approach:{}},n
 
 assert.equal(api.countdown(start,now),'00:04:03');
 const p={label:'Prochain arrêt',name:'Lausanne, Chauderon',time:'14:10',plannedTime:'14:08',delay:'Retard +2 min',source:'Estimation OJP',movement:'Parti de la Gare à 14:02',phase:'travel'};
-assert.equal(api.compactDayPosition(p).name,'Prochain arrêt - Chauderon à 14:08 - Retard +2 min');
+assert.equal(api.compactDayPosition(p).name,'Prochain arrêt - Chauderon à 14:10 - Retard +2 min');
 assert.equal(api.compactDayPosition(p).status,'');
 assert.doesNotMatch(api.compactDayPosition(p).name,/Parti|Gare/);
 assert.equal(api.compactDayPosition({...p,source:'Position théorique · horaire prévu',delay:''}).name,'Horaire prévu - Prochain arrêt - Chauderon à 14:08');
-assert.match(api.compactDayPosition({...p,label:'À l’arrêt (estimé) · départ à 14:10'}).name,/À l’arrêt \(estimé\) - Chauderon à 14:08/);
+assert.match(api.compactDayPosition({...p,label:'À l’arrêt (estimé) · départ à 14:10',phase:'atStop',arrival:{time:'14:10',kind:'estimated'},departure:{time:'14:11',kind:'estimated',delay:'Retard +3 min'}}).name,/À l’arrêt \(estimé\) - Chauderon · Arrivée estimée 14:10/);
 const html=fs.readFileSync('index.html','utf8'),extract=(name,next)=>html.slice(html.indexOf('function '+name+'('),html.indexOf('function '+next+'('));
 const page=vm.createContext({esc:s=>String(s).replace(/</g,'&lt;')});
 vm.runInContext(extract('asDutyClock','asDutyReserve')+extract('asDutyRow','asDutyBounds'),page);
-const row=page.asDutyRow(next.label,next.place,next.clock,next.target,now,'',false,' - ');
-assert.match(row,/Prochain service - 20-01/);assert.match(row,/CHM - 14:08/);assert.match(row,/00:04:03/);
+const row=page.asDutyRow(next.label,next.place,next.clock,next.target,now,'',false,' ');
+assert.match(row,/Prochain service - 20-01/);assert.match(row,/CHM 14:08/);assert.match(row,/00:04:03/);
 assert.doesNotMatch(page.asDutyRow('20-01','14:08 - 18:00','',null,now,'',true),/shift-countdown-time/);
 assert.match(html,/nextService.label,nextService.place,nextService.clock,nextService.target,now/);
 assert.match(src,/time=countdown\(nextService.target,now\)/);
