@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const filename='tl-tranche-route-v143.js';
+const filename='tl-tranche-route-v144.js';
 const src=fs.readFileSync(filename,'utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({reserveTranche,prepareContext,daySelection,positionDetails,timeAt});'),context);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({reserveTranche,prepareContext,daySelection,positionDetails,timeAt});'),context);
 const {reserveTranche,prepareContext,daySelection,positionDetails,timeAt}=context.window.asTrancheRoute;
 const date='2026-12-26';
 const reserve=prepareContext({index:2,date,from:'DP',to:'DP',line:'',vehicle:'—',startMinute:21*60,endMinute:1440});

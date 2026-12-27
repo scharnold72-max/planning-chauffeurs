@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync('tl-tranche-route-v143.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v144.js','utf8');
 const clock=Date.now();
 const ctx=vm.createContext({
  Date,Intl,console,document:{createElement:()=>({}),head:{append:()=>{}},hidden:false},window:{},
  navigator:{onLine:true},setInterval,clearInterval,
  DOMParser:class {parseFromString(xml){return docs.get(xml);}}
 });
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});',
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});',
  'window.asTrancheRoute=Object.freeze({attach,parse,timeAt,day,stopMatches,sameVehicle,findEnd,renderRun,load,setActive:a=>active=a});'),ctx);
 const api=ctx.window.asTrancheRoute;
 const today=api.day(clock),future=api.day(clock+30*86400000);

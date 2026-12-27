@@ -2554,24 +2554,34 @@ function reminderLead(kind){
 function shiftInstant(date, minutes){
  var time=fromKey(date);time.setHours(0,minutes,0,0);return time.getTime();
 }
+function asDutyId(r){return JSON.stringify([r.date,r.driver,r.id])}
+function asTrancheContexts(r,ss){
+ var out=[],lastStart=null,dutyStart=trancheMinutes(r.start),dutyEnd=trancheMinutes(r.end),timing=asTLTiming(r,ss);
+ if(dutyStart===null&&ss[0])dutyStart=trancheMinutes(ss[0].start);
+ ss.forEach(function(t,i){
+  var start=trancheMinutes(t.start),end=trancheMinutes(t.end),previous=lastStart===null?dutyStart:lastStart;
+  if(start!==null&&previous!==null){while(start<previous)start+=1440}
+  if(start!==null)lastStart=start;
+  if(start!==null&&end!==null){while(end<start)end+=1440}
+  var line=asTLServiceLine(t),from=asTLOfficialPlace(t.from),to=asTLOfficialPlace(t.to),gap=timing.gaps.find(function(g){return g.index===i});
+  out.push({index:i+1,date:r.date,dutyId:asDutyId(r),dutyStartMinute:dutyStart,dutyEndMinute:null,dutyFrom:r.service||ss[0]?.from||'',dutyTo:r.destination||ss[ss.length-1]?.to||'',
+   prepMinutes:i===0?(asDepotCode(t.from)&&asDepotVehicle(t)&&start!==null&&dutyStart!==null?start-dutyStart:0):asDepotPrep(ss,i),
+   gapKnown:!!gap?.known,transferMinutes:gap?.known?gap.transfer:0,
+   line:String(line||'').replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),storedLine:String(t.line||'').trim(),
+   from:t.from||'—',to:t.to||'—',startText:t.start||'—',endText:t.end||'—',
+   startMinute:start,endMinute:end,fromLabel:asTLStopLabel(t.from,t),toLabel:asTLStopLabel(t.to,t),
+   fromOfficial:from?.stop||'',toOfficial:to?.stop||'',fromQuai:from?.quai||'',toQuai:to?.quai||''});
+ });
+ var final=out[out.length-1]?.endMinute;
+ if(dutyEnd===null)dutyEnd=final;
+ if(dutyEnd!=null&&lastStart!=null){while(dutyEnd<lastStart)dutyEnd+=1440;if(final!=null)dutyEnd=Math.max(dutyEnd,final)}
+ out.forEach(function(c){c.dutyEndMinute=dutyEnd});
+ return out;
+}
 function asOwnTrancheContexts(){
  var now=Date.now(),driver=personalDriver,dates=[key(new Date(now)),key(new Date(now-86400000))],out=[];
  if(!driver)return out;
- records.filter(function(r){return dates.indexOf(r.date)!==-1&&r.driver===driver&&!absenceCode(r)}).forEach(function(r){
-  var ss=serviceTranches(r),lastStart=null;
-  ss.forEach(function(t,i){
-   var start=trancheMinutes(t.start),end=trancheMinutes(t.end);
-   if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440}
-   if(start!==null)lastStart=start;
-   if(start!==null&&end!==null){while(end<start)end+=1440}
-   var line=asTLServiceLine(t);
-   var from=asTLOfficialPlace(t.from),to=asTLOfficialPlace(t.to);
-   out.push({index:i+1,date:r.date,line:String(line||'').replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),storedLine:String(t.line||'').trim(),
-    from:t.from||'—',to:t.to||'—',startText:t.start||'—',endText:t.end||'—',
-    startMinute:start,endMinute:end,fromLabel:asTLStopLabel(t.from,t),toLabel:asTLStopLabel(t.to,t),
-    fromOfficial:from&&from.stop||'',toOfficial:to&&to.stop||'',fromQuai:from&&from.quai||'',toQuai:to&&to.quai||''});
-  });
- });
+ records.filter(function(r){return dates.indexOf(r.date)!==-1&&r.driver===driver&&!absenceCode(r)}).forEach(function(r){out.push(...asTrancheContexts(r,serviceTranches(r)))});
  return out;
 }
 var asWorkView=null;
@@ -2585,10 +2595,10 @@ function asWorkClock(value){
  return m?String(m[1]).padStart(2,'0')+':'+m[2]:'';
 }
 // Les heures de fin réelles ne sont enregistrées que par la saisie du conducteur.
-function asMatchingWork(r,index){return asWorkView&&asWorkView.date===r.date&&asWorkView.index===index+1?asWorkView:null}
+function asMatchingWork(r,index){return asWorkView&&asWorkView.date===r.date&&asWorkView.index===index+1&&(!asWorkView.dutyId||asWorkView.dutyId===asDutyId(r))?asWorkView:null}
 function asLateDuty(r,now,bounds){
  var w=asMatchingWork(r,bounds.ss.length-1);
- return !!(w&&w.late&&w.liveLate&&now>=bounds.end&&now<bounds.end+120*60000);
+ return !!(w&&w.late&&w.liveLate&&(!w.viewAt||now-w.viewAt<20000)&&now>=bounds.end&&now<bounds.end+120*60000);
 }
 function updateWorkPosition(){
  var api=window.asTrancheRoute;
@@ -2598,15 +2608,14 @@ function updateWorkPosition(){
 function updateShiftCountdown(){
  var panel=$('shiftCountdown'),host=$('shiftCountdownRows');if(!panel||!host)return;
  var now=Date.now(),driver=personalDriver;
- var upcoming=records.filter(function(r){return r.driver===driver})
+ var upcoming=records.filter(function(r){return r.driver===driver&&!absenceCode(r)})
  .map(function(r){var first=serviceTranches(r)[0],start=r.start,m=trancheMinutes(start);if(m===null&&first){start=first.start;m=trancheMinutes(start)}return {r:r,start:start,seconds:m===null?null:Math.ceil((shiftInstant(r.date,m)-now)/1000)}})
  .filter(function(x){return x.seconds!==null&&x.seconds>0&&x.seconds<=reminderLead('work')*60})
  .sort(function(a,b){return a.seconds-b.seconds});
  if(!upcoming.length){panel.classList.add('hidden');host.innerHTML='';return}
  host.innerHTML=upcoming.map(function(x){
-  var first=serviceTranches(x.r)[0]||{},depart=trancheMinutes(first.start),prep=first&&asDepotCode(first.from)&&asDepotVehicle(first)?13:0;
+  var first=serviceTranches(x.r)[0]||{};
   var target=shiftInstant(x.r.date,trancheMinutes(x.start)),label='Service',clock=x.start;
-  if(prep&&depart!==null){var departAt=shiftInstant(x.r.date,depart);if(now>=departAt-prep*60000&&now<departAt){label='Préparation';clock=asDepotClock(depart);target=departAt}}
   var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
   return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><span class="as-duty-label">'+label+'</span><span class="as-duty-place">'+esc(place)+' - '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</span></div>';
  }).join('');
@@ -2775,53 +2784,34 @@ function updateBreakCountdown(){
  var markup='';
  asDutyPhase='';
  if(duty){
-  var ss=duty.bounds.ss,phase=null,lastStart=null,starts=[];
-  ss.forEach(function(segment,i){
-   var start=trancheMinutes(segment.start),end=trancheMinutes(segment.end);
-   if(start===null||end===null)return;
-   if(lastStart!==null){while(start<lastStart)start+=1440}lastStart=start;starts[i]=start;
-   while(end<start)end+=1440;
-   var prep=asPrepMinutes(ss,i),startAt=shiftInstant(duty.r.date,start),endAt=shiftInstant(duty.r.date,end),prepAt=startAt-prep*60000;
-   if(prep&&now>=prepAt&&now<startAt)phase={kind:'prep',segment:segment,target:startAt,clock:asDepotClock(start)};
-   else if(now>=startAt&&now<endAt)phase={kind:'tranche',segment:segment,target:endAt,clock:asDepotClock(end),index:i};
-   else if(now>=endAt&&now<endAt+120*60000&&asMatchingWork(duty.r,i)&&asWorkView.liveLate)phase={kind:'tranche',segment:segment,target:endAt,clock:asDepotClock(end),index:i};
-  });
-  var pause=active.filter(function(x){return x.r===duty.r}).sort(function(a,b){return a.b.end-b.b.end})[0];
-  var holdLate=phase&&phase.kind==='tranche'&&asMatchingWork(duty.r,phase.index)&&asWorkView.liveLate;
-  if(pause&&(!phase||phase.kind!=='prep')&&!holdLate)phase={kind:'pause',pause:pause,segment:pause.b.segment,target:pause.b.end,clock:asDepotClock(trancheMinutes(pause.b.segment.start))};
-  if(!phase){
-   var next=ss.map(function(segment,i){var start=starts[i];if(start===undefined)return null;return {segment:segment,start:start,at:shiftInstant(duty.r.date,start)}}).filter(function(x){return x&&x.at>now}).sort(function(a,b){return a.at-b.at})[0];
-   if(next)phase={kind:'wait',segment:next.segment,target:next.at,clock:asDepotClock(next.start)};
-  }
-  if(phase){
-   asDutyPhase=phase.kind==='wait'?'before':phase.kind;
-   var place=asAndroidServicePlace(phase.segment.from,phase.segment).short||phase.segment.from||'—';
-   if(phase.kind==='tranche')place=asAndroidServicePlace(phase.segment.to,phase.segment).short||phase.segment.to||place;
-   var label=phase.kind==='prep'?'Préparation':phase.kind==='pause'?'Reprise':phase.kind==='wait'?'Service':'Tranche';
-   var icon=phase.kind==='pause'?'☕':'🚌';
-   if(phase.kind==='tranche'&&asDutyReserve(phase.segment)){
-    asDutyPhase='reserve';
-    label='Réserve';
-    place=(asAndroidServicePlace(phase.segment.from,phase.segment).short||phase.segment.from||'—')+' '+asDepotClock(trancheMinutes(phase.segment.start))+' - '+asDepotClock(trancheMinutes(phase.segment.end))+' '+(asAndroidServicePlace(phase.segment.to,phase.segment).short||phase.segment.to||'—');
-    markup=asDutyRow(label,place,'',null,now,icon,true);
-   }else if(phase.kind==='tranche'){
-    var line=asDetailVehicle(phase.segment)||asTLServiceLine(phase.segment)||'Ligne';
-    var planned=asDepotClock(trancheMinutes(phase.segment.start))+' - '+asDepotClock(trancheMinutes(phase.segment.end));
-    var work=asMatchingWork(duty.r,phase.index),timing=work&&work.timing;
-    markup=asDutyRow(line,planned,'',null,now,icon,true);
-    if(timing&&(timing.startClock||timing.endClock)){
-     var real='Course '+(asWorkClock(timing.startClock)||'—')+' - '+(asWorkClock(timing.endClock)||'—')+' (estim.)';
-     markup=markup.replace('</div>','<span class="as-duty-real">'+esc(real)+'</span></div>');
+  var phase=window.asTrancheRoute?.phaseForDay(asTrancheContexts(duty.r,duty.bounds.ss),now,asWorkView);
+  if(phase&&!phase.hidden&&!['finished','before'].includes(phase.kind)){
+   asDutyPhase=phase.kind;
+   var c=phase.related?.c||{},segment=duty.bounds.ss[(c.index||1)-1]||{},work=asMatchingWork(duty.r,(c.index||1)-1);
+   var place=asAndroidServicePlace(segment.from,segment).short||segment.from||'—';
+   var label={prep:'Préparation',initial:'Service',pause:'Pause',transfer:'Déplacement',closing:'Fin de service',reserve:'Réserve',tranche:asDetailVehicle(segment)||asTLServiceLine(segment)||'Tranche'}[phase.kind]||'Service';
+   var title=phase.text||'',detail=phase.detail||'',icon=phase.kind==='pause'?'☕':'🚌';
+   if(phase.kind==='tranche'||phase.kind==='reserve'){
+    var planned=(c.startText||'—')+' - '+(c.endText||'—');
+    markup=asDutyRow(label,phase.kind==='reserve'?place+' '+planned:planned,'',null,now,icon,true);
+    if(phase.kind==='reserve'){title='Réserve · '+c.depotName;detail='Aucune ligne attribuée'}
+    else if(work&&work.title&&now-(work.viewAt||0)<20000){title=work.title;detail=work.detail||''}
+    else {title=c.fromDepot&&now<c.start+60000?'Sortie · '+c.depotName:'Recherche de la position…';detail='Tranche '+c.index}
+   }else if(Number.isFinite(phase.target)){
+    var time=new Date(phase.target),clock=String(time.getHours()).padStart(2,'0')+':'+String(time.getMinutes()).padStart(2,'0');
+    if(phase.kind==='closing')place=duty.r.destination||c.to||place;
+    markup=asDutyRow(label,place,clock,phase.target,now,icon);
+   }else markup=asDutyRow(label,place,'',null,now,icon,true);
+   markup='<div class="as-relay-banner break-reprise as-duty-work">'+markup+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(title)+'</span>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div></div>';
+   // Keep the optional relay information separate from the duty/position status.
+   if(['pause','transfer'].includes(phase.kind)){
+    var pause=active.find(function(x){return x.r===duty.r&&x.info&&(x.info.position||x.info.arrived)});
+    if(pause){
+     var d=pause.info,relay=pause.relay,vers=asRelayVers(relay,segment);
+     var delay=d.delay===null?'':d.delay>0?'+'+d.delay+' min':d.delay<0?d.delay+' min':'À l’heure';
+     var summary=d.arrived?'À l’arrêt à '+relay.code:(d.isArrival?'Arrivée estimée à ':'Passage estimé à ')+relay.code+' à '+tracker.clock(d.estimate);
+     markup=markup.slice(0,-6)+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(relay.vehicle+(vers?' vers '+vers:''))+'</span>'+(delay?'<span class="as-relay-delay">'+esc(delay)+'</span>':'')+'<span>'+esc(summary)+'</span><button type="button" class="as-relay-close" data-relay-dismiss="'+esc(d.id)+'" aria-label="Fermer le suivi du relais">×</button></div></div>';
     }
-    if(work&&work.title){
-     markup='<div class="as-relay-banner break-reprise as-duty-work">'+markup+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(work.title)+'</span>'+(work.detail?'<span>'+esc(work.detail)+'</span>':'')+'</div></div>';
-    }else markup='<div class="as-duty-work break-reprise">'+markup+'</div>';
-   }else markup=asDutyRow(label,place,phase.clock,phase.target,now,icon);
-   if(phase.kind==='pause'&&phase.pause.info&&(phase.pause.info.position||phase.pause.info.arrived)){
-    var d=phase.pause.info,c=phase.pause.relay,vers=asRelayVers(c,phase.segment);
-    var delay=d.delay===null?'':d.delay>0?'+'+d.delay+' min':d.delay<0?d.delay+' min':'À l’heure';
-    var summary=d.arrived?'À l’arrêt à '+c.code:(d.isArrival?'Arrivée estimée à ':'Passage estimé à ')+c.code+' à '+tracker.clock(d.estimate);
-    markup='<div class="as-relay-banner break-reprise">'+markup+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(c.vehicle+(vers?' vers '+vers:''))+'</span>'+(delay?'<span class="as-relay-delay">'+esc(delay)+'</span>':'')+'<span>'+esc(summary)+'</span><button type="button" class="as-relay-close" data-relay-dismiss="'+esc(d.id)+'" title="Fermer le suivi du relais" aria-label="Fermer le suivi du relais">×</button></div></div>';
    }
   }
  }
@@ -4308,21 +4298,8 @@ window.addEventListener('resize',function(){asFitServiceNote($('noteText'))});
 
 /* Fiche de route : copie exclusivement les heures et lieux de la tranche ouverte. */
 function asAttachTrancheRoutes(r,ss){
- var cards=Array.from($('dialogBody').querySelectorAll('.segment-list .segment-card')),lastStart=null;
- ss.forEach(function(t,i){
-  var start=trancheMinutes(t.start),end=trancheMinutes(t.end);
-  if(start!==null&&lastStart!==null){while(start<lastStart)start+=1440;}
-  if(start!==null)lastStart=start;
-  if(start!==null&&end!==null){while(end<start)end+=1440;}
-  var line=asTLServiceLine(t);
-  var from=asTLOfficialPlace(t.from),to=asTLOfficialPlace(t.to);
-  window.asTrancheRoute?.attach(cards[i],{
-   index:i+1,date:r.date,line:line.replace(/^0+(?=\d)/,''),vehicle:asDetailVehicle(t),storedLine:String(t.line||'').trim(),
-   from:t.from||'—',to:t.to||'—',startText:t.start||'—',endText:t.end||'—',
-   startMinute:start,endMinute:end,fromLabel:asTLStopLabel(t.from,t),toLabel:asTLStopLabel(t.to,t),
-   fromOfficial:from?.stop||'',toOfficial:to?.stop||'',fromQuai:from?.quai||'',toQuai:to?.quai||''
-  });
- });
+ var cards=Array.from($('dialogBody').querySelectorAll('.segment-list .segment-card'));
+ asTrancheContexts(r,ss).forEach(function(c,i){window.asTrancheRoute?.attach(cards[i],c)});
 }
 function detail(id){var r=records.find(function(x){return x.id===id});if(!r)return;var isOwner=personalDriver===r.driver;var parsed=interpreted(r);var ss=serviceTranches(r);var start=r.service||(ss[0]||{}).from||'—';var end=r.destination||(ss[ss.length-1]||{}).to||'—';var freeCode=absenceCode(r);var sickPlanned=freeCode==='M'&&/\d/.test(String(r.job||''));var onlyStatus=!!freeCode&&!sickPlanned;var job=String(r.job??'').trim();var hasJob=/\d/.test(job)||(freeCode==='M'&&!!tlDayCode(job));modal(r.driver+' · Agent '+agentNumber(r.driver)+' · '+european(r.date)+(hasJob?' · JT '+job:''),(onlyStatus?absenceDetail(absenceInfo(freeCode))+(freeCode==='M'?'<p class="as-sick-planned">'+(hasJob?'JT prévu : '+esc(job)+' · '+esc(absenceInfo(job).label):'JT prévu non renseigné')+'</p>':''):(sickPlanned?'<p class="as-sick-planned">M · Malade — Service prévu, non effectué</p>':'')+'<div class="as-fiche80-span"><span>'+esc([start,r.start].filter(Boolean).join(' '))+' - '+esc([r.end,end].filter(Boolean).join(' '))+'</span></div><div class="as-fiche80-metrics"><span class="as-fiche80-work">'+esc(sickPlanned?'Temps prévu':'Travail')+' : '+esc(r.work||'—')+'</span><span class="as-fiche80-bonif">Bonif. : '+esc((sickPlanned?'0h00':r.rr)||'—')+'</span><span class="as-fiche80-chs">CHS : '+esc((sickPlanned?'0.00 CHF':r.pay)||'—')+'</span></div><h3>Tranches du service</h3>')+(onlyStatus?'':(ss.length?'<div class="segment-list">'+ss.map(function(s,i){var tone='segment-tone-'+((i%3)+1);return '<div class="segment-card '+tone+'"><div class="segment-head"><div class="segment-left"><span class="as-fiche80-bus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="3"/><path d="M4 12h16M7 3v3h10V3M7 20v2m10-2v2M2 10v4m20-4v4"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg></span><div class="segment-meta"><div class="segment-title">Tranche '+(i+1)+'</div><div class="segment-line as-detail-vehicle-line"'+(/^(?:—|–|-)?$/.test(asDetailVehicle(s))?' style="display:none"':'')+'><span class="as-detail-vehicle-number">'+esc(asDetailVehicle(s))+'</span><span class="as-tranche-direction" hidden></span></div></div></div></div><div class="segment-body as-detail-segment-body">'+asDepotNotesHTML(r,ss,i)+'<div class="as-detail-segment-main">'+asTLTravelHTML(r,ss,i)+'<div class="segment-times as-service-route"><div class="as-route-stop"><span class="segment-place" title="'+esc(asTLPlaceLabel(s.from,s)+(asTLOfficialPlace(s.from)?.address?' · '+asTLOfficialPlace(s.from).address:''))+'">'+esc(s.from||'—')+'</span><strong>'+esc(s.start||'—')+'</strong></div><span class="as-route-track" aria-hidden="true"></span><div class="as-route-stop"><span class="segment-place" title="'+esc(asTLPlaceLabel(s.to)+(asTLOfficialPlace(s.to)?.address?' · '+asTLOfficialPlace(s.to).address:''))+'">'+esc(s.to||'—')+'</span><strong>'+esc(s.end||'—')+'</strong></div></div></div></div></div>'}).join('')+'</div>':(r.service?'<div class="segment-card segment-tone-1"><div class="segment-head"><div class="segment-left"><span class="as-fiche80-bus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="3"/><path d="M4 12h16M7 3v3h10V3M7 20v2m10-2v2M2 10v4m20-4v4"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg></span><div class="segment-meta"><div class="segment-title">Tranche 1</div><div class="segment-line">Service</div></div></div></div><div class="segment-body"><div class="segment-times">'+esc(summary(r))+'</div></div></div>':'<p>Aucune tranche enregistrée.</p>')))+(isOwner?'<h3>Notes</h3><textarea id="noteText" class="notearea" maxlength="1500" placeholder="Écrire une note pour cette journée…">'+esc(parsed.note)+'</textarea>':'')+(isOwner?'<div class="service-actions" role="group" aria-label="Actions du service">'+(isOwner?'<button type="button" id="saveNoteButton" aria-label="Enregistrer la note">Enregistrer</button>':'')+'<button type="button" id="editButton" aria-label="Modifier le service">Modifier</button><button type="button" id="deleteButton">Supprimer</button></div><p id="noteStatus" class="muted" role="status"></p>':''));document.querySelector('.dialog').classList.add('service-detail-dialog');document.querySelector('.dialog').classList.toggle('led-today',r.date===key(new Date()));$('overlay').classList.add('as-detail-backdrop');$('asBackdropDate').textContent=fmt(fromKey(r.date));document.querySelector('.dialog').style.animationDelay='0s';$('asBackdropDate').style.animationDelay='0s';$('asBackdropWall').style.animationDelay='0s';$('dialogTitle').innerHTML='<span class="detail-title-driver">'+esc(r.driver)+' · Agent '+esc(agentNumber(r.driver)||'non renseigné')+'</span><span class="detail-title-date">'+esc(fmt(fromKey(r.date)))+'</span>'+(hasJob?'<span class="detail-title-job">JT '+esc(job)+'</span>':'');asOpenServiceId=r.id;asRememberTurn();if(!onlyStatus){asDetailDirections(r,ss);asAttachTrancheRoutes(r,ss);}if(!isOwner){document.querySelector('.as-fav-header-actions')?.remove();return;}asFavoriteHeader(r);asInitServiceNote();$('saveNoteButton').onclick=async function(){var btn=this,field=$('noteText'),savedValue=field.value;btn.disabled=true;field.disabled=true;try{var value=parsed.legacy.length?parsed.legacy.join('\n')+(String(savedValue).trim()?'\n'+NOTE_SEPARATOR+'\n'+savedValue:''):savedValue;asQueueNote(r,value);field.defaultValue=savedValue;$('noteStatus').textContent='Note enregistrée sur cet appareil · synchronisation en attente.';if(navigator.onLine)void load(false);return true}catch(e){$('noteStatus').textContent='Erreur : '+e.message;return false}finally{btn.disabled=false;field.disabled=false}};$('editButton').onclick=function(){if(asCheckNote(function(){editor(id)}))editor(id)};$('deleteButton').onclick=function(){if(asCheckNote(function(){remove(id)}))remove(id)}}
 
@@ -5099,7 +5076,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=143',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=144',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7361,7 +7338,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v143.js" defer></script>
+<script src="./tl-tranche-route-v144.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{

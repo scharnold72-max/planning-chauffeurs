@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {gunzipSync} from 'node:zlib';
-const src=fs.readFileSync('tl-tranche-route-v143.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v144.js','utf8');
 const data=JSON.parse(gunzipSync(Buffer.from(JSON.parse(fs.readFileSync(fs.existsSync('work/schedule.json')?'work/schedule.json':'tl-relay-schedule-v1.json','utf8').replace(/\n/g,'')).gzip,'base64')));
 const docs=new Map();
 const stopSrc=fs.readFileSync('tl-deplacements-v63.js','utf8');
@@ -10,7 +10,7 @@ const stopStart=stopSrc.indexOf('const TL_STOPS=')+'const TL_STOPS='.length;
 const TL_STOPS=Function('return '+stopSrc.slice(stopStart,stopSrc.indexOf('].map(',stopStart)+1))();
 const stopCoord=new Map(TL_STOPS.map(s=>[s[0],[s[1],s[2]]]));
 const ctx=vm.createContext({Date,Intl,console,atob,navigator:{onLine:true},DOMParser:class {parseFromString(x){return docs.get(x)}},document:{createElement:()=>({}),head:{append:()=>{}}},window:{asTLStopCoord:name=>stopCoord.get(name)||null}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork});','window.asTrancheRoute=Object.freeze({proposedPlan,startOnlyPlan,resolveDutyLine,compatibleOjp,renderRun,draw,planStatus,timeAt,hh,at,arr,verifyPlan,setActive:a=>active=a});'),ctx);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({proposedPlan,startOnlyPlan,resolveDutyLine,compatibleOjp,renderRun,draw,planStatus,timeAt,hh,at,arr,verifyPlan,setActive:a=>active=a});'),ctx);
 const api=ctx.window.asTrancheRoute;
 function c(line,startMinute,endMinute,startStop,endStop,fromDepot=false){
  let date='2026-12-29';return {date,line,startMinute,endMinute,startStop,endStop,fromDepot,start:api.timeAt(date,startMinute),end:api.timeAt(date,endMinute),vehicle:line+'-test',from:fromDepot?'BO':'SFP',to:'SFN',startText:fromDepot?'04:58':'10:23',endText:fromDepot?'09:25':'12:47'}
