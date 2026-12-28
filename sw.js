@@ -1,8 +1,8 @@
-// AS Calendrier V155 — one immutable application snapshot per service worker.
+// AS Calendrier V156 — one immutable application snapshot per service worker.
 // A waiting worker activates when the old clients close. No private API caching.
-const CACHE='planning-grillos-v155-snapshot';
+const CACHE='planning-grillos-v156-snapshot';
 const SCOPE=self.registration.scope;
-const FILES=['./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png','./tl-lines-v71.js','./tl-relay-v67.js','./tl-relay-schedule-v1.json','./tl-deplacements-v63.js','./tl-tranche-route-v152.js'];
+const FILES=['./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png','./tl-lines-v71.js','./tl-relay-v67.js','./tl-relay-schedule-v1.json','./tl-deplacements-v63.js','./tl-tranche-route-v156.js'];
 const urls=FILES.map(p=>new URL(p,SCOPE));
 const indexUrl=urls[0].href;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -10,7 +10,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  try{
   await c.addAll(urls.map(u=>new Request(u.href,{cache:'reload'})));
   const html=await c.match(indexUrl);
-  if(!html||!(await html.text()).includes('src="./tl-tranche-route-v152.js"'))throw Error('Version HTML incohérente');
+  if(!html||!(await html.text()).includes('src="./tl-tranche-route-v156.js"'))throw Error('Version HTML incohérente');
  }catch(err){await caches.delete(CACHE);throw err}
  // Do not skipWaiting/claim an old page: its resources must remain coherent.
 })()));
