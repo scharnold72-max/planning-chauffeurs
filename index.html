@@ -2691,6 +2691,38 @@ function updateWorkPosition(){
  if(!api||!api.watchWork||!sessionToken||!personalDriver){asWorkView=null;if(api&&api.watchWork)api.watchWork([],function(){});asPaintWorkPosition();return}
  try{api.watchWork(asOwnTrancheContexts(),function(view){if(JSON.stringify(asWorkView)!==JSON.stringify(view)){asWorkView=view;updateBreakCountdown()}})}catch(e){asWorkView=null;asPaintWorkPosition()}
 }
+// Same tranche and session as the route card.
+function asDutyBandText(value){
+ var groups=String(value||'').split(/(?= · (?=Arrivée\b|Départ\b|Retard\b|Avance\b|À l’heure)| - (?=Retard\b|Avance\b|À l’heure))/);
+ return groups.map(function(group,i){
+  return (i&&group.charAt(0)===' '?' ':'')+'<span class="as-duty-unit">'+esc(i&&group.charAt(0)===' '?group.slice(1):group)+'</span>';
+ }).join('');
+}
+function asSetDutyBandRoutes(panel,contexts){
+ panel.asDutyRoutes=contexts||[];
+ panel.asDutyOwner=personalDriver;
+ panel.asDutySession=sessionToken;
+ var available=!!sessionToken&&panel.asDutyRoutes.some(function(c){return c&&c.index&&c.dutyId});
+ if(available){panel.dataset.asRouteAvailable='1';panel.tabIndex=0;panel.title='Ouvrir la carte de route'}
+ else{delete panel.dataset.asRouteAvailable;panel.removeAttribute('tabindex');panel.removeAttribute('title')}
+ if(panel.dataset.asRouteBound)return;
+ panel.dataset.asRouteBound='1';
+ function activate(event){
+  if(event.defaultPrevented||panel.classList.contains('hidden')||!sessionToken||panel.asDutySession!==sessionToken||panel.asDutyOwner!==personalDriver)return;
+  var target=event.target;
+  if(target.closest('button,a,input,select,textarea,[data-relay-dismiss]'))return;
+  if(event.type==='keydown'&&(event.target!==panel||!['Enter',' '].includes(event.key)))return;
+  var row=target.closest('[data-as-duty-route]');
+  var i=row?Number(row.dataset.asDutyRoute):0;
+  var c=panel.asDutyRoutes[i];
+  if(!c||!window.asTrancheRoute?.openCurrent)return;
+  if(event.type==='click'&&String(window.getSelection?.()||'').trim())return;
+  event.preventDefault();
+  window.asTrancheRoute.openCurrent(c,panel);
+ }
+ panel.addEventListener('click',activate);
+ panel.addEventListener('keydown',activate);
+}
 function updateShiftCountdown(){
  var panel=$('shiftCountdown'),host=$('shiftCountdownRows');if(!panel||!host)return;
  var now=Date.now(),driver=personalDriver;
@@ -2698,12 +2730,13 @@ function updateShiftCountdown(){
  .map(function(r){var first=serviceTranches(r)[0],start=r.start,m=trancheMinutes(start);if(m===null&&first){start=first.start;m=trancheMinutes(start)}return {r:r,start:start,seconds:m===null?null:Math.ceil((shiftInstant(r.date,m)-now)/1000)}})
  .filter(function(x){return x.seconds!==null&&x.seconds>0&&x.seconds<=reminderLead('work')*60})
  .sort(function(a,b){return a.seconds-b.seconds});
- if(!upcoming.length){panel.classList.add('hidden');host.innerHTML='';return}
- host.innerHTML=upcoming.map(function(x){
+ if(!upcoming.length){asSetDutyBandRoutes(panel,[]);panel.classList.add('hidden');host.innerHTML='';return}
+ asSetDutyBandRoutes(panel,upcoming.map(function(x){return asTrancheContexts(x.r,serviceTranches(x.r))[0]||null}));
+ host.innerHTML=upcoming.map(function(x,i){
   var first=serviceTranches(x.r)[0]||{};
   var target=shiftInstant(x.r.date,trancheMinutes(x.start)),label='Début du service',clock=x.start;
   var place=asAndroidServicePlace(first.from||x.r.service,first).short||first.from||x.r.service||'Service';
-  return '<div class="shift-countdown-row as-duty-row"><span class="timer-symbol" aria-hidden="true">🚌</span><span class="as-duty-label">'+label+'</span><span class="as-duty-place">'+esc(place)+' '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</span></div>';
+  return '<div class="shift-countdown-row as-duty-row" data-as-duty-route="'+i+'"><span class="timer-symbol" aria-hidden="true">🚌</span><span class="as-duty-label">'+label+'</span><span class="as-duty-place">'+esc(place)+' '+esc(clock)+'</span><span class="shift-countdown-time" aria-label="Temps restant">'+asDutyClock(target,now)+'</span></div>';
  }).join('');
  panel.classList.remove('hidden');
 }
@@ -2867,13 +2900,14 @@ function updateBreakCountdown(){
   if(!match&&(info.hold||info.arrived||info.estimatedArrival)){active.push(chosen);match=chosen}
   if(match){match.relay=chosen.relay;match.info=info}
  }
- var markup='';
+ var markup='',routeContext=null;
  asDutyPhase='';
  if(duty){
   var phase=window.asTrancheRoute?.phaseForDay(asTrancheContexts(duty.r,duty.bounds.ss),now,asWorkView);
   if(phase&&!phase.hidden&&!['finished','before'].includes(phase.kind)){
    asDutyPhase=phase.kind;
    var c=phase.related?.c||{},segment=duty.bounds.ss[(c.index||1)-1]||{},work=asMatchingWork(duty.r,(c.index||1)-1);
+   if(c.index&&c.dutyId&&phase.kind!=='unknown')routeContext=c;
    var place=asAndroidServicePlace(segment.from,segment).short||segment.from||'—';
    var label={prep:'Préparation',initial:'Service',pause:'Pause',transfer:'Déplacement',closing:'Fin de service',reserve:'Réserve',tranche:asDetailVehicle(segment)||asTLServiceLine(segment)||'Tranche'}[phase.kind]||'Service';
    var title=phase.text||'',detail=phase.detail||'',icon=phase.kind==='pause'?'☕':'🚌';
@@ -2897,7 +2931,7 @@ function updateBreakCountdown(){
     title=phase.approach&&work?.title&&work.before&&now-(work.viewAt||0)<20000?work.title:'';
     detail=title?work.positionDetail||'':'';
    }
-   markup='<div class="as-relay-banner break-reprise as-duty-work'+(compactRelief?' as-relief-compact':'')+'">'+markup+((title||detail)?'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc(title)+'</span>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div>':'')+'</div>';
+   markup='<div class="as-relay-banner break-reprise as-duty-work'+(compactRelief?' as-relief-compact':'')+'">'+markup+((title||detail)?'<div class="as-relay-below"><span class="as-relay-vehicle as-duty-text">'+asDutyBandText(title)+'</span>'+(detail?'<span class="as-duty-text">'+asDutyBandText(detail)+'</span>':'')+'</div>':'')+'</div>';
    if(phase.nextBus){
     var n=phase.nextBus;
     markup=markup.slice(0,-6)+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc('Tranche '+n.index+' · '+n.title)+'</span>'+'</div></div>';
@@ -2920,7 +2954,8 @@ function updateBreakCountdown(){
   var span=[duty.r.service||'',duty.r.start||''].filter(Boolean).join(' ')+' - '+[duty.r.end||'',duty.r.destination||''].filter(Boolean).join(' ');
   markup='<div class="as-relay-banner break-reprise as-duty-work">'+asDutyRow('Service en cours',span,'',null,now,'🚌',true)+'</div>';
  }
- if(!markup){host.innerHTML='';panel.classList.add('hidden');asPaintWorkPosition();return}
+ if(!markup){asSetDutyBandRoutes(panel,[]);host.innerHTML='';panel.classList.add('hidden');asPaintWorkPosition();return}
+ asSetDutyBandRoutes(panel,routeContext?[routeContext]:[]);
  if(host.innerHTML!==markup){
   var focus=document.activeElement,focused=focus&&host.contains(focus)&&focus.dataset.relayDismiss;
   host.innerHTML=markup;
@@ -5181,7 +5216,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=155',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=159',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7443,7 +7478,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v158.js" defer></script>
+<script src="./tl-tranche-route-v159.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
@@ -7897,5 +7932,11 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:
 html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:is(#asCompactToolbar) > :is(#asSwitch,#scopeButton,#addQuick,#tlLinesQuick,#themeButton,#profileButton,#logoutQuick,#menuButton):focus-visible{
  outline:2px solid var(--as-nav-active-ink)!important;outline-offset:-3px;
 }
+</style>
+<style id="as-duty-band-route-v159">
+#swipeArea #liveTimers [data-as-route-available="1"]{cursor:pointer}
+#swipeArea #liveTimers [data-as-route-available="1"]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below .as-duty-text{min-width:0;max-width:100%;white-space:normal!important;overflow:visible!important;overflow-wrap:normal}
+#swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below .as-duty-unit{display:inline-block;vertical-align:baseline;max-width:100%;font:inherit!important;white-space:normal!important;overflow-wrap:normal;word-break:normal}
 </style>
 </body></html>
