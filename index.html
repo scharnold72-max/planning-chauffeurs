@@ -2852,6 +2852,25 @@ function asDutyReserve(s){
  var line=String(s&&s.line||'').trim(),vehicle=String(s&&s.vehicle||'').trim();
  return !!from&&from===to&&!assigned.test(line)&&!assigned.test(vehicle)&&[line,vehicle].every(function(v){return !v||/^(?:[-–—]+|r[eé]serve|res|rsv|r)$/i.test(v)});
 }
+function asDutyPosition160(title,detail,direction){
+ var body=String(title||''),label='',arrival='',delay='';
+ var m=body.match(/^(?:Horaire prévu\s*[-·]\s*)?(Prochain arrêt(?: prévu)?|Battement prévu|Battement|À l’arrêt|À l'arrêt)\s*[-·:]\s*(.+)$/i);
+ if(m){label=m[1];if(/^Horaire prévu/.test(body)&&label==='Prochain arrêt')label='Prochain arrêt prévu';body=m[2]}
+ var d=body.match(/\s*[-·]\s*((?:Retard|Avance)\s*[+\-−]?\s*\d+\s*min(?:utes?)?|À l’heure)\s*$/i);
+ if(d){delay=d[1];body=body.slice(0,d.index)}
+ var a=body.match(/\s*·\s*(Arrivée(?: prévue| estimée)?\s+\d{1,2}:\d{2})$/i);
+ if(a){arrival=a[1];body=body.slice(0,a.index)}
+ var time=label.startsWith('Prochain arrêt')?body.match(/\s+à\s+(\d{1,2}:\d{2})$/):null;
+ if(time)body=body.slice(0,time.index);
+ var other=String(detail||''),dd=other.match(/\s*[-·]\s*((?:Retard|Avance)\s*[+\-−]?\s*\d+\s*min(?:utes?)?|À l’heure)\s*$/i);
+ if(dd){delay=dd[1];other=other.slice(0,dd.index)}
+ function line(v,cls){return v?'<div class="'+cls+'">'+esc(v)+'</div>':''}
+ if(!label)return line(title,'as160-info')+line(detail,'as160-info');
+ return line(label,'as160-caption')+'<div class="as160-stop"><strong>'+esc(body)+'</strong>'+(time?'<strong class="as160-time">'+esc(time[1])+'</strong>':'')+'</div>'+line(arrival,'as160-info')+line(other,'as160-info')+(direction?line('Direction '+direction,'as160-info'):'')+line(delay,'as160-delay');
+}
+function asDutyPause160(vehicle,place,clock,target,now,icon){
+ return '<div class="as160-pause"><div class="as160-top"><strong>'+icon+' '+esc(vehicle)+'</strong><strong class="as160-time">'+asDutyClock(target,now)+'</strong></div><div class="as160-info">Reprise à '+esc(place)+' · <span class="as160-time">'+esc(clock)+'</span></div></div>';
+}
 function asDutyRow(label,place,clock,target,now,icon,spanOnly,separator){
  var mid=spanOnly?esc(place):esc([place,clock].filter(Boolean).join(separator||' '));
  var time=spanOnly?'':'<span class="shift-countdown-time" aria-label="'+esc(label)+'">'+asDutyClock(target,now)+'</span>';
@@ -2927,11 +2946,11 @@ function updateBreakCountdown(){
    if(compactRelief){
     // Keep the service countdown and free room for the relief location.
     var pauseVehicle=c.reserve?'Réserve':asDetailVehicle(segment);
-    markup=asDutyRow(pauseVehicle,nextService.place,nextService.clock,nextService.target,now,phase.kind==='pause'?'☕':'🚌',false,' ');
+    markup=asDutyPause160(pauseVehicle,nextService.place,nextService.clock,nextService.target,now,phase.kind==='pause'?'☕':'🚌');
     title=phase.approach&&work?.title&&work.before&&now-(work.viewAt||0)<20000?work.title:'';
     detail=title?work.positionDetail||'':'';
    }
-   markup='<div class="as-relay-banner break-reprise as-duty-work'+(compactRelief?' as-relief-compact':'')+'">'+markup+((title||detail)?'<div class="as-relay-below"><span class="as-relay-vehicle as-duty-text">'+asDutyBandText(title)+'</span>'+(detail?'<span class="as-duty-text">'+asDutyBandText(detail)+'</span>':'')+'</div>':'')+'</div>';
+   markup='<div class="as-relay-banner break-reprise as-duty-work'+(compactRelief?' as-relief-compact':'')+'">'+markup+((title||detail)?'<div class="as160-position">'+asDutyPosition160(title,detail,phase.kind==='tranche'&&work&&now-(work.viewAt||0)<20000?work.direction:'')+'</div>':'')+'</div>';
    if(phase.nextBus){
     var n=phase.nextBus;
     markup=markup.slice(0,-6)+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc('Tranche '+n.index+' · '+n.title)+'</span>'+'</div></div>';
@@ -5216,7 +5235,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=162',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=163',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7478,7 +7497,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v159.js" defer></script>
+<script src="./tl-tranche-route-v160.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
@@ -7938,5 +7957,18 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:
 #swipeArea #liveTimers [data-as-route-available="1"]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below .as-duty-text{min-width:0;max-width:100%;white-space:normal!important;overflow:visible!important;overflow-wrap:normal}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below .as-duty-unit{display:inline-block;vertical-align:baseline;max-width:100%;font:inherit!important;white-space:normal!important;overflow-wrap:normal;word-break:normal}
+</style>
+<style id="as-duty-v160">
+html[data-mode][data-mode] #swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-label{font-weight:700!important}
+html[data-mode][data-mode] #swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-place{white-space:normal!important;overflow-wrap:normal;word-break:normal;line-height:1.25}
+#swipeArea #liveTimers .as160-position{border-top:1px solid #ffffff58;padding:5px 3px 4px;display:grid;gap:2px;color:inherit;text-align:left}
+#swipeArea #liveTimers .as160-caption{font-size:clamp(11px,3.2vw,14px);opacity:.92}
+#swipeArea #liveTimers .as160-stop{display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:clamp(15px,4.3vw,20px);line-height:1.25}
+#swipeArea #liveTimers .as160-stop strong:first-child{min-width:0;overflow-wrap:normal;word-break:normal}
+#swipeArea #liveTimers .as160-info{font-size:clamp(12px,3.4vw,15px);line-height:1.25}
+#swipeArea #liveTimers .as160-time,#swipeArea #liveTimers .as160-delay{white-space:nowrap;font-variant-numeric:tabular-nums}
+#swipeArea #liveTimers .as160-delay{font-size:clamp(12px,3.4vw,15px);font-weight:700}
+#swipeArea #liveTimers .as160-pause{padding:4px 3px;display:grid;gap:3px}
+#swipeArea #liveTimers .as160-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:clamp(15px,4.2vw,20px);flex-wrap:wrap}
 </style>
 </body></html>
