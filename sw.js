@@ -1,6 +1,6 @@
-// AS Calendrier V163 (bande rouge isolée) — one immutable application snapshot per service worker.
+// AS Calendrier V164 (protection démarrage) — one immutable application snapshot per service worker.
 // A waiting worker activates when the old clients close. No private API caching.
-const CACHE='planning-grillos-v163-snapshot';
+const CACHE='planning-grillos-v164-snapshot';
 const SCOPE=self.registration.scope;
 const FILES=['./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png','./tl-lines-v71.js','./tl-relay-v67.js','./tl-relay-schedule-v1.json','./tl-deplacements-v63.js','./tl-tranche-route-v160.js'];
 const urls=FILES.map(p=>new URL(p,SCOPE));
