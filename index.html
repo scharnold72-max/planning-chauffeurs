@@ -5013,7 +5013,8 @@ async function enterAccount(driver,token){
    fast=true;asOfflineState='unknown';accountAccess='individual';setVisiblePeople([driver]);asApplyProfileMetadata(cached.profile,token,[driver]);$('driver').replaceChildren(new Option('Tous','Tous'),new Option(driver,driver));choixEvents=[];
    // Le cache ne contient que les services personnels. Attendre les droits du groupe.
    asPendingGroup=asDefaultScope(cached.profile.access,driver)!=='individual';
-   if(!asPendingGroup||navigator.onLine===false)asShowStartup(driver,token,'individual');
+   // Afficher uniquement le planning personnel validé en cache, sans attendre les droits du groupe.
+    asShowStartup(driver,token,'individual');
    asPaintOffline();clearNotice();
   }
   let profile;
@@ -5029,10 +5030,17 @@ async function enterAccount(driver,token){
   }
   try{localStorage.setItem('as-offline-profile:'+driver,JSON.stringify({token,time:Date.now(),profile}));}catch(_){}
   asApplyStartupProfile(profile,token);
-  if(driver==='Arnold'){try{const users=await call('listUsers');if(sessionToken!==token)return;if(Array.isArray(users)){for(const u of users){if(u.name&&u.agent&&profile.people.includes(u.name))displayAgents[u.name]=String(u.agent);}}}catch(e){console.warn('Numéros d’agents indisponibles',e)}}
+
   if(!fast)restoreCachedServices();
   asPendingGroup=false;
-  asShowStartup(driver,token,asDefaultScope(profile.access,driver));
+  const startupMode=asManualScope&&planningChoices().some(c=>c[0]===planningMode)?planningMode:asDefaultScope(profile.access,driver);
+   asShowStartup(driver,token,startupMode);
+   // La liste des agents est facultative : elle ne doit jamais bloquer l'ouverture.
+   if(driver==='Arnold')void call('listUsers').then(function(users){
+    if(token!==sessionToken||driver!==personalDriver||profileToken!==token||!Array.isArray(users))return;
+    for(const u of users){if(u.name&&u.agent&&profile.people.includes(u.name)&&PEOPLE.includes(u.name)&&/^\d{1,12}$/.test(String(u.agent)))displayAgents[u.name]=String(u.agent)}
+    updateBirthdays();
+   }).catch(e=>console.warn('Numéros d’agents indisponibles',e));
   asPersonalRefreshJob=null;asPersonalGeneration++;asPersonalLastRefresh=0;asRefreshPersonal(true);
   await Promise.allSettled([Promise.resolve(refreshServices(!loaded,profile)).then(function(){if(sessionToken===token)asRestoreTurnDetail()}),choixLoad(),attFetchSchool(),asSyncRun()]);
   if(sessionToken===token)try{updatePersonalReminder()}catch(e){console.warn('Rappel indisponible',e)}
@@ -5235,7 +5243,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=163',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=164',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
