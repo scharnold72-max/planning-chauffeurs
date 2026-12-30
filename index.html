@@ -2871,45 +2871,6 @@ function asPrepMinutes(ss,i){
  if(i===0){var s=ss[0];return s&&asDepotCode(s.from)&&asDepotVehicle(s)?13:0}
  return asDepotPrep(ss,i);
 }
-function asDutyPosition160(title,detail,direction){
- var body=String(title||''),label='',arrival='',delay='';
- var m=body.match(/^(?:Horaire prévu\s*[-·]\s*)?(Prochain arrêt(?: prévu)?|Battement prévu|Battement|À l’arrêt|À l'arrêt)\s*[-·:]\s*(.+)$/i);
- if(m){label=m[1];if(/^Horaire prévu/.test(body)&&label==='Prochain arrêt')label='Prochain arrêt prévu';body=m[2]}
- var d=body.match(/\s*[-·]\s*((?:Retard|Avance)\s*[+\-−]?\s*\d+\s*min(?:utes?)?|À l’heure)\s*$/i);
- if(d){delay=d[1];body=body.slice(0,d.index)}
- var a=body.match(/\s*·\s*(Arrivée(?: prévue| estimée)?\s+\d{1,2}:\d{2})$/i);
- if(a){arrival=a[1];body=body.slice(0,a.index)}
- var time=label.startsWith('Prochain arrêt')?body.match(/\s+à\s+(\d{1,2}:\d{2})$/):null;
- if(time)body=body.slice(0,time.index);
- var other=String(detail||''),dd=other.match(/\s*[-·]\s*((?:Retard|Avance)\s*[+\-−]?\s*\d+\s*min(?:utes?)?|À l’heure)\s*$/i);
- if(dd){delay=dd[1];other=other.slice(0,dd.index)}
- function line(v,cls){return v?'<div class="'+cls+'">'+esc(v)+'</div>':''}
- if(!label)return line(title,'as160-info')+line(detail,'as160-info');
- return line(label,'as160-caption')+'<div class="as160-stop"><strong>'+esc(body)+'</strong>'+(time?'<strong class="as160-time">'+esc(time[1])+'</strong>':'')+'</div>'+line(arrival,'as160-info')+line(other,'as160-info')+(direction?line('Direction '+direction,'as160-info'):'')+line(delay,'as160-delay');
-}
-function asDutyPause160(vehicle,place,clock,target,now,icon){
- return '<div class="as160-pause"><div class="as160-top"><strong>'+icon+' '+esc(vehicle)+'</strong><strong class="as160-time">'+asDutyClock(target,now)+'</strong></div><div class="as160-info">Reprise à '+esc(place)+' · <span class="as160-time">'+esc(clock)+'</span></div></div>';
-}
-var asDutyNextCache160=null;
-function asDutyNext160(now,driver,host,panel){
- if(!sessionToken||!driver||!loaded||!$('shiftCountdown')?.classList.contains('hidden'))return false;
- var cached=asDutyNextCache160;
- if(cached&&cached.records===records&&cached.driver===driver&&cached.token===sessionToken&&now>=cached.checkedAt&&now<cached.until){
-  if(!cached.next)return false;
-  asSetDutyBandRoutes(panel,cached.contexts);if(host.innerHTML!==cached.markup)host.innerHTML=cached.markup;panel.classList.add('as160-next');panel.classList.remove('hidden');return true;
- }
- var next=null;records.forEach(function(r){if(r.driver!==driver||absenceCode(r))return;var b=asDutyBounds(r);if(b&&b.start>now&&(!next||b.start<next.b.start))next={r:r,b:b}});
- if(!next){asDutyNextCache160={records:records,driver:driver,token:sessionToken,checkedAt:now,until:now+30000,next:null};return false}
- var r=next.r,b=next.b,ss=b.ss,contexts=asTrancheContexts(r,ss);
- function clock(t){return new Intl.DateTimeFormat('fr-CH',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Zurich'}).format(new Date(t))}
- var date=new Intl.DateTimeFormat('fr-CH',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Zurich'}).format(new Date(b.start));
- var first=ss[0]||{},place=asAndroidServicePlace(r.service||first.from||'',first).short||r.service||first.from||'';
- var markup='<div class="as160-upcoming"><strong>Prochain service</strong><div>'+esc(date+' à '+place+' '+clock(b.start))+'</div>';
- ss.forEach(function(t,i){var c=contexts[i];if(!Number.isFinite(c.startMinute)||!Number.isFinite(c.endMinute))return;var from=asAndroidServicePlace(t.from||'',t).short||t.from||'',to=asAndroidServicePlace(t.to||'',t).short||t.to||'';markup+='<div class="as160-nextrow" data-as-duty-route="'+i+'"><strong>'+esc(asDetailVehicle(t))+'</strong> <span>'+esc(from+' '+clock(shiftInstant(r.date,c.startMinute))+' - '+to+' '+clock(shiftInstant(r.date,c.endMinute)))+'</span></div>'});
- markup+='</div>';
- asDutyNextCache160={records:records,driver:driver,token:sessionToken,checkedAt:now,until:Math.min(b.start,now+30000),next:next,contexts:contexts,markup:markup};
- asSetDutyBandRoutes(panel,contexts);if(host.innerHTML!==markup)host.innerHTML=markup;panel.classList.add('as160-next');panel.classList.remove('hidden');return true;
-}
 function updateBreakCountdown(){
  var panel=$('breakCountdown'),host=$('breakCountdownRows');if(!panel||!host)return;
  var now=Date.now(),driver=personalDriver,dates=[key(new Date(now)),key(new Date(now-86400000))],active=[],candidates=[],duty=null;
@@ -2966,11 +2927,11 @@ function updateBreakCountdown(){
    if(compactRelief){
     // Keep the service countdown and free room for the relief location.
     var pauseVehicle=c.reserve?'Réserve':asDetailVehicle(segment);
-    markup=asDutyPause160(pauseVehicle,nextService.place,nextService.clock,nextService.target,now,phase.kind==='pause'?'☕':'🚌');
+    markup=asDutyRow(pauseVehicle,nextService.place,nextService.clock,nextService.target,now,phase.kind==='pause'?'☕':'🚌',false,' ');
     title=phase.approach&&work?.title&&work.before&&now-(work.viewAt||0)<20000?work.title:'';
     detail=title?work.positionDetail||'':'';
    }
-   markup='<div class="as-relay-banner break-reprise as-duty-work'+(compactRelief?' as-relief-compact':'')+'">'+markup+((title||detail)?'<div class="as160-position">'+asDutyPosition160(title,detail,phase.kind==='tranche'&&work&&now-(work.viewAt||0)<20000?work.direction:'')+'</div>':'')+'</div>';
+   markup='<div class="as-relay-banner break-reprise as-duty-work'+(compactRelief?' as-relief-compact':'')+'">'+markup+((title||detail)?'<div class="as-relay-below"><span class="as-relay-vehicle as-duty-text">'+asDutyBandText(title)+'</span>'+(detail?'<span class="as-duty-text">'+asDutyBandText(detail)+'</span>':'')+'</div>':'')+'</div>';
    if(phase.nextBus){
     var n=phase.nextBus;
     markup=markup.slice(0,-6)+'<div class="as-relay-below"><span class="as-relay-vehicle">'+esc('Tranche '+n.index+' · '+n.title)+'</span>'+'</div></div>';
@@ -2993,8 +2954,7 @@ function updateBreakCountdown(){
   var span=[duty.r.service||'',duty.r.start||''].filter(Boolean).join(' ')+' - '+[duty.r.end||'',duty.r.destination||''].filter(Boolean).join(' ');
   markup='<div class="as-relay-banner break-reprise as-duty-work">'+asDutyRow('Service en cours',span,'',null,now,'🚌',true)+'</div>';
  }
- if(!markup){if(!duty&&asDutyNext160(now,driver,host,panel)){asPaintWorkPosition();return}panel.classList.remove('as160-next');asSetDutyBandRoutes(panel,[]);host.innerHTML='';panel.classList.add('hidden');asPaintWorkPosition();return}
- panel.classList.remove('as160-next');
+ if(!markup){asSetDutyBandRoutes(panel,[]);host.innerHTML='';panel.classList.add('hidden');asPaintWorkPosition();return}
  asSetDutyBandRoutes(panel,routeContext?[routeContext]:[]);
  if(host.innerHTML!==markup){
   var focus=document.activeElement,focused=focus&&host.contains(focus)&&focus.dataset.relayDismiss;
@@ -3042,8 +3002,7 @@ function choixOpen(eventId,adminDriver,returnToPlanning){
 }
 async function choixLoad(){try{var data=await call('choixList');if(Array.isArray(data)){choixEvents=data;render()}}catch(e){console.warn('Choix des horaires : '+e.message)}}
 
-function asRowsByDate161(){var index=new Map();records.forEach(function(r){var bucket=index.get(r.date);if(!bucket){bucket=[];index.set(r.date,bucket)}bucket.push(r)});return index}
-function rows(date,index){return (index?(index.get(date)||[]):records).filter(function(r){return r.date===date&&showsWork(r.driver)}).sort(function(a,b){return PEOPLE.indexOf(a.driver)-PEOPLE.indexOf(b.driver)})}
+function rows(date){return records.filter(function(r){return r.date===date&&showsWork(r.driver)}).sort(function(a,b){return PEOPLE.indexOf(a.driver)-PEOPLE.indexOf(b.driver)})}
 function dates(){if(view==='day')return [new Date(current)];if(view==='week'){var w=monday(current);return Array.from({length:7},function(_,i){return plus(w,i)})}var a=monday(new Date(current.getFullYear(),current.getMonth(),1,12));var z=new Date(current.getFullYear(),current.getMonth()+1,0,12);var end=plus(z,(7-z.getDay())%7);var out=[];for(var d=a;d<=end;d=plus(d,1))out.push(d);return out}
 // Journées sans service : codes de repos, congé, vacances, maladie, etc.
 /* Codes officiels journées SelfService TL, selon le tableau fourni. */
@@ -3188,14 +3147,14 @@ function asSpecialToneStyle(tone){
  var colors={"sat-tone":["#C4E2CB","#24543A","#A6CEB1"],"sun-tone":["#EDCDD3","#783747","#D9B0BA"],"holiday-tone":["#F4E6B0","#6B5318","#DCCB8D"],"school-tone":["#CED5DF","#384B63","#B5BFCE"]}[tone.cls];
  return colors?' style="background:'+colors[0]+'!important;color:'+colors[1]+'!important;border-color:'+colors[2]+'!important;opacity:1!important"':'';
 }
-function renderCalendarGrid(rowsIndex){
- var ds=dates();rowsIndex=rowsIndex||asRowsByDate161();
+function renderCalendarGrid(){
+ var ds=dates();
  $('period').textContent=current.toLocaleDateString('fr-CH',{month:'long',year:'numeric'});
  document.querySelector('.weekdays').innerHTML=(view==='day'?[current.toLocaleDateString('fr-CH',{weekday:'long'})]:view==='week'?ds.map(function(d){return d.toLocaleDateString('fr-CH',{weekday:'short'})}):['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']).map(function(w){return '<span>'+esc(w)+'</span>'}).join('');
  $('calendar').style.gridTemplateColumns=view==='day'?'1fr':view==='week'?'repeat(7,minmax(0,1fr))':'repeat(7,minmax(0,1fr))';
  document.querySelector('.weekdays').style.gridTemplateColumns=view==='day'?'1fr':'repeat(7,minmax(0,1fr))';
  $('calendar').innerHTML=ds.map(function(d){
-  var k=key(d),rs=rows(k,rowsIndex),noted=rs.filter(function(r){return realNote(r).trim().length>0}),dotDrivers={},ps=personalFor(k);
+  var k=key(d),rs=rows(k),noted=rs.filter(function(r){return realNote(r).trim().length>0}),dotDrivers={},ps=personalFor(k);
   noted.forEach(function(r){dotDrivers[r.driver]=true});choixFor(k).forEach(function(x){dotDrivers[x.driver]=true});
   var dots=PEOPLE.filter(function(p){return dotDrivers[p]}).map(function(p){return '<span class="dot" style="--c:'+COLORS[p]+'"></span>'}).join('')+(ps.length?'<span class="dot personal-dot"></span>':'');
   var other=view==='month'&&(d.getMonth()!==current.getMonth()||d.getFullYear()!==current.getFullYear()),tone=dayTone(k),titleParts=[];
@@ -3206,12 +3165,11 @@ function renderCalendarGrid(rowsIndex){
  $('calendar').querySelectorAll('[data-date]').forEach(function(el){el.onclick=function(){selected=el.dataset.date;var d=fromKey(selected);if(view==='month'&&(d.getMonth()!==current.getMonth()||d.getFullYear()!==current.getFullYear()))current=d;if(view==='day'||view==='week')current=d;render();bringSelectedDayIntoView()}});
 }
 function render(){
- asDutyNextCache160=null;
  asRememberTurn();
  view='month';
  var ds=dates();
  $('viewDateLabel').textContent='';
- var rowsIndex=asRowsByDate161();renderCalendarGrid(rowsIndex);
+ renderCalendarGrid();
  // Agenda continue : la grille mensuelle reste inchangée, seules les journées défilent.
  var days;
  if(view==='month'){
@@ -3224,7 +3182,7 @@ function render(){
   days=ds.filter(function(d){return key(d)>=selected});
  }
  $('agenda').innerHTML=days.map(function(d){
-  var k=key(d),tone=dayTone(k),rs=rows(k,rowsIndex),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-copy">'+esc(fmt(d))+'</span></div><div class="muted" style="padding:10px 12px">Aucun horaire enregistré pour cette journée.</div></div>';
+  var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-copy">'+esc(fmt(d))+'</span></div><div class="muted" style="padding:10px 12px">Aucun horaire enregistré pour cette journée.</div></div>';
   var infos=[];var eventLabel=dayEventLabel(tone,d);if(eventLabel)infos.push(eventLabel);
   var subtitle=infos.length?'<div class="muted" style="margin-top:4px">'+esc(infos.join(' · '))+'</div>':'';
   return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>'+
@@ -5258,7 +5216,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=161',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=162',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7520,7 +7478,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <script src="./tl-relay-v67.js" defer></script>
 <script src="./tl-lines-v71.js" defer></script>
 <script src="./tl-deplacements-v63.js" defer></script>
-<script src="./tl-tranche-route-v160.js" defer></script>
+<script src="./tl-tranche-route-v159.js" defer></script>
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
@@ -7980,22 +7938,5 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar:
 #swipeArea #liveTimers [data-as-route-available="1"]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below .as-duty-text{min-width:0;max-width:100%;white-space:normal!important;overflow:visible!important;overflow-wrap:normal}
 #swipeArea #liveTimers #breakCountdown .as-duty-work .as-relay-below .as-duty-unit{display:inline-block;vertical-align:baseline;max-width:100%;font:inherit!important;white-space:normal!important;overflow-wrap:normal;word-break:normal}
-</style>
-<style id="as-duty-v160">
-html[data-mode][data-mode] #swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-label{font-weight:700!important}
-html[data-mode][data-mode] #swipeArea #liveTimers #breakCountdown .as-duty-work .as-duty-place{white-space:normal!important;overflow-wrap:normal;word-break:normal;line-height:1.25}
-#swipeArea #liveTimers .as160-position{border-top:1px solid #ffffff58;padding:5px 3px 4px;display:grid;gap:2px;color:inherit;text-align:left}
-#swipeArea #liveTimers .as160-caption{font-size:clamp(11px,3.2vw,14px);opacity:.92}
-#swipeArea #liveTimers .as160-stop{display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:clamp(15px,4.3vw,20px);line-height:1.25}
-#swipeArea #liveTimers .as160-stop strong:first-child{min-width:0;overflow-wrap:normal;word-break:normal}
-#swipeArea #liveTimers .as160-info{font-size:clamp(12px,3.4vw,15px);line-height:1.25}
-#swipeArea #liveTimers .as160-time,#swipeArea #liveTimers .as160-delay{white-space:nowrap;font-variant-numeric:tabular-nums}
-#swipeArea #liveTimers .as160-delay{font-size:clamp(12px,3.4vw,15px);font-weight:700}
-#swipeArea #liveTimers .as160-pause{padding:4px 3px;display:grid;gap:3px}
-#swipeArea #liveTimers .as160-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:clamp(15px,4.2vw,20px);flex-wrap:wrap}
-html[data-mode][data-mode] #swipeArea #liveTimers #breakCountdown.as160-next{background:#f4f7fc!important;color:#193650!important;border:1px solid #bfd0e1!important;animation:none!important;box-shadow:none!important}
-#swipeArea #liveTimers .as160-upcoming{padding:5px 4px;display:grid;gap:3px;font-size:clamp(12px,3.3vw,15px);line-height:1.3}
-#swipeArea #liveTimers .as160-nextrow{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-#swipeArea #liveTimers .as160-nextrow strong{white-space:nowrap;min-width:38px}
 </style>
 </body></html>
