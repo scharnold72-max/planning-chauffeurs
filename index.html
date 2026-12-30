@@ -3213,11 +3213,14 @@ function render(){
  $('agenda').querySelectorAll('[data-personal]').forEach(function(el){el.onclick=function(){editPersonal(el.getAttribute('data-personal'))}});
  $('agenda').querySelectorAll('[data-choix]').forEach(function(el){el.onclick=function(){choixOpen(el.getAttribute('data-choix'))}});
  $('agenda').querySelectorAll('[data-id]').forEach(function(el){el.onclick=function(){detail(el.dataset.id)}});
- updateShiftCountdown();updateBreakCountdown();synchronizeTimerPanel();choixBannerUpdate();
+ asRunCalendarTimers();
  markAgendaDate();
 }
 
 function move(n){followToday=false;if(view==='month'){current=new Date(current.getFullYear(),current.getMonth()+n,1,12);var today=new Date();selected=key(current.getMonth()===today.getMonth()&&current.getFullYear()===today.getFullYear()?today:current)}else{current=plus(current,n*(view==='week'?7:1));selected=key(current)}render()}
+function asRunCalendarTimers(){
+ for(var task of [updateShiftCountdown,updateBreakCountdown,synchronizeTimerPanel,choixBannerUpdate]){try{task()}catch(e){console.warn('Affichage différé : '+task.name,e)}}
+}
 function synchronizeTimerPanel(){
  var panel=$('liveTimers'),shift=$('shiftCountdown'),pause=$('breakCountdown');
  if(!panel||!shift||!pause)return;
@@ -4992,7 +4995,8 @@ function asShowStartup(driver,token,mode){
  if(turn&&turn.manualScope===true&&planningChoices().some(function(c){return c[0]===turn.mode})&&(turn.mode!=='agent'||PEOPLE.includes(turn.agent))){
   mode=turn.mode;asManualScope=true;
  }
- setPlanningMode(mode,turn&&turn.agent);
+ // A local display error must never leave the authenticated startup splash over the controls.
+ try{setPlanningMode(mode,turn&&turn.agent)}catch(e){console.error('Affichage initial AS Calendrier',e);notice('Erreur locale d’affichage. Les horaires restent conservés.');}
  asTurnReady=true;
  if(turn)try{asRestoreTurnDetail()}catch(_){turn.detail=null}
  asRememberTurn();
@@ -5235,7 +5239,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=163',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=164',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -5642,8 +5646,8 @@ function refreshServices(show,verifiedProfile){
    }
    else applyAccount();
    asPendingGroup=false;
-   asOfflineState='online';await asFlushNotes(x);if(token!==sessionToken)return;records=asOverlayNotes(x.filter(record=>PEOPLE.includes(record.driver)));saveCachedServices(records);loaded=true;lastSync=Date.now();clearNotice();if(Object.values(asPending()).some(p=>p.conflict))notice('Une note locale est en conflit avec une modification distante. Elle est conservée sur cet appareil.');asPaintOffline();render();return x;
-  }catch(e){if(!sessionToken)return;asOfflineState='offline';asPaintOffline();if(!loaded){notice('Synchronisation indisponible · '+e.message);loaded=true;}render()}
+   asOfflineState='online';await asFlushNotes(x);if(token!==sessionToken)return;records=asOverlayNotes(x.filter(record=>PEOPLE.includes(record.driver)));saveCachedServices(records);loaded=true;lastSync=Date.now();clearNotice();if(Object.values(asPending()).some(p=>p.conflict))notice('Une note locale est en conflit avec une modification distante. Elle est conservée sur cet appareil.');asPaintOffline();try{render()}catch(e){console.error('Affichage des horaires synchronisés',e);notice('Données synchronisées · erreur locale d’affichage.')}return x;
+  }catch(e){if(!sessionToken)return;asOfflineState='offline';asPaintOffline();if(!loaded){notice('Synchronisation indisponible · '+e.message);loaded=true;}try{render()}catch(err){console.error('Affichage du cache AS Calendrier',err);notice('Erreur locale d’affichage. Les horaires restent conservés.')}}
   finally{loadingPromise=null}
  })();
  return loadingPromise;
@@ -5701,7 +5705,7 @@ window.addEventListener('focus',resumeCalendar);
 window.addEventListener('pageshow',resumeCalendar);
 // Verification legere chaque minute; fonctionne aussi apres la veille du telephone.
 setInterval(function(){if(!document.hidden){checkCurrentDay();updateBirthdays();updatePersonalReminder()}},60000);
-setInterval(function(){if(!document.hidden){updateShiftCountdown();updateBreakCountdown();synchronizeTimerPanel();updatePersonalReminder();choixBannerUpdate()}},1000);
+setInterval(function(){if(!document.hidden){asRunCalendarTimers();try{updatePersonalReminder()}catch(e){console.warn('Rappel personnel indisponible',e)}}},1000);
 setInterval(function(){if(!document.hidden)updateWorkPosition()},5000);
 (async function(){
  try{
