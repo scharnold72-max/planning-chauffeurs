@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync('tl-tranche-route-v158.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v166.js','utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},navigator:{onLine:true},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({approachWindow,daySelection,phaseForDay,prepareContext,workChoice,prefetchChoice,routeView,timeAt,countdown,positionDay,pollEntry});'),context);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay,openCurrent});','window.asTrancheRoute=Object.freeze({approachWindow,daySelection,phaseForDay,prepareContext,workChoice,prefetchChoice,routeView,timeAt,countdown,positionDay,pollEntry});'),context);
 const api=context.window.asTrancheRoute,date='2026-12-27',t=m=>api.timeAt(date,m),m=60*1000;
 const raw=(i,start,end,met={})=>({dutyId:'driver-1',date,index:i,line:'20',vehicle:'20-01',from:'CHD',to:'SA',startMinute:start,endMinute:end,dutyStartMinute:480,dutyEndMinute:900,gapKnown:true,transferMinutes:0,...met});
 const e=(c,result)=>({c:{...api.prepareContext(c),startStop:{root:'3'}},state:result?{result,lastRequest:t(590),lastStopRequest:t(590)}:null});

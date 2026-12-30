@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync('tl-tranche-route-v158.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v166.js','utf8');
 const clock=Date.now();
 const ctx=vm.createContext({
  Date,Intl,console,document:{createElement:()=>({}),head:{append:()=>{}},hidden:false},window:{},
- navigator:{onLine:true},setInterval,clearInterval,
+ navigator:{onLine:true},setInterval,clearInterval,setTimeout,clearTimeout,AbortController,fetch:async()=>{throw Error("No GTFS in OJP-only fixture")},
  DOMParser:class {parseFromString(xml){return docs.get(xml);}}
 });
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});',
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay,openCurrent});',
  'window.asTrancheRoute=Object.freeze({attach,parse,timeAt,day,stopMatches,sameVehicle,findEnd,renderRun,load,setActive:a=>active=a});'),ctx);
 const api=ctx.window.asTrancheRoute;
 const today=api.day(clock),future=api.day(clock+30*86400000);
@@ -80,3 +80,4 @@ assert.equal(api.day(api.timeAt('2027-01-15',1500)),'2027-01-16');
 assert.equal(new Date(api.timeAt('2027-01-15',457)).toISOString(),'2027-01-15T06:37:00.000Z');
 assert.equal(new Date(api.timeAt('2027-07-15',457)).toISOString(),'2027-07-15T05:37:00.000Z');
 console.log('OK route logic: 3 trips linked by provider vehicle, exact platform, prior stops, end marker, today/future, unlinked candidate, partial, empty, old worker, Zurich time and midnight');
+

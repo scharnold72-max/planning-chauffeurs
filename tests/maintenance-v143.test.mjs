@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source=fs.readFileSync('tl-tranche-route-v158.js','utf8');
+const source=fs.readFileSync('tl-tranche-route-v166.js','utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},navigator:{onLine:true},window:{}});
-vm.runInContext(source.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({trancheTiming,entryLate,workChoice,daySelection,positionDetails,compactDayPosition,timeAt});'),context);
+vm.runInContext(source.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay,openCurrent});','window.asTrancheRoute=Object.freeze({trancheTiming,entryLate,workChoice,daySelection,positionDetails,compactDayPosition,timeAt});'),context);
 const api=context.window.asTrancheRoute, date='2026-12-26',base=api.timeAt(date,660),t=m=>base+m*60000;
 const timing=(planned,estimated,actual=NaN)=>({planned:t(planned),estimated:t(estimated),actual:Number.isFinite(actual)?t(actual):NaN});
 const c={date,index:1,start:t(-20),end:t(0),startStop:{root:'123'},endStop:{root:'456'}};

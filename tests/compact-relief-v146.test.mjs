@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const src=fs.readFileSync('tl-tranche-route-v158.js','utf8');
+const src=fs.readFileSync('tl-tranche-route-v166.js','utf8');
 const context=vm.createContext({Date,Intl,document:{createElement:()=>({}),head:{append(){}}},navigator:{onLine:true},window:{}});
-vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay});','window.asTrancheRoute=Object.freeze({compactDayPosition,nextServiceForPhase,countdown,timeAt,positionDetails});'),context);
+vm.runInContext(src.replace('window.asTrancheRoute=Object.freeze({attach,watchWork,phaseForDay,openCurrent});','window.asTrancheRoute=Object.freeze({compactDayPosition,nextServiceForPhase,countdown,timeAt,positionDetails});'),context);
 const api=context.window.asTrancheRoute;
 const start=api.timeAt('2026-12-27',14*60+8),now=start-243000;
 const c={vehicle:'20-01',start,from:'CHM'};
