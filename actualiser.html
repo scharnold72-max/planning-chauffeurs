@@ -1,25 +1,54 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Actualisation</title><style>body{margin:0;background:#607891;color:#203950;font:16px system-ui,sans-serif;display:grid;min-height:100vh;place-items:center}main{background:#fff;border-radius:15px;padding:24px;margin:16px;max-width:420px;box-shadow:0 6px 18px #20395026}h1{font-size:22px;margin:0 0 12px}button,a{display:inline-block;background:#B6CCE2;border:1px solid #9CB5D0;border-radius:8px;color:#203950;padding:10px 14px;font:inherit;text-decoration:none}small{display:block;margin-top:14px}i{display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:middle;margin-right:6px}</style></head><body><main><h1>AS Calendrier · V172</h1><p id="status" role="status">Actualisation du cache de l’application…</p><a href="./index.html?v=172" id="open">Ouvrir le calendrier</a><small>Vos données et paramètres personnels sont conservés.</small></main><script>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AS Calendrier · Actualisation</title><style>body{margin:0;background:#607891;color:#203950;font:16px system-ui,sans-serif;display:grid;min-height:100vh;place-items:center}main{background:#fff;border-radius:15px;padding:24px;margin:16px;max-width:420px;box-shadow:0 6px 18px #20395026}h1{font-size:22px;margin:0 0 12px}button,a{display:inline-block;background:#B6CCE2;border:1px solid #9CB5D0;border-radius:8px;color:#203950;padding:10px 14px;font:inherit;text-decoration:none}small{display:block;margin-top:14px}i{display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:middle;margin-right:6px}</style></head><body><main><h1>AS Calendrier · V173</h1><p id="status" role="status">Actualisation du cache de l’application…</p><a href="./index.html?v=173" id="open">Ouvrir le calendrier</a><small>Vos données et paramètres personnels sont conservés.</small></main><script>
 (async function(){
  const base=new URL('./',location.href);
  const status=document.getElementById('status');
+ const target=new URL('index.html?v=173&refresh='+Date.now(),base);
+ const open=document.getElementById('open');
+ open.hidden=true;open.style.display='none';
+ async function refresh(){
+  if(!('serviceWorker' in navigator)){
+   const page=await fetch(target,{cache:'no-store'});
+   if(!page.ok||!(await page.text()).includes('sw.js?v=173'))throw Error('version');
+   return;
+  }
+  const script=new URL('sw.js?v=173',base);
+  const reg=await navigator.serviceWorker.register(script.href,{scope:base.href,updateViaCache:'none'});
+  const worker=[reg.installing,reg.waiting,reg.active].find(w=>w&&w.scriptURL===script.href);
+  if(!worker)throw Error('version');
+  function until(states){
+   return new Promise((resolve,reject)=>{
+    function check(){
+     if(!states.includes(worker.state)&&worker.state!=='redundant')return;
+     worker.removeEventListener('statechange',check);
+     if(worker.state==='redundant')reject(Error('installation'));else resolve();
+    }
+    worker.addEventListener('statechange',check);check();
+   });
+  }
+  const active=worker.state==='activated';
+  await until(['installed','activating','activated']);
+  if(active||worker.state==='installed'){
+   status.textContent=active?'Renouvellement du cache…':'Activation de la nouvelle version…';
+   await new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    channel.port1.onmessage=e=>{channel.port1.close();if(e.data)resolve();else reject(Error('cache'))};
+    worker.postMessage({type:'AS_REFRESH',active},[channel.port2]);
+   });
+  }
+  await until(['activated']);
+  if(!reg.active||reg.active.scriptURL!==script.href)throw Error('activation');
+ }
+ let timer;
  try{
-  const target=new URL('index.html?v=172&refresh='+Date.now(),base);
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
-  try{
-   const page=await fetch(target,{cache:'no-store',signal:controller.signal});
-   if(!page.ok||!(await page.text()).includes('id="planningMain"'))throw Error('indisponible');
-  }finally{clearTimeout(timeout)}
-  if('serviceWorker' in navigator){
-   const regs=await navigator.serviceWorker.getRegistrations();
-   await Promise.all(regs.filter(r=>r.scope===base.href).map(r=>r.unregister()));
-  }
-  if('caches' in window){
-   const keys=await caches.keys();
-   await Promise.all(keys.filter(k=>/^planning-grillos-v\d+(?:-|$)/.test(k)).map(k=>caches.delete(k)));
-  }
-  status.textContent='Cache actualisé. Ouverture du calendrier…';
+  await Promise.race([refresh(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('délai')),60000)})]);
+  status.textContent='Version prête. Ouverture du calendrier…';
   location.replace(target.href);
- }catch(e){status.textContent='Actualisation automatique indisponible. Ouvrez le calendrier avec le bouton ci-dessous.';}
+ }catch(e){
+  status.textContent='Mise à jour non confirmée. Vérifiez votre connexion puis réessayez.';
+  open.hidden=false;open.style.display='';
+  const retry=document.createElement('button');retry.textContent='Réessayer';
+  retry.onclick=()=>location.reload();open.before(retry);
+ }finally{clearTimeout(timer)}
 })();
 </script></body></html>

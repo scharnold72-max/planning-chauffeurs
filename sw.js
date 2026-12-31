@@ -1,6 +1,6 @@
-// AS Calendrier V172 — one immutable application snapshot per service worker.
+// AS Calendrier V173 — one immutable application snapshot per service worker.
 // A waiting worker activates when the old clients close. No private API caching.
-const CACHE='planning-grillos-v172-snapshot';
+const CACHE='planning-grillos-v173-snapshot';
 const SCOPE=self.registration.scope;
 const FILES=['./index.html','./manifest.webmanifest','./icon-64.png','./icon-192.png','./icon-512.png','./tl-lines-v71.js','./tl-relay-v67.js','./tl-relay-schedule-v1.json','./tl-deplacements-v63.js','./tl-tranche-route-v166.js'];
 const urls=FILES.map(p=>new URL(p,SCOPE));
@@ -11,10 +11,27 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   await c.addAll(urls.map(u=>new Request(u.href,{cache:'reload'})));
   const html=await c.match(indexUrl);
   const source=html?await html.text():'';
-  if(!source.includes('sw.js?v=172')||!source.includes('src="./tl-tranche-route-v166.js"'))throw Error('Version HTML incohérente');
+  if(!source.includes('sw.js?v=173')||!source.includes('src="./tl-tranche-route-v166.js"'))throw Error('Version HTML incohérente');
  }catch(err){await caches.delete(CACHE);throw err}
- // Do not skipWaiting/claim an old page: its resources must remain coherent.
+ // Activation anticipée uniquement sur demande explicite depuis actualiser.html.
 })()));
+self.addEventListener('message',e=>{
+ if(!e.data||e.data.type!=='AS_REFRESH'||!e.source||new URL(e.source.url).pathname!==new URL('actualiser.html',SCOPE).pathname)return;
+ const port=e.ports[0];
+ if(!port)return;
+ e.waitUntil((async()=>{
+  try{
+   if(e.data.active){
+    // addAll remplace le lot en une opération et préserve la copie en cas d’échec réseau.
+    const page=await fetch(indexUrl,{cache:'no-store'});
+    if(!page.ok||!(await page.text()).includes('sw.js?v=173'))throw Error('version');
+    const c=await caches.open(CACHE);
+    await c.addAll(urls.map(u=>new Request(u.href,{cache:'reload'})));
+   }else await self.skipWaiting();
+   port.postMessage(true);
+  }catch(err){port.postMessage(false)}
+ })());
+});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await Promise.all((await caches.keys()).filter(k=>k.startsWith('planning-grillos-')&&k!==CACHE).map(k=>caches.delete(k)));
 })()));
