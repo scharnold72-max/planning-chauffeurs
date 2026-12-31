@@ -5316,7 +5316,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=176',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=177',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -5674,7 +5674,7 @@ $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong>';
-  const descriptions={refresh:'Version web · V176',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
+  const descriptions={refresh:'Version web · V177',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
   const settingsOrder=['reminders','documents','planning','info','users'];
   var links=profileLinks().filter(link=>settingsOrder.includes(link[0])).sort((a,b)=>settingsOrder.indexOf(a[0])-settingsOrder.indexOf(b[0]));
   if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[
@@ -7583,7 +7583,7 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningHeader #asCompactToolbar 
 <style id="as-compact-planning-notes-stops-v75">
 /* Une seule ligne par chauffeur, sans masquer les horaires ni les statuts. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service{
- min-height:40px!important;padding:5px 8px!important;gap:7px!important;
+ min-height:32px!important;padding:3px 8px!important;gap:7px!important;margin:0!important;box-sizing:border-box;
 }
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day > .service .service-text{
  display:grid!important;grid-template-columns:minmax(0,clamp(64px,23vw,128px)) minmax(0,1fr);
@@ -7957,7 +7957,7 @@ html[data-mode][data-mode] #swipeArea #liveTimers #breakCountdown .as-duty-work 
 <style id="as-reading-168">
 /* Les lignes gardent leur hauteur et la fiche conserve ses colonnes. */
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda .agenda-day .date-title{
- padding:4px 10px!important;min-height:0!important;margin-bottom:4px!important;gap:8px
+ padding:4px 10px!important;min-height:0!important;margin-bottom:0!important;gap:8px
 }
 #planningMain #agenda .date-title .day-title-copy{line-height:1.18}
 #planningMain #agenda .date-title .day-title-copy .muted{margin-top:1px!important;line-height:1.15;font-size:12px!important}
@@ -8001,6 +8001,9 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card 
 #planningMain #agenda .as-hour-copy{display:inline-block;width:max-content;white-space:nowrap!important}
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day{
  margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0
+}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda:not(.as-solo) > .agenda-day{
+ padding-top:5px!important;padding-bottom:0!important
 }
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day + .agenda-day{border-top:1px solid var(--unified-line,#93A6BA)!important}
 html[data-mode="dark"]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:nth-child(even){background:#213145!important}
