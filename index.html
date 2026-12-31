@@ -5240,7 +5240,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=168',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=169',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -5577,11 +5577,28 @@ function openProfile(section){
  };
  $('reminderPrefs').onsubmit=function(e){e.preventDefault();if(!commitReminder())return;var values=new FormData(this);['work','personal','break'].forEach(function(kind){localStorage.setItem('tl-reminder:'+owner+':'+kind,values.get(kind))});close();updateShiftCountdown();updateBreakCountdown();updatePersonalReminder();synchronizeTimerPanel()};
 }
+async function asRefreshCalendar(){
+ const button=$('asRefreshCalendar');
+ if(!button||button.disabled)return;
+ const title=button.querySelector('strong');
+ button.disabled=true;title.textContent='Actualisation…';
+ const timer=new AbortController(),stop=setTimeout(()=>timer.abort(),12000);
+ try{
+  const url=new URL('./actualiser.html',location.href);
+  url.searchParams.set('refresh',String(Date.now()));
+  const res=await fetch(url,{cache:'no-store',signal:timer.signal});
+  if(!res.ok||!(await res.text()).includes('AS Calendrier · Actualisation'))throw Error('indisponible');
+  location.replace(url.href);
+ }catch(err){
+  button.disabled=false;title.textContent='Actualiser';
+  alert('Actualisation impossible. Vérifiez votre connexion Internet. Le cache est conservé.');
+ }finally{clearTimeout(stop)}
+}
 $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong>';
-  const descriptions={reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
+  const descriptions={refresh:'Renouveler le cache du calendrier',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
   const settingsOrder=['reminders','documents','planning','info','users'];
   var links=profileLinks().filter(link=>settingsOrder.includes(link[0])).sort((a,b)=>settingsOrder.indexOf(a[0])-settingsOrder.indexOf(b[0]));
   if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[
@@ -5589,12 +5606,14 @@ $('profileButton').onclick=function(){
    ['Autorisations Android',function(){location.href='https://scharnold72-max.github.io/planning-chauffeurs/__android__/permissions';}],
    ['Rappels du calendrier',link[3]]
   ];return item;});}
+  links.push(['refresh','Actualiser','<path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7"/>',asRefreshCalendar]);
   panel.replaceChildren(heading,...links.map(function(link){
    const button=document.createElement('button');
    button.type='button';
+   if(link[0]==='refresh'){button.id='asRefreshCalendar';}
    if(link[0]==='info'){button.id='asSettingsInfo';button.style.setProperty('margin-top','4px','important');button.style.setProperty('border-top','1px solid #dce4ec','important');}
    button.innerHTML='<svg class="tl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+link[2]+'</svg><span class="as-enterprise-menu-copy"><strong>'+esc(link[1])+'</strong><small>'+esc(descriptions[link[0]]||'')+'</small></span>';
-   if(!link[4]||!link[4].length){button.onclick=function(){closeHeaderMenus();link[3]()};return button}
+   if(!link[4]||!link[4].length){button.onclick=function(){if(link[0]!=='refresh')closeHeaderMenus();link[3]()};return button}
     const group=document.createElement('div'),submenu=document.createElement('div'),chevron=document.createElement('span');
     button.className='as-settings-group';button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','asSettingsSub-'+link[0]);
     chevron.className='as-settings-chevron';chevron.textContent='›';chevron.setAttribute('aria-hidden','true');button.appendChild(chevron);button.classList.add('as-doc-flyout-trigger');
