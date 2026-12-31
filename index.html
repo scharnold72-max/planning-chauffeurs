@@ -3239,6 +3239,11 @@ function render(){
  }else{
   days=ds.filter(function(d){return key(d)>=selected});
  }
+ var agendaOrder=new Intl.Collator('fr-CH',{sensitivity:'base',numeric:true});
+ function planButton(x){
+  var time=esc(choixTime(x.time).replace(':','h'));
+  return '<button type="button" class="as-plan-time" style="--choice:'+COLORS[x.driver]+'" data-choix="'+esc(x.id)+'">Planif. horaires · '+time+'</button>';
+ }
  var solo=planningMode==='individual'||planningMode==='individualPersonal'||planningMode==='agent';
  var agendaDriver=planningMode==='agent'?selectedAgent:personalDriver;
  $('agenda').classList.toggle('as-solo',solo);
@@ -3248,20 +3253,38 @@ function render(){
   var infos=[];var eventLabel=dayEventLabel(tone,d);if(eventLabel)infos.push(eventLabel);
   var subtitle=infos.length?'<div class="muted" style="margin-top:4px">'+esc(infos.join(' · '))+'</div>':'';
   var title=esc(fmt(d)+(eventLabel?' · '+eventLabel:''));
+  var byDriver=new Map();
+  if(!solo){
+   var present=new Set(rs.map(r=>r.driver));
+   cs.forEach(function(x){
+    if(!byDriver.has(x.driver))byDriver.set(x.driver,[]);
+    byDriver.get(x.driver).push(x);
+    if(!present.has(x.driver)){rs.push({driver:x.driver,planOnly:true});present.add(x.driver)}
+   });
+   rs.sort((a,b)=>agendaOrder.compare(a.driver.trim(),b.driver.trim()));
+  }
   var shortDay=solo?'<time class="as-short-day" datetime="'+k+'" title="'+title+'" aria-label="'+title+'"'+asSpecialToneStyle(tone)+'>'+agendaShortDay(d)+'</time>':'';
   return '<div class="agenda-day" data-agenda-date="'+k+'">'+(solo?shortDay+'<span class="stripe" style="--c:'+(COLORS[agendaDriver]||'#287ad4')+'"></span><div class="as-day-content">':'<div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>')+
       ps.map(function(x){return '<div class="personal-entry" data-personal="'+esc(x.id)+'"><strong>Personnel · '+esc(x.title)+'</strong><div>'+esc(x.start)+' – '+esc(x.end)+'</div></div>'}).join('')+
-      cs.map(function(x){
-       var time=esc(choixTime(x.time).replace(':','h'));
-       return '<button type="button" class="as-plan-time" style="--choice:'+COLORS[x.driver]+'" data-choix="'+esc(x.id)+'">Planif. horaires · '+time+(solo?'':' · '+esc(x.driver))+'</button>';
+      (solo?cs.map(planButton).join(''):'')+
+      rs.map(function(r){
+       var code=r.planOnly?'':absenceCode(r),appointments=byDriver.get(r.driver);
+       byDriver.delete(r.driver);
+       var plan=appointments?'<span class="as-row-plans">'+appointments.map(planButton).join('')+'</span>':'';
+       var driver=solo?'':'<strong class="as-enterprise-driver" title="'+esc(r.driver)+'">'+esc(String(r.driver||'').trim().split(/\s+/)[0])+'</strong>';
+       var hours=r.planOnly?'Aucun horaire':esc(code||summary(r));
+       var planned=(code==='M'&&r.job?'<span class="as-agenda-planned"><span>JT prévue : </span><strong>'+esc(tlDayCode(r.job)?r.job+' · '+absenceInfo(r.job).label:([r.service,r.start].filter(Boolean).join(' ')+(r.end?' – '+[r.destination,r.end].filter(Boolean).join(' '):'')).trim()||r.job)+'</strong></span>':'');
+       return '<div class="service"'+(r.planOnly?'':' data-id="'+esc(r.id)+'"')+'>'+
+        (solo?'':'<span class="stripe" style="--c:'+COLORS[r.driver]+'"></span>')+
+        '<span class="service-text">'+driver+'<span class="as-enterprise-service"><span class="as-hour-copy">'+hours+'</span></span>'+
+        plan+planned+'</span>'+(r.planOnly?'':'<span>›</span>')+'</div>';
       }).join('')+
-      rs.map(function(r){var code=absenceCode(r);return '<div class="service" data-id="'+esc(r.id)+'">'+(solo?'':'<span class="stripe" style="--c:'+COLORS[r.driver]+'"></span>')+'<span class="service-text">'+(solo?'':'<strong class="as-enterprise-driver" title="'+esc(r.driver)+'">'+esc(String(r.driver||"").trim().split(/\s+/)[0])+'</strong>')+'<span class="as-enterprise-service"><span class="as-hour-copy">'+esc(code||summary(r))+'</span></span>'+(code==='M'&&r.job?'<span class="as-agenda-planned"><span>JT prévue : </span><strong>'+esc(tlDayCode(r.job)?r.job+' · '+absenceInfo(r.job).label:([r.service,r.start].filter(Boolean).join(' ')+(r.end?' – '+[r.destination,r.end].filter(Boolean).join(' '):'')).trim()||r.job)+'</strong></span>':'')+'</span><span>›</span></div>'}).join('')+
       (solo?(!rs.length?'<span class="as-no-duty">Aucun horaire</span>':'')+'</div>':'')+
       '</div>';
  }).join('')||'<div class="empty">'+(loaded?'Aucun service pour cette période.':'Chargement des services…')+'</div>';
  observeAgendaHours();
  $('agenda').querySelectorAll('[data-personal]').forEach(function(el){el.onclick=function(){editPersonal(el.getAttribute('data-personal'))}});
- $('agenda').querySelectorAll('[data-choix]').forEach(function(el){el.onclick=function(){choixOpen(el.getAttribute('data-choix'))}});
+ $('agenda').querySelectorAll('[data-choix]').forEach(function(el){el.onclick=function(event){event.stopPropagation();choixOpen(el.getAttribute('data-choix'))}});
  $('agenda').querySelectorAll('[data-id]').forEach(function(el){el.onclick=function(){detail(el.dataset.id)}});
  updateShiftCountdown();updateBreakCountdown();synchronizeTimerPanel();choixBannerUpdate();
  markAgendaDate();
@@ -5293,7 +5316,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=175',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=176',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -5651,7 +5674,7 @@ $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong>';
-  const descriptions={refresh:'Version web · V175',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
+  const descriptions={refresh:'Version web · V176',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
   const settingsOrder=['reminders','documents','planning','info','users'];
   var links=profileLinks().filter(link=>settingsOrder.includes(link[0])).sort((a,b)=>settingsOrder.indexOf(a[0])-settingsOrder.indexOf(b[0]));
   if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[
@@ -8001,7 +8024,12 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .ag
 html[data-mode="dark"] #planningMain #agenda button.as-plan-time{background:#594529!important;color:#ffe09a!important}
 #planningMain #agenda.as-solo .as-day-content .as-plan-time + .service{min-height:24px!important;padding:0!important}
 #planningMain #agenda.as-solo .as-day-content .as-plan-time + .as-no-duty{padding:1px 0}
-#planningMain #agenda:not(.as-solo) .as-plan-time{border-left:4px solid var(--choice);padding-left:8px}
+#planningMain #agenda:not(.as-solo) .service-text{container-type:inline-size}
+#planningMain #agenda .as-row-plans{grid-column:2;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+#planningMain #agenda .as-row-plans button{white-space:nowrap}
+@container (min-width:490px){
+ #planningMain #agenda .as-row-plans{grid-column:3;grid-row:1}
+}
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda.as-solo > .agenda-day{
  display:grid;grid-template-columns:clamp(82px,24vw,106px) 4px minmax(0,1fr);align-items:center;gap:6px;padding:4px 7px!important;min-height:46px
 }
