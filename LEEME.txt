@@ -1,4 +1,4 @@
-AS CALENDRIER — Planning des Grillos / V143 — maintenance
+AS CALENDRIER — Planning des Grillos / V167 — maintenance
 Application : https://scharnold72-max.github.io/planning-chauffeurs/
 Frontend : index.html, modules tl-*.js, catalogue public, manifest.webmanifest, icônes, sw.js.
 Backend : Cloudflare Worker (passerelle OJP et Apps Script) et Google Apps Script (Sheets/Drive).

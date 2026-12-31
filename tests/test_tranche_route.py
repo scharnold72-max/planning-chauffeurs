@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 from playwright.sync_api import sync_playwright
 import json
 ROOT=Path(__file__).resolve().parents[1]
-WORK=ROOT/'work' if (ROOT/'work'/'tl-tranche-route-v143.js').exists() else ROOT
+WORK=ROOT/'work' if (ROOT/'work'/'tl-tranche-route-v166.js').exists() else ROOT
 zone=ZoneInfo('Europe/Zurich')
 today=datetime.now(zone).date()
 future=today+timedelta(days=30)
@@ -31,10 +31,10 @@ def fixtures(d,vehicle='veh-A'):
     wrong=run(d,'wrong',[('gare','07:29','C'),('chauderon','07:37','B'),('blécherette','07:48','C')],1,'veh-B')
     return [payload(first,wrong),payload(second),payload(third)]
 def init(page,d,fixtures):
-    page.set_content('''<html data-mode="tl"><head></head><body><div id="overlay"><div class="dialog service-detail-dialog"><div id="card" class="segment-card"><div class="segment-head"><div class="segment-title">Tranche 1</div></div><div class="as-detail-segment-body"><input id="hour" type="time" value="12:00"><p>CHM 07:37</p></div></div><textarea id="note">Texte non enregistré</textarea></div></div></body></html>''')
+    page.set_content('''<html data-mode="natural"><head></head><body><div id="overlay"><div class="dialog service-detail-dialog"><div id="card" class="segment-card"><div class="segment-head"><div class="segment-title">Tranche 1</div></div><div class="as-detail-segment-body"><input id="hour" type="time" value="12:00"><p>CHM 07:37</p></div></div><textarea id="note">Texte non enregistré</textarea></div></div></body></html>''')
     page.add_script_tag(path=str(WORK/'tl-relay-v67.js'))
     page.add_script_tag(path=str(WORK/'tl-lines-v71.js'))
-    page.add_script_tag(path=str(WORK/'tl-tranche-route-v143.js'))
+    page.add_script_tag(path=str(WORK/'tl-tranche-route-v166.js'))
     page.evaluate('''data=>{
       window.requests=[];window.current=true;window.replies=data;
       window.asDeplacementsAPI={session:()=>({isCurrent:()=>window.current,request:async(name,p)=>{requests.push({name,...p});if(!replies.length)throw Error('No synthetic response');return replies.shift();}})};

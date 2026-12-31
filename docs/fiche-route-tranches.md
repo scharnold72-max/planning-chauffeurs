@@ -3,7 +3,7 @@
 ## Fichiers
 
 - `index.html` : ajoute le contexte des tranches et charge le module, sans changer les données enregistrées.
-- `tl-tranche-route-v1.js` : panneau modal natif, recherche OJP, horaires publics et avertissements.
+- `tl-tranche-route-v166.js` : panneau modal natif, recherche OJP, horaires publics et avertissements.
 - `sw.js` : nouveau cache PWA pour ce module. Le catalogue public peut être mis en cache ; aucune réponse API ni donnée privée n'est mise en cache par le service worker.
 - `docs/worker-route.patch` : modification du Worker Cloudflare existant. Ce fichier ne contient ni URL de GAS ni clé. Le Worker privé complet est fourni séparément à Arnold.
 - `tests/tranche-route.test.mjs` : tests de logique avec données synthétiques. `tests/worker-route.test.mjs` : tests de génération XML. `tests/test_tranche_route.py` : scénario de navigateur à exécuter avec Playwright et Chromium installé.

@@ -5,7 +5,7 @@ const handlers={},cacheData=new Map(),scope='https://example.test/planning-chauf
 let network=0,failInstall=false,wrongVersion=false;
 const html=fs.readFileSync('index.html','utf8');
 const routeSrc=html.match(/src="\.\/tl-tranche-route-v\d+\.js"/)[0];
-const caches={open:async()=>({addAll:async requests=>{if(failInstall)throw Error('partial failure');for(const r of requests)cacheData.set(r.url,new Response(r.url.endsWith('index.html')?(wrongVersion?'src="./tl-tranche-route-obsolete.js"':routeSrc):'snapshot'))},match:async key=>cacheData.get(key)?.clone()}),keys:async()=>[],delete:async()=>{cacheData.clear()}};
+const caches={open:async()=>({addAll:async requests=>{if(failInstall)throw Error('partial failure');for(const r of requests)cacheData.set(r.url,new Response(r.url.endsWith('index.html')?(wrongVersion?html.replace(routeSrc,'obsolete'):html):'snapshot'))},match:async key=>cacheData.get(key)?.clone()}),keys:async()=>[],delete:async()=>{cacheData.clear()}};
 const context=vm.createContext({URL,Request,Response,caches,fetch:()=>{network++;throw Error('No network')},self:{registration:{scope},addEventListener:(name,f)=>handlers[name]=f}});
 vm.runInContext(fs.readFileSync('sw.js','utf8'),context);
 const install=()=>new Promise((resolve,reject)=>handlers.install({waitUntil:p=>p.then(resolve,reject)}));
