@@ -3266,8 +3266,7 @@ function render(){
   var shortDay=solo?'<time class="as-short-day" datetime="'+k+'" title="'+title+'" aria-label="'+title+'"'+asSpecialToneStyle(tone)+'>'+agendaShortDay(d)+'</time>':'';
   return '<div class="agenda-day" data-agenda-date="'+k+'">'+(solo?shortDay+'<span class="stripe" style="--c:'+(COLORS[agendaDriver]||'#287ad4')+'"></span><div class="as-day-content">':'<div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>')+
       ps.map(function(x){return '<div class="personal-entry" data-personal="'+esc(x.id)+'"><strong>Personnel · '+esc(x.title)+'</strong><div>'+esc(x.start)+' – '+esc(x.end)+'</div></div>'}).join('')+
-      (solo?cs.map(planButton).join(''):'')+
-      rs.map(function(r){
+      rs.map(function(r,index){
        var code=r.planOnly?'':absenceCode(r),appointments=byDriver.get(r.driver);
        byDriver.delete(r.driver);
        var plan=appointments?'<span class="as-row-plans">'+appointments.map(planButton).join('')+'</span>':'';
@@ -3277,9 +3276,9 @@ function render(){
        return '<div class="service"'+(r.planOnly?'':' data-id="'+esc(r.id)+'"')+'>'+
         (solo?'':'<span class="stripe" style="--c:'+COLORS[r.driver]+'"></span>')+
         '<span class="service-text">'+driver+'<span class="as-enterprise-service"><span class="as-hour-copy">'+hours+'</span></span>'+
-        plan+planned+'</span>'+(r.planOnly?'':'<span>›</span>')+'</div>';
+        (solo&&index===0?cs.map(planButton).join(''):plan)+planned+'</span>'+(r.planOnly?'':'<span>›</span>')+'</div>';
       }).join('')+
-      (solo?(!rs.length?'<span class="as-no-duty">Aucun horaire</span>':'')+'</div>':'')+
+      (solo?(!rs.length?'<div class="as-empty-plan"><span class="as-no-duty">Aucun horaire</span>'+cs.map(planButton).join('')+'</div>':'')+'</div>':'')+
       '</div>';
  }).join('')||'<div class="empty">'+(loaded?'Aucun service pour cette période.':'Chargement des services…')+'</div>';
  observeAgendaHours();
@@ -5316,7 +5315,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=177',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=178',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -5674,7 +5673,7 @@ $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong>';
-  const descriptions={refresh:'Version web · V177',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
+  const descriptions={refresh:'Version web · V178',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
   const settingsOrder=['reminders','documents','planning','info','users'];
   var links=profileLinks().filter(link=>settingsOrder.includes(link[0])).sort((a,b)=>settingsOrder.indexOf(a[0])-settingsOrder.indexOf(b[0]));
   if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[
@@ -8025,8 +8024,6 @@ html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .ag
  text-align:left;background:#ffedbf!important;color:#694200!important;border:0;border-radius:5px;box-shadow:none!important;cursor:pointer
 }
 html[data-mode="dark"] #planningMain #agenda button.as-plan-time{background:#594529!important;color:#ffe09a!important}
-#planningMain #agenda.as-solo .as-day-content .as-plan-time + .service{min-height:24px!important;padding:0!important}
-#planningMain #agenda.as-solo .as-day-content .as-plan-time + .as-no-duty{padding:1px 0}
 #planningMain #agenda:not(.as-solo) .service-text{container-type:inline-size}
 #planningMain #agenda .as-row-plans{grid-column:2;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
 #planningMain #agenda .as-row-plans button{white-space:nowrap}
@@ -8034,15 +8031,24 @@ html[data-mode="dark"] #planningMain #agenda button.as-plan-time{background:#594
  #planningMain #agenda .as-row-plans{grid-column:3;grid-row:1}
 }
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda.as-solo > .agenda-day{
- display:grid;grid-template-columns:clamp(82px,24vw,106px) 4px minmax(0,1fr);align-items:center;gap:6px;padding:4px 7px!important;min-height:46px
+ display:grid;grid-template-columns:clamp(82px,24vw,106px) 4px minmax(0,1fr);align-items:center;gap:6px;padding:3px 7px!important;min-height:32px
 }
-#planningMain #agenda.as-solo .as-short-day{white-space:nowrap;font-size:clamp(12px,3.2vw,14px);font-weight:700;letter-spacing:-.03em;padding:5px 0;border-radius:6px;text-align:center}
-#planningMain #agenda.as-solo .stripe{align-self:stretch;min-height:36px;height:auto!important}
+#planningMain #agenda.as-solo .as-short-day{white-space:nowrap;font-size:clamp(12px,3.2vw,14px);font-weight:700;letter-spacing:-.03em;padding:2px 0;line-height:1.25;border-radius:6px;text-align:center}
+#planningMain #agenda.as-solo .stripe{align-self:stretch;min-height:25px;height:auto!important}
 #planningMain #agenda.as-solo .as-day-content{min-width:0}
-#planningMain #agenda.as-solo .as-day-content .service{display:flex!important;align-items:center;margin:0!important;gap:4px!important;padding:3px 0!important;border:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;min-height:36px!important}
+#planningMain #agenda.as-solo .as-day-content .service{display:flex!important;align-items:center;margin:0!important;gap:4px!important;padding:0!important;border:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;min-height:25px!important}
 #planningMain #agenda.as-solo .service-text{display:block!important;min-width:0;flex:1;color:inherit!important}
 #planningMain #agenda.as-solo .service-text .as-enterprise-driver{display:none!important}
 #planningMain #agenda.as-solo .as-agenda-planned{display:block}
-#planningMain #agenda.as-solo .as-no-duty{color:var(--unified-muted);display:block;padding:4px 0}
+#planningMain #agenda.as-solo .as-no-duty{color:var(--unified-muted);display:block;padding:0}
+#planningMain #agenda.as-solo .as-day-content .service-text,
+#planningMain #agenda.as-solo .as-empty-plan{
+ display:flex!important;align-items:center;flex-wrap:wrap;gap:1px 6px;min-width:0
+}
+#planningMain #agenda.as-solo .service-text .as-enterprise-service{
+ flex:0 0 auto;width:max-content;max-width:100%;padding-right:3px;box-sizing:border-box
+}
+#planningMain #agenda.as-solo .as-plan-time{flex:none;white-space:nowrap}
+#planningMain #agenda.as-solo .as-agenda-planned{flex-basis:100%}
 </style>
 </body></html>
