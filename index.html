@@ -5293,7 +5293,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=173',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=174',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -5651,7 +5651,7 @@ $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong>';
-  const descriptions={refresh:'Version web · V173',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
+  const descriptions={refresh:'Version web · V174',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
   const settingsOrder=['reminders','documents','planning','info','users'];
   var links=profileLinks().filter(link=>settingsOrder.includes(link[0])).sort((a,b)=>settingsOrder.indexOf(a[0])-settingsOrder.indexOf(b[0]));
   if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[
@@ -6928,7 +6928,7 @@ html[data-mode="elegance"]:not(.as-mail-mode) #planningMain #swipeArea .day.scho
 /* Une seule architecture visuelle pour les dix thèmes. Les palettes restent indépendantes. */
 html[data-mode="natural"]{--unified-page:#52677E;--unified-menu:#D7E0EB;--unified-panel:#E7EDF4;--unified-day:#D5DFEA;--unified-ink:#203950;--unified-muted:#3E5872;--unified-line:#A8B9CB;--unified-date:#B6CCE2;--unified-accent:#35577F;--unified-menu-ink:#405871}
 html[data-mode="light"]{--unified-page:#E2EAF4;--unified-menu:#FFFFFF;--unified-panel:#FFFFFF;--unified-day:#EDF1F5;--unified-ink:#203950;--unified-muted:#405871;--unified-line:#D6DEE8;--unified-date:#E1EAF4;--unified-accent:#35577F;--unified-menu-ink:#405871}
-html[data-mode="dark"]{--unified-page:#1B293A;--unified-menu:#26364A;--unified-panel:#26364A;--unified-day:#34465B;--unified-ink:#E5EDF8;--unified-muted:#B7C8DD;--unified-line:#4B6077;--unified-date:#3A5068;--unified-accent:#A8C9EA;--unified-menu-ink:#DCE9F7}
+html[data-mode="dark"]{--unified-page:#0D1725;--unified-menu:#26364A;--unified-panel:#26364A;--unified-day:#34465B;--unified-ink:#E5EDF8;--unified-muted:#B7C8DD;--unified-line:#4B6077;--unified-date:#3A5068;--unified-accent:#A8C9EA;--unified-menu-ink:#DCE9F7}
 html[data-mode="swiss"]{--unified-page:#F3D4D9;--unified-menu:#FFF0F1;--unified-panel:#FFFDFD;--unified-day:#FFE3E7;--unified-ink:#781A2A;--unified-muted:#903C4A;--unified-line:#D8A8B1;--unified-date:#F4CCD3;--unified-accent:#A82740;--unified-menu-ink:#781A2A}
 html[data-mode="colombian"]{--unified-page:#F8E8AD;--unified-menu:#FFF5D3;--unified-panel:#FFFDF3;--unified-day:#FFF0A6;--unified-ink:#173E77;--unified-muted:#3B5172;--unified-line:#DCCB8D;--unified-date:#F9E6A2;--unified-accent:#22558B;--unified-menu-ink:#173E77}
 html[data-mode="ecuadorian"]{--unified-page:#D8E3F5;--unified-menu:#E1ECFF;--unified-panel:#F5F9FF;--unified-day:#D9E7FF;--unified-ink:#243E79;--unified-muted:#405986;--unified-line:#AABDDD;--unified-date:#CADBF5;--unified-accent:#344B84;--unified-menu-ink:#243E79}
@@ -7979,7 +7979,19 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card 
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day{
  margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0
 }
-html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day + .agenda-day{border-top:3px solid var(--unified-muted,#627790)!important}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day + .agenda-day{border-top:1px solid var(--unified-line,#93A6BA)!important}
+html[data-mode="dark"]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:nth-child(even){background:#213145!important}
+html[data-mode="dark"][data-mode]:not(.as-mail-mode) #planningMain #swipeArea,
+html[data-mode="dark"][data-mode]:not(.as-mail-mode) #planningMain #agenda{
+ border-radius:15px!important;
+ box-shadow:0 2px 3px #02081366,0 8px 18px #02081355,0 -1px 0 #98B7D74D!important
+}
+html[data-mode="dark"]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:first-child{
+ box-shadow:inset 0 1px 0 #B7D8FA38!important
+}
+html[data-mode="dark"]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:last-child{
+ box-shadow:inset 0 -2px 0 #09152666!important
+}
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:first-child{border-top-left-radius:14px!important;border-top-right-radius:14px!important}
 html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:last-child{border-bottom-left-radius:14px!important;border-bottom-right-radius:14px!important}
 #planningMain #agenda .as-plan-time{display:block;width:100%;text-align:left;background:transparent;color:inherit;padding:6px 4px;border:0;cursor:pointer}
