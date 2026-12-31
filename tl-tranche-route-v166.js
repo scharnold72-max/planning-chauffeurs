@@ -1394,15 +1394,25 @@ function renderDayPosition(s){
    extra='Tranche '+next.c.index+' · '+incoming.name;
   }
  }else if(Number.isFinite(selection.target)&&!['finished','unknown'].includes(selection.kind))time=countdown(selection.target,now);
+ let detail='';
  const nextService=nextServiceForPhase(selection,now);
  if(nextService){
   // The displayed countdown refers to the forthcoming service, not the end of the pause.
   status=selection.approach&&entry?[name,status.replace(/^Avant la relève · Tranche \d+(?: · )?/, '')].filter(Boolean).join(' · '):'';
-  name=nextService.label+' · '+nextService.place+' '+nextService.clock;
+  name='Prochain service';
+  detail=[nextService.label.replace(/^Prochain service(?: - )?/,''),nextService.place+'\u00a0'+nextService.clock].filter(Boolean).join(' – ');
   time=countdown(nextService.target,now);
   extra='';
  }
- const fields={'[data-day-name]':name,'[data-day-status]':status,'[data-day-source]':extra,'[data-day-time]':time};
+ if(!nextService){
+  const stop=name.match(/^(?:Horaire prévu - )?Prochain arrêt(?: prévu)? - (.+)$/);
+  if(stop){
+   name='Prochain arrêt';
+   detail=stop[1].replace(/ à (?=\d{1,2}:\d{2})/,'\u00a0à\u00a0');
+  }
+ }
+ box.classList.toggle('ar-day-next',!!nextService);
+ const fields={'[data-day-name]':name,'[data-day-detail]':detail,'[data-day-status]':status,'[data-day-source]':extra,'[data-day-time]':time};
  for(const [sel,value] of Object.entries(fields)){const el=box.querySelector(sel);if(el.textContent!==value)el.textContent=value;el.hidden=!value}
  box.classList.toggle('ar-day-marked',highlight);
  s.button.disabled=!entry;s.current=entry||null;
@@ -1452,7 +1462,7 @@ function attachDayPosition(card,c,button){
   stopSummary();
   const box=document.createElement('section');
   box.className='ar-day-position';box.hidden=true;
-  box.innerHTML='<div class="ar-day-heading">Emplacement actuel</div><button type="button" class="ar-day-link" aria-label="Ouvrir la carte de route de la tranche suivie" disabled><span class="ar-day-main"><span data-day-name></span><span data-day-time></span></span><small data-day-status></small><small data-day-source></small></button>';
+  box.innerHTML='<div class="ar-day-heading">Emplacement actuel</div><button type="button" class="ar-day-link" aria-label="Ouvrir la carte de route de la tranche suivie" disabled><span class="ar-day-main"><span data-day-name></span><span data-day-time></span></span><span data-day-detail hidden></span><small data-day-status></small><small data-day-source></small></button>';
   const noteStatus=dialog.querySelector('#noteStatus');
   if(noteStatus)noteStatus.after(box);
   else{const list=card.closest('.segment-list');if(!list)return null;list.after(box)}
@@ -1583,6 +1593,10 @@ style.textContent+=`
 .ar-day-link [hidden]{display:none!important}
 #overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#f9d9da!important;color:#802e31!important;border-color:#dc9b9e}
 html[data-mode="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link,html[data-theme="dark"] #overlay .service-detail-dialog .ar-day-marked .ar-day-link{background:#60373f!important;color:#ffe1e1!important;border-color:#a86570}
+#overlay .service-detail-dialog .ar-day-link [data-day-detail]{display:block;margin-top:2px;font-size:clamp(13px,3.85vw,16px);font-weight:600;line-height:1.25}
+html body #overlay .dialog.service-detail-dialog .ar-day-position.ar-day-next .ar-day-link{background:linear-gradient(110deg,#861332,#ae2143)!important;border-color:#921534!important;color:white!important}
+#overlay .service-detail-dialog .ar-day-next .ar-day-link *{color:white!important;-webkit-text-fill-color:currentColor}
+#overlay .service-detail-dialog .ar-day-next .ar-day-main{align-items:baseline;font-variant-numeric:tabular-nums}
 #overlay .service-detail-dialog .ar-day-link:disabled{opacity:1;cursor:default}
 `;
 document.head.append(style);
