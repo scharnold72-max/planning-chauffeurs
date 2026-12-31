@@ -3169,21 +3169,28 @@ function agendaShortDay(d){
 }
 var agendaObserver,agendaFrame;
 function fitAgendaHours(){
- var items=document.querySelectorAll('#agenda .as-enterprise-service .as-hour-copy');
- var changes=[];
- items.forEach(function(el){
-  var width=el.parentElement.clientWidth, natural=el.getBoundingClientRect().width;
-  var size=parseFloat(getComputedStyle(el.parentElement).fontSize);
-  if(width && natural)changes.push([el,natural>width?Math.floor(size*(width-1)*10/natural)/10+'px':'']);
- });
- changes.forEach(function(pair){pair[0].style.fontSize=pair[1]});
+ var agenda=$('agenda');
+ if(!agenda||!agenda.clientWidth)return;
+ agenda.style.removeProperty('--hour-size');
+ var items=agenda.querySelectorAll('.as-hour-copy');
+ if(!items.length)return;
+ var size=parseFloat(getComputedStyle(items[0]).fontSize);
+ // Mesurer le texte sans contrainte et appliquer la même taille à toute la liste.
+ for(var pass=0;pass<3;pass++){
+  var ratio=1;
+  items.forEach(function(el){
+   var available=el.parentElement.clientWidth;
+   var natural=el.offsetWidth;
+   if(available>3&&natural>available-2)ratio=Math.min(ratio,(available-2)/natural);
+  });
+  if(ratio===1)break;
+  size=Math.floor(size*ratio*10)/10;
+  agenda.style.setProperty('--hour-size',size+'px');
+ }
 }
 function scheduleAgendaFit(){
  cancelAnimationFrame(agendaFrame);
- agendaFrame=requestAnimationFrame(function(){
-  document.querySelectorAll('#agenda .as-hour-copy').forEach(function(el){el.style.fontSize=''});
-  fitAgendaHours();
- });
+ agendaFrame=requestAnimationFrame(fitAgendaHours);
 }
 window.addEventListener('resize',scheduleAgendaFit);
 if(document.fonts)document.fonts.ready.then(scheduleAgendaFit);
@@ -3235,16 +3242,20 @@ function render(){
  var solo=planningMode==='individual'||planningMode==='individualPersonal';
  $('agenda').classList.toggle('as-solo',solo);
  $('agenda').innerHTML=days.map(function(d){
-  var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!rs.length&&!cs.length&&!ps.length)return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-copy">'+esc(fmt(d))+'</span></div><div class="muted" style="padding:10px 12px">Aucun horaire enregistré pour cette journée.</div></div>';
-  var compact=solo&&rs.length&&!cs.length&&!ps.length;
+  var k=key(d),tone=dayTone(k),rs=rows(k),cs=choixFor(k),ps=personalFor(k);if(!solo&&!rs.length&&!cs.length&&!ps.length)return '<div class="agenda-day" data-agenda-date="'+k+'"><div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-copy">'+esc(fmt(d))+'</span></div><div class="muted" style="padding:10px 12px">Aucun horaire</div></div>';
+
   var infos=[];var eventLabel=dayEventLabel(tone,d);if(eventLabel)infos.push(eventLabel);
   var subtitle=infos.length?'<div class="muted" style="margin-top:4px">'+esc(infos.join(' · '))+'</div>':'';
   var title=esc(fmt(d)+(eventLabel?' · '+eventLabel:''));
-  var shortDay=compact?'<time class="as-short-day" datetime="'+k+'" title="'+title+'" aria-label="'+title+'"'+asSpecialToneStyle(tone)+'>'+agendaShortDay(d)+'</time>':'';
-  return '<div class="agenda-day" data-agenda-date="'+k+'">'+(compact?'':'<div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>')+
+  var shortDay=solo?'<time class="as-short-day" datetime="'+k+'" title="'+title+'" aria-label="'+title+'"'+asSpecialToneStyle(tone)+'>'+agendaShortDay(d)+'</time>':'';
+  return '<div class="agenda-day" data-agenda-date="'+k+'">'+(solo?shortDay+'<span class="stripe" style="--c:'+(COLORS[personalDriver]||'#287ad4')+'"></span><div class="as-day-content">':'<div class="date-title '+tone.cls+'"'+asSpecialToneStyle(tone)+'><span class="day-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="day-title-copy">'+esc(fmt(d))+subtitle+'</span></div>')+
       ps.map(function(x){return '<div class="personal-entry" data-personal="'+esc(x.id)+'"><strong>Personnel · '+esc(x.title)+'</strong><div>'+esc(x.start)+' – '+esc(x.end)+'</div></div>'}).join('')+
-      cs.map(function(x){return '<div class="choix-entry" style="--choix-color:'+COLORS[x.driver]+'" data-choix="'+esc(x.id)+'"><strong>⏰ '+choixLabel(x)+'</strong><span>'+esc(european(x.date))+' à '+esc(choixTime(x.time).replace(':','h'))+'</span></div>'}).join('')+
-      rs.map(function(r){var code=absenceCode(r);return '<div class="service" data-id="'+esc(r.id)+'">'+shortDay+'<span class="stripe" style="--c:'+COLORS[r.driver]+'"></span><span class="service-text">'+'<strong class="as-enterprise-driver" title="'+esc(r.driver)+'">'+esc(String(r.driver||"").trim().split(/\s+/)[0])+'</strong><span class="as-enterprise-service"><span class="as-hour-copy">'+esc(code||summary(r))+'</span></span>'+(code==='M'&&r.job?'<span class="as-agenda-planned"><span>JT prévue : </span><strong>'+esc(tlDayCode(r.job)?r.job+' · '+absenceInfo(r.job).label:([r.service,r.start].filter(Boolean).join(' ')+(r.end?' – '+[r.destination,r.end].filter(Boolean).join(' '):'')).trim()||r.job)+'</strong></span>':'')+'</span><span>›</span></div>'}).join('')+
+      cs.map(function(x){
+       var time=esc(choixTime(x.time).replace(':','h'));
+       return '<button type="button" class="as-plan-time" style="--choice:'+COLORS[x.driver]+'" data-choix="'+esc(x.id)+'">⏰ Planif. horaires · '+time+(solo?'':' · '+esc(x.driver))+'</button>';
+      }).join('')+
+      rs.map(function(r){var code=absenceCode(r);return '<div class="service" data-id="'+esc(r.id)+'">'+(solo?'':'<span class="stripe" style="--c:'+COLORS[r.driver]+'"></span>')+'<span class="service-text">'+(solo?'':'<strong class="as-enterprise-driver" title="'+esc(r.driver)+'">'+esc(String(r.driver||"").trim().split(/\s+/)[0])+'</strong>')+'<span class="as-enterprise-service"><span class="as-hour-copy">'+esc(code||summary(r))+'</span></span>'+(code==='M'&&r.job?'<span class="as-agenda-planned"><span>JT prévue : </span><strong>'+esc(tlDayCode(r.job)?r.job+' · '+absenceInfo(r.job).label:([r.service,r.start].filter(Boolean).join(' ')+(r.end?' – '+[r.destination,r.end].filter(Boolean).join(' '):'')).trim()||r.job)+'</strong></span>':'')+'</span><span>›</span></div>'}).join('')+
+      (solo?(!rs.length?'<span class="as-no-duty">Aucun horaire</span>':'')+'</div>':'')+
       '</div>';
  }).join('')||'<div class="empty">'+(loaded?'Aucun service pour cette période.':'Chargement des services…')+'</div>';
  observeAgendaHours();
@@ -5281,7 +5292,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=170',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=171',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -7956,11 +7967,32 @@ html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card 
  #planningMain #agenda .service-text .as-enterprise-service{font-size:clamp(12px,3.95vw,15px)}
  html[data-mode][data-mode] #overlay .dialog.service-detail-dialog .segment-card .as-route-stop :is(.segment-place,strong){font-size:clamp(11.5px,3.8vw,14px)!important}
 }
-</style><style id="as-agenda-170">
-#planningMain #agenda .as-hour-copy{display:inline-block;white-space:nowrap!important;letter-spacing:inherit;font-size:inherit}
+</style><style id="as-agenda-171">
+#planningMain #agenda{--hour-base:clamp(12px,3.35vw,14px);text-size-adjust:100%;-webkit-text-size-adjust:100%;min-width:0}
+#planningMain #agenda .service-text .as-enterprise-service,
+#planningMain #agenda .as-hour-copy,#planningMain #agenda .as-no-duty,#planningMain #agenda .as-plan-time{
+ font-size:var(--hour-size,var(--hour-base))!important;font-weight:600;line-height:1.25;letter-spacing:-.02em
+}
+#planningMain #agenda .service-text .as-enterprise-service{display:block!important;min-width:0;width:100%;overflow:hidden}
+#planningMain #agenda .as-hour-copy{display:inline-block;width:max-content;white-space:nowrap!important}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day{
+ margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0
+}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day + .agenda-day{border-top:3px solid var(--unified-muted,#627790)!important}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:first-child{border-top-left-radius:14px!important;border-top-right-radius:14px!important}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda > .agenda-day:last-child{border-bottom-left-radius:14px!important;border-bottom-right-radius:14px!important}
+#planningMain #agenda .as-plan-time{display:block;width:100%;text-align:left;background:transparent;color:inherit;padding:6px 4px;border:0;cursor:pointer}
+#planningMain #agenda:not(.as-solo) .as-plan-time{border-left:4px solid var(--choice);padding-left:8px}
+html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda#agenda.as-solo > .agenda-day{
+ display:grid;grid-template-columns:clamp(82px,24vw,106px) 4px minmax(0,1fr);align-items:center;gap:6px;padding:4px 7px!important;min-height:46px
+}
+#planningMain #agenda.as-solo .as-short-day{white-space:nowrap;font-size:clamp(12px,3.2vw,14px);font-weight:700;letter-spacing:-.03em;padding:5px 0;border-radius:6px;text-align:center}
+#planningMain #agenda.as-solo .stripe{align-self:stretch;min-height:36px;height:auto!important}
+#planningMain #agenda.as-solo .as-day-content{min-width:0}
+#planningMain #agenda.as-solo .as-day-content .service{display:flex!important;align-items:center;margin:0!important;gap:4px!important;padding:3px 0!important;border:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;min-height:36px!important}
+#planningMain #agenda.as-solo .service-text{display:block!important;min-width:0;flex:1;color:inherit!important}
 #planningMain #agenda.as-solo .service-text .as-enterprise-driver{display:none!important}
-html[data-mode][data-mode]:not(.as-mail-mode) #planningMain #agenda.as-solo .agenda-day > .service .service-text{grid-template-columns:minmax(0,1fr)!important}
-#planningMain #agenda.as-solo .service-text .as-agenda-planned{grid-column:1}
-#planningMain #agenda.as-solo .as-short-day{flex:0 0 clamp(82px,24vw,108px);white-space:nowrap;font-size:clamp(12px,3.35vw,15px);font-weight:700;letter-spacing:-.025em;padding:5px 1px;border-radius:6px;text-align:center}
+#planningMain #agenda.as-solo .as-agenda-planned{display:block}
+#planningMain #agenda.as-solo .as-no-duty{color:var(--unified-muted);display:block;padding:4px 0}
 </style>
 </body></html>
