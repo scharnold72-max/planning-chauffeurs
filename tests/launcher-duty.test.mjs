@@ -36,3 +36,28 @@ v=get(22,0,null,[reserve]);assert.equal(v.kind,'reserve');assert.equal(v.target,
 ctx.document.hidden=true;assert.equal(api.workVisible(),false);ctx.navigator.userAgent='ASLauncherAndroid/2.14';ctx.window.asLauncherDutyHeartbeat=Date.now();assert.equal(api.workVisible(),true);ctx.window.asLauncherDutyHeartbeat=Date.now()-21000;assert.equal(api.workVisible(),false);
 assert.match(html,/if\(personalDriver!=='Arnold'\)return \{loaded:false,wrong:true\}/);
 console.log('OK launcher snapshot: duty start, 13 min preparation, relay, live position, stale data, no driving counter, reserve, end, and bounded native visibility');
+
+// Android foreground: deliver a changed stop before the next native polling cycle.
+const sent=[],instant=api.timeAt('2027-01-02',300);
+const early={...r,date:'2027-01-02',start:'04:39',end:'08:30',destination:'RID',segments:[{line:'7',vehicle:'7-01',from:'BO',to:'RID',start:'04:52',end:'08:30'}]};
+scope.window.ASCalendarWidgets={cache:raw=>sent.push(JSON.parse(raw))};
+Object.assign(scope,{Date:class extends Date{static now(){return instant}},records:[early],lastSync:instant,loaded:true,personalDriver:early.driver,sessionToken:'secret'});
+vm.runInContext(html.slice(html.indexOf('var asLastWidgetChange='),html.indexOf('// Same tranche and session as the route card.')),scope);
+const ours={date:early.date,index:1,dutyId:scope.asDutyId(early),viewAt:instant,title:'Prochain arrêt - Ours à 05:01 - À l’heure',direction:'Pully, Val-Vert'};
+scope.asPushWidgetPosition(ours);
+assert.equal(sent[0].position,'Prochain arrêt - Ours à 05:01');
+assert.equal(sent[0].positionDetail,'Direction Pully, Val-Vert\nÀ l’heure');
+assert.equal(sent[0].phaseVehicle,'7-01');
+assert.ok(!JSON.stringify(sent).includes('secret'));
+scope.asPushWidgetPosition(ours);
+scope.asPushWidgetPosition({...ours,title:'Position indisponible',viewAt:instant-21000});
+scope.asPushWidgetPosition({...ours,dutyId:'another'});
+assert.equal(sent.length,1);
+scope.asPushWidgetPosition({...ours,title:'Prochain arrêt - Ours à 05:02 - Retard +1 min'});
+assert.equal(sent[1].positionDetail,'Direction Pully, Val-Vert\nRetard +1 min');
+scope.asPushWidgetPosition({...ours,title:'Horaire prévu - Prochain arrêt - Ours à 05:01'});
+assert.equal(sent[2].position,'Horaire prévu - Prochain arrêt - Ours à 05:01');
+assert.equal(sent[2].positionDetail,'Direction Pully, Val-Vert');
+ctx.navigator.userAgent='Android';ctx.window.asNativeCalendarDuty=()=>{};ctx.window.asLauncherDutyHeartbeat=Date.now();
+assert.equal(api.workVisible(),true);
+ctx.window.asLauncherDutyHeartbeat-=21000;assert.equal(api.workVisible(),false);

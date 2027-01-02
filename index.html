@@ -2599,6 +2599,11 @@ function asLauncherDutyState(now, own, view){
   out.label=out.phaseVehicle||'Tranche '+c.index;
   out.place=[loc,c.startText||'—'].filter(Boolean).join(' ')+' - '+[c.endText||'—',out.phaseTo].filter(Boolean).join(' ');
   out.position=w?.title||(c.fromDepot&&now<c.start+60000?'Sortie · '+c.depotName:'Recherche de la position…');out.positionDetail=w?.positionDetail||'';
+  if(w?.direction&&/^(?:Horaire prévu - )?Prochain arrêt/.test(out.position)){
+   var delay=out.position.match(/ - (À l’heure|(?:Retard|Avance)\s*[+\-−]?\s*\d+\s*min(?:utes?)?)$/i);
+   if(delay)out.position=out.position.slice(0,delay.index);
+   out.positionDetail=['Direction '+w.direction,out.positionDetail,delay?.[1]].filter(Boolean).join('\n');
+  }
  }else if(p.kind==='reserve'){
   out.label='Réserve';out.place=loc+' · '+(c.startText||'—')+' - '+(c.endText||'—');out.position='Aucune ligne attribuée';
  }else{
@@ -2686,7 +2691,25 @@ function asLateDuty(r,now,bounds){
 function updateWorkPosition(){
  var api=window.asTrancheRoute;
  if(!api||!api.watchWork||!sessionToken||!personalDriver){asWorkView=null;if(api&&api.watchWork)api.watchWork([],function(){});asPaintWorkPosition();return}
- try{api.watchWork(asOwnTrancheContexts(),function(view){if(JSON.stringify(asWorkView)!==JSON.stringify(view)){asWorkView=view;updateBreakCountdown()}})}catch(e){asWorkView=null;asPaintWorkPosition()}
+ try{api.watchWork(asOwnTrancheContexts(),function(view){if(JSON.stringify(asWorkView)!==JSON.stringify(view)){asWorkView=view;asPushWidgetPosition(view);updateBreakCountdown()}})}catch(e){asWorkView=null;asPaintWorkPosition()}
+}
+// Push changes immediately. Keep periodic polling as a fallback.
+var asLastWidgetChange='';
+function asPushWidgetPosition(view){
+ try{
+  if(!window.ASCalendarWidgets?.cache||!view||!loaded||!sessionToken||!personalDriver)return;
+  var now=Date.now();
+  if(!(view.viewAt<=now&&now-view.viewAt<20000))return;
+  var change=JSON.stringify([personalDriver,view.dutyId,view.index,view.before,view.title,view.positionDetail,view.direction,view.nextBus]);
+  if(change===asLastWidgetChange&&now-window.__asWidgetLastCache<12000)return;
+  var own=records.filter(r=>r.driver===personalDriver);
+  if(!own.some(r=>asDutyId(r)===view.dutyId&&r.date===view.date))return;
+  var snap=asLauncherDutyState(now,own,view);
+  if(!snap.loaded||!snap.position||!['tranche','transfer','pause'].includes(snap.kind))return;
+  window.ASCalendarWidgets.cache(JSON.stringify({...snap,owner:personalDriver,bridgeVersion:1,scheduleAt:lastSync}));
+  window.__asWidgetLastCache=now;
+  asLastWidgetChange=change;
+ }catch(e){/* Older APKs still poll for snapshots. */}
 }
 // Same tranche and session as the route card.
 function asDutyBandText(value){
@@ -5342,7 +5365,7 @@ $('mailHeaderPlus').onclick=asComposeOpen;if($('asMailCompose'))$('asMailCompose
 ['all','gmail','outlook'].forEach(p=>{$('asMailHeader'+p).onclick=function(){asMailFilter=p;showASMailFolder(asMailFolder==='settings'?'inbox':asMailFolder)}});$('asMailHeaderrefresh').onclick=function(){showASMailFolder(asMailFolder)};
 
 function setASMode(){document.documentElement.classList.remove('as-mail-mode');$('asMailMain').classList.add('hidden');closeHeaderMenus();} $('asSwitch').onclick=function(){toggleHeaderMenu('asMenu','asSwitch')};$('asCalendarChoice').onclick=function(){setASMode(false)};$('asAccountLogout').onclick=function(){closeHeaderMenus();$('logoutQuick').click()};
-asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=181',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
+asPaintOffline();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=182',{updateViaCache:'none'}).catch(e=>console.warn('Cache hors connexion indisponible',e));$('driver').onchange=render;
 $('themeButton').onclick=function(){toggleHeaderMenu('themeMenu','themeButton')};
 $('themeMenu').querySelectorAll('[data-theme-mode]').forEach(function(btn){btn.onclick=function(){setThemeMode(btn.dataset.themeMode)}});
 $('themeMenu').addEventListener('keydown',function(e){if(e.key==='Escape'){closeHeaderMenus();$('themeButton').focus();}});
@@ -5700,7 +5723,7 @@ $('profileButton').onclick=function(){
  const panel=$('settingsMenu');
  if(panel.classList.contains('hidden')){
   const heading=document.createElement('div');heading.className='as-enterprise-menu-heading';heading.innerHTML='<strong>Paramètres</strong>';
-  const descriptions={refresh:'Version web · V181',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
+  const descriptions={refresh:'Version web · V182',reminders:'Notifications et minuteurs',documents:'Rapports, heures et documents',planning:'Planification, rendez-vous et importation',ics:'Importer ou exporter un calendrier',users:'Gestion des accès','network-lines':'Parcours, arrêts et terminus',info:'À propos de cette application'};
   const settingsOrder=['reminders','documents','planning','info','users'];
   var links=profileLinks().filter(link=>settingsOrder.includes(link[0])).sort((a,b)=>settingsOrder.indexOf(a[0])-settingsOrder.indexOf(b[0]));
   if(asAndroidApp){links=links.map(function(link){if(link[0]!=='reminders')return link;var item=link.slice();item[4]=[

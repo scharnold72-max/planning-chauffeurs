@@ -988,7 +988,7 @@ function mergeOjpRun(previous,next){
 // One extra request for the currently relevant stop only, while the view is open.
 // The normal two-minute refresh still verifies the chain of courses.
 function workVisible(){
- return !document.hidden||(/\bASLauncherAndroid\//.test(navigator.userAgent||'')&&Number.isFinite(window.asLauncherDutyHeartbeat)&&Date.now()-window.asLauncherDutyHeartbeat<20000);
+ return !document.hidden||((typeof window.asNativeCalendarDuty==='function'||/\bASLauncherAndroid\//.test(navigator.userAgent||''))&&Number.isFinite(window.asLauncherDutyHeartbeat)&&Date.now()-window.asLauncherDutyHeartbeat<20000);
 }
 async function refreshCurrentStop(a){
  if(a.busy||!alive(a)||navigator.onLine===false||(document.hidden&&!(a.work&&workVisible()))||!a.result)return;
@@ -1160,6 +1160,7 @@ async function load(a,liveOnly=false){
   if(c.fromDepot||c.toDepot){
    a.stale=false;a.result={runs:[],message:'Aucun enchaînement public compatible trouvé entre le dépôt et la relève. Les trajets techniques ne sont pas publiés dans OJP.'};draw(a);return;
   }
+  if(a.work&&navigator.onLine===false)return;
   return loadOjpOnly(a);
  }
  a.stale=false;
@@ -1656,10 +1657,18 @@ function workTick(w){
  w.ctx=ctx;
  renderWork(w);
  const now0=Date.now(),choice=workChoice(w.entries,now0),entry=pollEntry(w.entries,choice?.entry,now0);
- if(!entry||entry.c.reserve||matchingActive(entry.c)||!workVisible()||navigator.onLine===false)return;
+ if(!entry||entry.c.reserve||matchingActive(entry.c)||!workVisible())return;
  const a=entry.state||(entry.state=workState(w,entry));
  if(a.busy)return;
  const now=Date.now();
+ // Try the cached public timetable even if Android reports no network.
+ if(navigator.onLine===false){
+  if(!a.result?.runs?.length&&now-(a.lastOfflineAttempt||0)>=60000){
+   a.lastOfflineAttempt=now;
+   void load(a).finally(()=>{if(workWatch===w)renderWork(w)});
+  }
+  return;
+ }
  if(now-a.lastRequest>=2*MIN){a.lastRequest=now;a.lastStopRequest=now;a.loadError=false;void load(a,!!a.result).finally(()=>{if(workWatch===w)renderWork(w)});}
  else if(a.result&&now-(a.lastStopRequest||0)>=30000){a.lastStopRequest=now;void refreshCurrentStop(a).finally(()=>{if(workWatch===w)renderWork(w)});}
 }
@@ -1667,7 +1676,7 @@ function stopWork(){if(workWatch){clearInterval(workWatch.timer);workWatch=null}
 function watchWork(raw,onChange){
  const input=raw||[],key=JSON.stringify(input),ctx=window.asDeplacementsAPI?.session?.();
  if(!input.length||!ctx||!ctx.isCurrent()){stopWork();onChange(null);return}
- if(workWatch&&workWatch.key===key&&workWatch.ctx?.isCurrent()){workWatch.onChange=onChange;return}
+ if(workWatch&&workWatch.key===key&&workWatch.ctx?.isCurrent()){workWatch.onChange=onChange;if(typeof window.asNativeCalendarDuty==='function')workTick(workWatch);return}
  const entries=input.map(c=>({c:prepareContext(c),state:null})).filter(e=>Number.isFinite(e.c.start)&&Number.isFinite(e.c.end));
  if(!entries.length){stopWork();onChange(null);return}
  stopWork();
